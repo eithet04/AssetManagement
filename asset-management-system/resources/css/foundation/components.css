@@ -726,6 +726,10 @@
     gap: var(--space-5);
 }
 
+.purchase-entry-bottom.is-single-column {
+    grid-template-columns: minmax(0, 1fr);
+}
+
 .purchase-entry-additional {
     display: grid;
     gap: var(--space-5);

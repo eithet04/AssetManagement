@@ -159,7 +159,7 @@
                 </section>
 
                 {{-- Bottom 2-column split: Notes + Condition & storage --}}
-                <div class="purchase-entry-bottom">
+                <div class="purchase-entry-bottom" data-asset-bottom>
                     <section class="ui-card purchase-entry-card" aria-labelledby="asset-notes-heading">
                         <div class="purchase-entry-heading">
                             <div class="purchase-entry-heading-main">
@@ -173,7 +173,7 @@
                         </div>
                     </section>
 
-                    <section class="ui-card purchase-entry-card" aria-labelledby="asset-storage-heading">
+                    <section class="ui-card purchase-entry-card" aria-labelledby="asset-storage-heading" data-condition-storage-card>
                         <div class="purchase-entry-heading">
                             <div class="purchase-entry-heading-main">
                                 <span class="purchase-entry-section-icon" aria-hidden="true"><x-icon name="locations" /></span>
@@ -254,6 +254,8 @@
     const singleSerialField = form.elements.namedItem('serial_number');
     const defaultLocationField = form.elements.namedItem('location_id');
     const defaultConditionField = form.elements.namedItem('condition');
+    const bottomGrid = form.querySelector('[data-asset-bottom]');
+    const conditionStorageCard = form.querySelector('[data-condition-storage-card]');
     const unitWrapper = form.querySelector('[data-batch-unit-details]');
     const unitList = form.querySelector('[data-unit-list]');
     const unitTemplate = document.querySelector('#asset-unit-row-template');
@@ -391,6 +393,8 @@
         if (isBatch) singleSerialField.value = '';
 
         singleFields.hidden = isBatch;
+        if (conditionStorageCard) conditionStorageCard.hidden = isBatch;
+        if (bottomGrid) bottomGrid.classList.toggle('is-single-column', isBatch);
         syncUnits(count, isBatch);
 
         unitBadge.textContent = count === 1 ? '1 asset' : `${count} assets`;
