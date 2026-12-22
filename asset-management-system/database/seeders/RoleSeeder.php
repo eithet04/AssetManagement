@@ -20,7 +20,6 @@ class RoleSeeder extends Seeder
             User::ROLE_ASSET_CONTROLLER => 'Asset Controller',
             User::ROLE_HR_ADMIN_STAFF => 'HR / Admin Staff',
             User::ROLE_IT_TECHNICIAN => 'IT Staff / Technician',
-            User::ROLE_DEPARTMENT_MANAGER => 'Department Manager',
             User::ROLE_MANAGEMENT_VIEWER => 'Management / Viewer',
             User::ROLE_FINANCE_OFFICER => 'Finance Officer',
         ] as $slug => $name) {

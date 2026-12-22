@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'user_id',
     'department_id',
+    'job_title_id',
     'location_id',
     'employee_code',
     'first_name',
@@ -65,6 +66,16 @@ class Employee extends Model
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
+    }
+
+    public function jobTitle(): BelongsTo
+    {
+        return $this->belongsTo(JobTitle::class);
+    }
+
+    public function getJobTitleLabelAttribute(): ?string
+    {
+        return $this->jobTitle?->name ?? $this->job_title;
     }
 
     public function location(): BelongsTo

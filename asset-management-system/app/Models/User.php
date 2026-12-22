@@ -28,8 +28,6 @@ class User extends Authenticatable
 
     public const ROLE_IT_TECHNICIAN = 'it_technician';
 
-    public const ROLE_DEPARTMENT_MANAGER = 'department_manager';
-
     public const ROLE_MANAGEMENT_VIEWER = 'management_viewer';
 
     public const ROLE_FINANCE_OFFICER = 'finance_officer';
@@ -41,7 +39,6 @@ class User extends Authenticatable
         self::ROLE_ASSET_CONTROLLER,
         self::ROLE_HR_ADMIN_STAFF,
         self::ROLE_IT_TECHNICIAN,
-        self::ROLE_DEPARTMENT_MANAGER,
         self::ROLE_MANAGEMENT_VIEWER,
         self::ROLE_FINANCE_OFFICER,
     ];
@@ -56,7 +53,6 @@ class User extends Authenticatable
             self::ROLE_MANAGER => 'manager.dashboard',
             self::ROLE_EMPLOYEE => 'employee.dashboard',
             self::ROLE_ASSET_CONTROLLER => 'asset-controller.dashboard',
-            self::ROLE_DEPARTMENT_MANAGER => 'manager.dashboard',
             self::ROLE_IT_TECHNICIAN => 'it.dashboard',
             self::ROLE_HR_ADMIN_STAFF => 'operations.people',
             self::ROLE_MANAGEMENT_VIEWER => 'viewer.dashboard',

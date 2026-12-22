@@ -1,0 +1,107 @@
+<x-page-header :title="$pageTitle">
+    <x-slot:actions>
+        <button class="ui-btn ui-btn-primary" type="button" data-dialog-open="add-job-title"><x-icon name="plus" /> Add job title</button>
+    </x-slot:actions>
+</x-page-header>
+
+<x-flash-messages />
+
+<x-table caption="Job titles master" class="admin-list-table">
+    <thead>
+        <tr>
+            <th>Job title</th>
+            <th class="ui-col-num">Employees</th>
+            <th>Status</th>
+            <th class="admin-col-actions">Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        @forelse ($jobTitles as $jobTitle)
+            <tr>
+                <td>
+                    <div class="ui-asset-cell">
+                        <span class="ui-asset-icon"><x-icon name="people" /></span>
+                        <span>
+                            <span class="ui-cell-main">{{ $jobTitle->name }}</span>
+                            @if ($jobTitle->description)
+                                <span class="ui-cell-sub">{{ $jobTitle->description }}</span>
+                            @endif
+                        </span>
+                    </div>
+                </td>
+                <td class="ui-col-num">
+                    @if ($jobTitle->employees_count > 0)
+                        <span class="admin-count-pill is-primary">{{ number_format($jobTitle->employees_count) }}</span>
+                    @else
+                        <span class="admin-zero">0</span>
+                    @endif
+                </td>
+                <td><x-badge :status="$jobTitle->is_active ? 'active' : 'inactive'" /></td>
+                <td class="admin-col-actions">
+                    <div class="admin-actions">
+                        <button
+                            class="ui-btn ui-btn-ghost ui-btn-sm ui-icon-btn"
+                            type="button"
+                            data-dialog-open="edit-job-title-{{ $jobTitle->id }}"
+                            aria-label="Edit"
+                        >
+                            <x-icon name="edit" />
+                        </button>
+                        <x-delete-button
+                            :action="route('admin.job-titles.destroy', $jobTitle)"
+                            confirm="Deactivate this job title from active use? Existing employee records will be retained."
+                            icon="disposals"
+                            class="ui-icon-btn is-danger"
+                            aria-label="Deactivate"
+                        />
+                    </div>
+                </td>
+            </tr>
+        @empty
+            <x-table.empty colspan="4" title="No job titles yet." icon="people">
+                <button class="ui-btn ui-btn-primary ui-btn-sm" type="button" data-dialog-open="add-job-title"><x-icon name="plus" /> Add job title</button>
+            </x-table.empty>
+        @endforelse
+    </tbody>
+</x-table>
+
+<x-dialog-form id="add-job-title" class="asset-action-form" title="Add job title" :action="route('admin.job-titles.store')" submit="Add job title" size="sm">
+    <x-form.field scope="add-job-title" name="name" label="Job title name" required maxlength="255" placeholder="e.g. Software Engineer" :wide="true" />
+    <x-form.field scope="add-job-title" name="description" label="Description" type="textarea" rows="2" placeholder="Optional description" maxlength="5000" :wide="true" />
+</x-dialog-form>
+
+@foreach ($jobTitles as $jobTitle)
+    @php($scope = 'edit-job-title-'.$jobTitle->id)
+    <x-dialog-form :id="$scope" class="asset-action-form" title="Edit job title" :action="route('admin.job-titles.update', $jobTitle)" method="PUT" size="sm">
+        <x-form.field :scope="$scope" name="name" label="Job title name" :value="$jobTitle->name" required maxlength="255" :wide="true" />
+        <x-form.field :scope="$scope" name="description" label="Description" type="textarea" rows="2" placeholder="Optional description" :value="$jobTitle->description" maxlength="5000" :wide="true" />
+        <x-form.field :scope="$scope" name="is_active" label="Status" type="select" :options="$activeOptions" :value="$jobTitle->is_active ? '1' : '0'" :wide="true" />
+    </x-dialog-form>
+@endforeach
+
+<style>
+    .admin-list-table { border-radius: 14px; }
+    .admin-list-table .ui-table th {
+        background: var(--color-surface-muted);
+        font-size: 0.7rem;
+        letter-spacing: 0.055em;
+    }
+    .admin-list-table .ui-table th,
+    .admin-list-table .ui-table td { padding: 12px 14px; }
+    .admin-col-actions { text-align: left !important; width: 104px; }
+    .admin-actions { display: flex; align-items: center; justify-content: flex-start; gap: 6px; }
+    .admin-actions form { display: inline-flex; margin: 0; }
+    .admin-count-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 28px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+    }
+    .admin-count-pill.is-primary { background: var(--color-primary-soft); color: var(--color-primary-ink); }
+    .admin-zero { color: var(--color-subtle); font-variant-numeric: tabular-nums; }
+</style>

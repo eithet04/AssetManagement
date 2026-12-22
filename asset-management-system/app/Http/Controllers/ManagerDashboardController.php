@@ -17,14 +17,24 @@ class ManagerDashboardController extends Controller
 {
     public function __invoke(Request $request): View|RedirectResponse
     {
-        $statusCounts = Asset::displayStatusCounts();
+        $departmentId = $request->user()->employee?->department_id;
+        $assetQuery = $departmentId
+            ? Asset::query()->forDepartment((int) $departmentId)
+            : Asset::query()->whereRaw('1 = 0');
+        $departmentAssetIds = (clone $assetQuery)->pluck('id');
+
+        $statusCounts = Asset::displayStatusCounts($assetQuery);
+        $pendingQuery = AssetRequest::query()
+            ->where('status', 'pending')
+            ->when($departmentId, fn ($query) => $query->where('department_id', (int) $departmentId), fn ($query) => $query->where('requester_user_id', $request->user()->id));
 
         return view('manager.dashboard', [
             'statusCounts' => $statusCounts,
-            'pendingRequestCount' => AssetRequest::query()->where('status', 'pending')->count(),
-            'pendingRequests' => AssetRequest::query()->with(['requester', 'category', 'department'])
-                ->where('status', 'pending')->latest()->limit(5)->get(),
+            'pendingRequestCount' => (clone $pendingQuery)->count(),
+            'pendingRequests' => (clone $pendingQuery)->with(['requester', 'category', 'department'])
+                ->latest()->limit(5)->get(),
             'recentActivities' => AssetActivity::query()->with(['asset', 'user'])
+                ->whereIn('asset_id', $departmentAssetIds)
                 ->latest('occurred_at')->limit(6)->get(),
         ]);
     }

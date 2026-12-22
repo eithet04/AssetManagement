@@ -19,7 +19,41 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
         ]);
-        $middleware->web(append: [EnsurePasswordChanged::class, AuditAccessMiddleware::class]);
+
+        // Consolidated role-access middleware groups to avoid repeating auth + role lists across route files.
+        $middleware->group('auth.admin', [
+            'auth',
+            'role:admin',
+        ]);
+        $middleware->group('auth.asset_managers', [
+            'auth',
+            'role:admin,asset_controller',
+        ]);
+        $middleware->group('auth.consumables_view', [
+            'auth',
+            'role:admin,asset_controller,finance_officer',
+        ]);
+        $middleware->group('auth.operations', [
+            'auth',
+            'role:admin,manager,asset_controller,it_technician,hr_admin_staff,management_viewer,finance_officer',
+        ]);
+        $middleware->group('auth.staff_workspace', [
+            'auth',
+            'role:manager,employee,it_technician,hr_admin_staff,management_viewer,finance_officer',
+        ]);
+        $middleware->group('auth.audit_viewers', [
+            'auth',
+            'role:admin,asset_controller,manager,it_technician,hr_admin_staff,finance_officer,employee',
+        ]);
+        $middleware->group('auth.all_roles', [
+            'auth',
+            'role:admin,manager,asset_controller,it_technician,hr_admin_staff,management_viewer,finance_officer,employee',
+        ]);
+
+        $middleware->web(append: [
+            EnsurePasswordChanged::class,
+            AuditAccessMiddleware::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

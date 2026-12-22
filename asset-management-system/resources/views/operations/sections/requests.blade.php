@@ -1,7 +1,7 @@
 {{-- Asset requests: a tab on the Asset operations page (Phase 11). --}}
 <div class="ops-tab-panel" id="requests" data-tab-panel role="tabpanel" aria-labelledby="tab-requests">
 @php
-    $requestRoles = ['employee' => 'Employee', 'department_manager' => 'Department Manager'];
+    $requestRoles = ['employee' => 'Employee', 'manager' => 'Manager'];
     $requestStatuses = ['pending' => 'Pending', 'approved' => 'Approved', 'fulfilled' => 'Fulfilled', 'cancelled' => 'Cancelled'];
     $hasRequestFilters = collect($requestFilters ?? [])->filter(fn ($v) => filled($v))->isNotEmpty();
 @endphp

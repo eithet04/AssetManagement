@@ -14,8 +14,7 @@ class AuditLogController extends Controller
 {
     private const ROLE_MODULES = [
         User::ROLE_ASSET_CONTROLLER => ['assets', 'assignments', 'requests', 'maintenance', 'purchasing', 'disposals', 'verification', 'reports'],
-        User::ROLE_MANAGER => ['assets', 'assignments', 'requests', 'maintenance', 'purchasing', 'reports'],
-        User::ROLE_DEPARTMENT_MANAGER => ['assets', 'assignments', 'requests', 'maintenance', 'reports'],
+        User::ROLE_MANAGER => ['assets', 'assignments', 'requests', 'maintenance', 'reports'],
         User::ROLE_IT_TECHNICIAN => ['assets', 'maintenance', 'verification'],
         User::ROLE_HR_ADMIN_STAFF => ['people', 'administration'],
         User::ROLE_FINANCE_OFFICER => ['purchasing', 'reports'],
@@ -109,7 +108,7 @@ class AuditLogController extends Controller
         if ($role === User::ROLE_EMPLOYEE) {
             return $query->where('actor_user_id', $user->id);
         }
-        if ($role === User::ROLE_DEPARTMENT_MANAGER) {
+        if ($role === User::ROLE_MANAGER) {
             $departmentId = (int) $user->employee?->department_id;
             $modules = self::ROLE_MODULES[$role];
 

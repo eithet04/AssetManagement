@@ -1,5 +1,5 @@
 @php
-    $canEditStatus = in_array($role, ['admin', 'manager', 'asset_controller'], true);
+    $canEditStatus = in_array($role, ['admin', 'asset_controller'], true);
     $canAssignHere = false;
     $hasActions = $canEditStatus || $canAssignHere;
 @endphp
@@ -8,7 +8,7 @@
 
 <x-flash-messages />
 
-<x-table class="status-condition-table" :caption="$role === 'department_manager' ? 'Department assets' : 'Current asset register'" :id="session('edited_asset_id') && ! $assets->contains('id', session('edited_asset_id')) ? 'asset-row-'.session('edited_asset_id') : null">
+<x-table class="status-condition-table" :caption="$role === 'manager' ? 'Department assets' : 'Current asset register'" :id="session('edited_asset_id') && ! $assets->contains('id', session('edited_asset_id')) ? 'asset-row-'.session('edited_asset_id') : null">
     <x-slot:toolbar>
         <x-filter-bar :action="route('operations.status')" :active="collect($statusFilters)->filter(fn ($value) => filled($value))->isNotEmpty()" id="status-filters">
             <x-form.field name="q" label="Search" type="search" :value="$statusFilters['q'] ?? ''" placeholder="Code, name or serial" id="status-filter-q" />

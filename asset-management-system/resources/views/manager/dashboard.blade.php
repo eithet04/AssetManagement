@@ -11,7 +11,7 @@
         ['Total assets', $totalAssets, null, 'assets', 'primary', route('operations.status')],
         ['Available', $availableAssets, $pct($availableAssets).'%', 'check-circle', 'success', route('operations.status', ['status' => 'available'])],
         ['Assigned', $assignedAssets, $pct($assignedAssets).'%', 'assignments', 'info', route('operations.status', ['status' => 'assigned'])],
-        ['Pending requests', (int) $pendingRequestCount, 'read-only', 'requests', 'warning', route('operations.requests')],
+        ['Pending requests', (int) $pendingRequestCount, null, 'requests', 'warning', route('operations.my-requests')],
     ];
 @endphp
 
@@ -60,7 +60,7 @@
 
                 <x-card title="Pending requests">
                     <x-slot:actions>
-                        <a class="ui-link" href="{{ route('operations.requests') }}">View request list</a>
+                        <a class="ui-link" href="{{ route('operations.my-requests') }}">View my requests</a>
                     </x-slot:actions>
                     @if ($pendingRequests->isEmpty())
                         <div class="manager-empty-inline">

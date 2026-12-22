@@ -56,10 +56,12 @@
                 </div>
 
                 <div class="maint-meta-item">
-                    <span>Assigned IT staff</span>
-                    <strong>{{ $record->assignedTo?->name ?? 'Unassigned' }}</strong>
-                    @if ($record->returned_at)
-                        <small>Returned {{ $record->returned_at->format('M j, Y · H:i') }}</small>
+                    <span>Reviewed / handled by</span>
+                    <strong>{{ $record->approvedBy?->name ?? $record->receivedBy?->name ?? 'Pending review' }}</strong>
+                    @if ($record->completed_at)
+                        <small>Completed {{ $record->completed_at->format('M j, Y') }}</small>
+                    @elseif ($record->approved_at)
+                        <small>Approved {{ $record->approved_at->format('M j, Y') }}</small>
                     @endif
                 </div>
 
@@ -149,17 +151,31 @@
             </section>
         @endif
 
-        @if ($canManage && $record->status === 'awaiting_receipt')
-            <section class="ui-card maint-form-card" aria-label="Confirm repaired asset receipt">
+        @if ($canManage && in_array($record->status, ['approved', 'requested', 'in_progress', 'awaiting_receipt'], true))
+            @php
+                $hasHolder = $record->asset?->current_employee_id !== null;
+                $statusChoices = $hasHolder
+                    ? ['available' => 'Available (return to stock)', 'assigned' => 'Assigned (keep with current holder)']
+                    : ['available' => 'Available (ready for assignment)'];
+            @endphp
+            <section class="ui-card maint-form-card" aria-label="Complete maintenance and restore asset status">
                 <div class="maint-card-head">
-                    <h2>Confirm repaired asset receipt</h2>
+                    <h2>Complete maintenance &amp; restore status</h2>
                 </div>
-                <form method="POST" action="{{ route('operations.maintenance.confirm-receipt', $record) }}" class="maint-progress-form">
+                <form method="POST" action="{{ route('operations.maintenance.complete', $record) }}" class="maint-progress-form">
                     @csrf @method('PUT')
-                    <x-form.field name="handover_remarks" label="Handover remarks (optional)" type="textarea" rows="2" placeholder="Optional handover note" maxlength="2000" />
+                    <div class="maint-form-row-4">
+                        <x-form.field name="final_condition" label="Restored condition" type="select" required :options="['good' => 'Good (reusable)', 'fair' => 'Fair (reusable)', 'damaged' => 'Damaged (cannot be repaired)']" :value="$record->final_condition ?? 'good'" />
+                        <x-form.field name="asset_status" label="Asset status" type="select" required :options="$statusChoices" :value="$hasHolder ? 'assigned' : 'available'" />
+                        <x-form.field name="cost" label="Repair cost (optional)" type="number" min="0" step="0.01" placeholder="0.00" :value="$record->cost" />
+                    </div>
+                    <div class="maint-form-row-2">
+                        <x-form.field name="repair_description" label="Repair notes (optional)" type="textarea" rows="2" placeholder="Describe work completed" maxlength="5000" :value="$record->repair_description" />
+                        <x-form.field name="handover_remarks" label="Remarks (optional)" type="textarea" rows="2" placeholder="Optional remarks" maxlength="2000" :value="$record->handover_remarks" />
+                    </div>
                     <div class="maint-form-actions">
-                        <button class="ui-btn ui-btn-primary" type="submit" data-confirm="Confirm receipt of this repaired asset?">
-                            <x-icon name="check" /> Confirm receipt
+                        <button class="ui-btn ui-btn-primary" type="submit" data-confirm="Complete maintenance and update this asset's status?">
+                            <x-icon name="check" /> Complete &amp; update status
                         </button>
                     </div>
                 </form>

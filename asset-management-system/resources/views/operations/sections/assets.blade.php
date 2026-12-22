@@ -182,7 +182,6 @@
                         $label = $asset->asset_code.' · '.$asset->name;
                         $openAssignment = $asset->assignments->whereNull('closed_at')->first();
                         $openRepair = $asset->maintenanceRecords->first();
-                        $returnReason = $openAssignment?->pendingReturnRequest ? $openAssignment->pendingReturnRequest->reasonLabel().': '.$openAssignment->pendingReturnRequest->reason : null;
                         $hasWorkflowActions = ($asset->status === 'available' && in_array($asset->condition, \App\Models\Asset::ASSIGNABLE_CONDITIONS, true) && ! $openRepair)
                             || ($canRecordReturns && $asset->status === 'assigned' && $openAssignment)
                             || ($canTransferAssets && $asset->status !== 'disposed' && in_array($asset->condition, \App\Models\Asset::ASSIGNABLE_CONDITIONS, true) && ! ($openRepair && in_array($openRepair->status, ['requested', 'in_progress'], true)))
@@ -193,17 +192,16 @@
                         @if ($asset->status === 'available' && in_array($asset->condition, \App\Models\Asset::ASSIGNABLE_CONDITIONS, true) && ! $openRepair)
                             <button class="ui-btn ui-btn-primary ui-btn-sm asset-action-icon" type="button" aria-label="Assign" data-dialog-open="asset-assign" data-fill-asset_id="{{ $asset->id }}" data-fill-text-asset="{{ $label }}"><x-icon name="assignments" /></button>
                         @elseif ($canRecordReturns && $asset->status === 'assigned' && $openAssignment)
-                            <button class="ui-btn ui-btn-primary ui-btn-sm asset-action-icon" type="button" aria-label="Return" data-dialog-open="asset-return" data-fill-asset_id="{{ $asset->id }}" data-fill-text-asset="{{ $label.' from '.$returnTarget }}"
-                                @if ($returnReason) data-fill-text-reason="{{ $returnReason }}" data-fill-show-reason="1" @else data-fill-hide-reason="1" @endif><x-icon name="returns" /></button>
+                            <button class="ui-btn ui-btn-primary ui-btn-sm asset-action-icon" type="button" aria-label="Return" data-dialog-open="asset-return" data-fill-asset_id="{{ $asset->id }}" data-fill-text-asset="{{ $label.' from '.$returnTarget }}" data-fill-hide-reason="1"><x-icon name="returns" /></button>
                         @endif
                         @if ($canTransferAssets && $asset->status !== 'disposed' && in_array($asset->condition, \App\Models\Asset::ASSIGNABLE_CONDITIONS, true) && ! ($openRepair && in_array($openRepair->status, ['requested', 'in_progress'], true)))
                             <button class="ui-btn ui-btn-secondary ui-btn-sm asset-action-icon" type="button" aria-label="Transfer" data-dialog-open="asset-transfer" data-fill-asset_id="{{ $asset->id }}" data-fill-text-asset="{{ $label }}"><x-icon name="transfers" /></button>
                         @endif
                         @if ($openRepair)
-                            @php($maintenanceLabel = $openRepair->status === 'reported' ? 'Problem reported' : 'With IT')
+                            @php($maintenanceLabel = $openRepair->status === 'reported' ? 'Problem reported' : 'Under maintenance')
                             <a class="ui-btn ui-btn-secondary ui-btn-sm asset-action-icon is-warning" href="{{ route('operations.maintenance') }}{{ $openRepair->status === 'reported' ? '#reported' : '' }}" aria-label="{{ $maintenanceLabel }}"><x-icon :name="$openRepair->status === 'reported' ? 'alert' : 'maintenance'" /><span class="sr-only">{{ $maintenanceLabel }}</span></a>
                         @elseif (in_array($asset->status, ['available', 'assigned'], true))
-                            <button class="ui-btn ui-btn-secondary ui-btn-sm asset-action-icon" type="button" aria-label="Send to IT" data-dialog-open="asset-send" data-fill-asset_id="{{ $asset->id }}" data-fill-text-asset="{{ $label }}"><x-icon name="maintenance" /></button>
+                            <button class="ui-btn ui-btn-secondary ui-btn-sm asset-action-icon" type="button" aria-label="Start maintenance" data-dialog-open="asset-send" data-fill-asset_id="{{ $asset->id }}" data-fill-text-asset="{{ $label }}"><x-icon name="maintenance" /></button>
                         @endif
                         @if ($hasWorkflowActions)
                             <span class="asset-action-divider" aria-hidden="true"></span>

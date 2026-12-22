@@ -1,8 +1,12 @@
-@php($canDispose = in_array($role, ['admin', 'asset_controller'], true))
+@php
+    $canDispose = in_array($role, ['admin', 'asset_controller'], true);
+    $activeDisposalMethodOptions = ($disposalMethods ?? collect())->where('is_active', true)->pluck('name', 'id')->all();
+@endphp
 
 <x-page-header :title="$pageTitle">
     @if ($canDispose)
         <x-slot:actions>
+            <a class="ui-btn ui-btn-secondary" href="{{ route('operations.disposal-methods') }}"><x-icon name="settings" /> Disposal methods</a>
             <button class="ui-btn ui-btn-primary" type="button" data-dialog-open="record-disposal"><x-icon name="plus" /> Record disposal</button>
         </x-slot:actions>
     @endif
@@ -31,7 +35,7 @@
                     <span class="ui-cell-sub ui-code">{{ $disposal->asset?->asset_code }}</span>
                 </td>
                 <td>{{ $disposal->reason }}</td>
-                <td>{{ $disposal->method ? ucfirst($disposal->method) : '—' }}</td>
+                <td>{{ $disposal->method_label }}</td>
                 <td>{{ $disposal->disposed_at?->format('M j, Y') ?? '—' }}</td>
                 <td>{{ $disposal->performedBy?->name ?? $disposal->reviewedBy?->name ?? '—' }}</td>
                 @if ($canDispose)
@@ -80,7 +84,8 @@
                     <strong>{{ $disposal->asset?->asset_code }} · {{ $disposal->asset?->name }}</strong>
                 </div>
             </div>
-            <x-form.field :scope="$scope" name="method" label="Disposal method" type="select" :options="['sale' => 'Sale', 'donation' => 'Donation', 'recycling' => 'Recycling', 'destruction' => 'Destruction', 'other' => 'Other']" :value="$disposal->method" required />
+            @php($editMethodOptions = $activeDisposalMethodOptions + ($disposal->disposalMethod ? [$disposal->disposal_method_id => $disposal->disposalMethod->name] : []))
+            <x-form.field :scope="$scope" name="disposal_method_id" label="Disposal method" type="select" :options="$editMethodOptions" :value="$disposal->disposal_method_id" required />
             <x-form.field :scope="$scope" name="disposed_at" label="Disposal date" type="date" :value="$disposal->disposed_at?->format('Y-m-d')" required />
             <x-form.field :scope="$scope" name="reason" label="Disposal reason" type="textarea" rows="2" placeholder="Enter reason for disposal" :value="$disposal->reason" required maxlength="5000" :wide="true" />
         </x-dialog-form>
@@ -98,7 +103,7 @@
             :wide="true"
             data-searchable
         />
-        <x-form.field scope="record-disposal" name="method" label="Disposal method" type="select" :options="['sale' => 'Sale', 'donation' => 'Donation', 'recycling' => 'Recycling', 'destruction' => 'Destruction', 'other' => 'Other']" placeholder="Select method" required />
+        <x-form.field scope="record-disposal" name="disposal_method_id" label="Disposal method" type="select" :options="$activeDisposalMethodOptions" placeholder="Select method" required />
         <x-form.field scope="record-disposal" name="disposed_at" label="Disposal date" type="date" :value="now()->toDateString()" required />
         <x-form.field scope="record-disposal" name="reason" label="Disposal reason" type="textarea" rows="2" placeholder="Enter reason for disposal" required maxlength="5000" :wide="true" />
         <label class="disposal-confirm-check ui-field-full">

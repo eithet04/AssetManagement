@@ -2,12 +2,12 @@
     $requester = $assetRequest->requester;
     $roleLabel = match ($requesterRole) {
         \App\Models\User::ROLE_EMPLOYEE => 'Employee',
-        \App\Models\User::ROLE_DEPARTMENT_MANAGER => 'Department Manager',
+        \App\Models\User::ROLE_MANAGER => 'Manager',
         default => \Illuminate\Support\Str::headline($requesterRole ?? 'Unknown'),
     };
     $canReviewPending = $canManage && $assetRequest->status === 'pending';
     $canFulfillLegacy = $canManage && $assetRequest->status === 'approved' && ! $assetRequest->fulfilled_asset_id;
-    $backRoute = ($canManage || auth()->user()->role?->slug === \App\Models\User::ROLE_MANAGER)
+    $backRoute = $canManage
         ? route('operations.requests')
         : ($requesterRole === \App\Models\User::ROLE_EMPLOYEE ? route('employee.requests') : route('operations.my-requests'));
 @endphp

@@ -130,12 +130,4 @@ class AssetAssignment extends Model
     {
         return $this->hasOne(AssetReturn::class);
     }
-
-    /**
-     * The employee's open request to hand this asset back, if any.
-     */
-    public function pendingReturnRequest(): HasOne
-    {
-        return $this->hasOne(AssetReturnRequest::class)->where('status', 'pending');
-    }
 }

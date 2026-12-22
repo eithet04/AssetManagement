@@ -1,5 +1,5 @@
 @php
-    $reportTypes = $role === 'department_manager'
+    $reportTypes = $role === 'manager'
         ? ['assets' => 'Department asset register', 'employee_allocation' => 'Employee allocation', 'available' => 'Available assets', 'movements' => 'Movement history', 'department_summary' => 'Department summary']
         : ['assets' => 'Asset inventory', 'current_assignments' => 'Current assignments', 'assignments' => 'Assignment history', 'available' => 'Available assets', 'status_condition' => 'Status & condition', 'disposals' => 'Disposal records', 'department' => 'By department', 'location' => 'By location', 'category' => 'By item', 'movements' => 'Activity history'];
 

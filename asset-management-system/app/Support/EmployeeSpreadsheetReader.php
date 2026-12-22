@@ -10,6 +10,8 @@ use ZipArchive;
 
 class EmployeeSpreadsheetReader
 {
+    private const MAX_ROWS = 5000;
+
     /** @return list<array<string, string>> */
     public function rows(UploadedFile $file): array
     {
@@ -24,6 +26,11 @@ class EmployeeSpreadsheetReader
         }
 
         $headers = array_map(fn ($value) => Str::snake(trim(ltrim((string) $value, "\xEF\xBB\xBF"))), array_shift($matrix));
+        $nonEmptyHeaders = array_values(array_filter($headers, fn (string $header): bool => $header !== ''));
+        if (count($nonEmptyHeaders) !== count(array_unique($nonEmptyHeaders))) {
+            throw new RuntimeException('The file header row contains duplicate columns.');
+        }
+
         $required = ['employee_code', 'first_name', 'last_name', 'email'];
         $missing = array_diff($required, $headers);
         if ($missing !== []) {
@@ -35,10 +42,13 @@ class EmployeeSpreadsheetReader
             if (count(array_filter($cells, fn ($value) => trim((string) $value) !== '')) === 0) {
                 continue;
             }
+            if (count($rows) >= self::MAX_ROWS) {
+                throw new RuntimeException('Import files may contain at most 5,000 employee rows.');
+            }
             $row = [];
             foreach ($headers as $index => $header) {
                 if ($header !== '') {
-                    $row[$header] = trim((string) ($cells[$index] ?? ''));
+                    $row[$header] = $this->normalizeCell((string) ($cells[$index] ?? ''), $header);
                 }
             }
             $rows[] = $row;
@@ -49,6 +59,16 @@ class EmployeeSpreadsheetReader
         }
 
         return $rows;
+    }
+
+    private function normalizeCell(string $value, string $header): string
+    {
+        $trimmed = trim($value);
+        if ($header === 'phone' && $trimmed !== '' && preg_match('/^\d+(?:\.\d+)?(?:[eE][+\-]?\d+)?$/', $trimmed)) {
+            $trimmed = number_format((float) $trimmed, 0, '', '');
+        }
+
+        return $trimmed;
     }
 
     /** @return list<list<string>> */

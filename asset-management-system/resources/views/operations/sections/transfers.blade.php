@@ -43,7 +43,7 @@
     <x-form.field scope="transfer-asset" name="to_employee_id" label="New employee" type="select" data-searchable :wide="true"
         :options="$employees->mapWithKeys(fn ($employee) => [$employee->id => $formatName($employee)])->all()" placeholder="Assign to location (no employee)" />
     <x-form.field scope="transfer-asset" name="to_location_id" label="New location" type="select" :options="$locations->pluck('name', 'id')->all()" placeholder="Select location" />
-    <x-form.field scope="transfer-asset" name="transferred_at" label="Transfer date" type="datetime-local" :value="now()->format('Y-m-d\TH:i')" required />
+    <x-form.field scope="transfer-asset" name="transferred_at" label="Transfer date" type="date" :value="now()->toDateString()" required />
     <x-form.field scope="transfer-asset" name="reason" label="Reason" type="textarea" rows="2" placeholder="Enter reason for transfer" maxlength="5000" required :wide="true" />
 </x-dialog-form>
 @endif
@@ -61,7 +61,7 @@
         </div>
         <x-form.field :scope="$scope" name="to_employee_id" label="New employee" type="select" data-searchable :wide="true" :options="$employees->mapWithKeys(fn ($employee) => [$employee->id => $formatName($employee)])->all()" :value="$transfer->employee_id" placeholder="Assign to location (no employee)" />
         <x-form.field :scope="$scope" name="to_location_id" label="New location" type="select" :options="$locations->pluck('name', 'id')->all()" :value="$transfer->location_id" placeholder="Select location" />
-        <x-form.field :scope="$scope" name="transferred_at" label="Transfer date" type="datetime-local" :value="$transfer->assigned_at?->format('Y-m-d\TH:i')" required />
+        <x-form.field :scope="$scope" name="transferred_at" label="Transfer date" type="date" :value="$transfer->assigned_at?->format('Y-m-d')" required />
         <x-form.field :scope="$scope" name="reason" label="Reason" type="textarea" rows="2" :value="$transfer->transfer_reason" maxlength="5000" required :wide="true" />
     </x-dialog-form>
 @endforeach

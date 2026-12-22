@@ -6,6 +6,7 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\ConsumableItem;
 use App\Models\Location;
+use App\Models\Supplier;
 use Carbon\CarbonImmutable;
 
 class ConsumableCsvImport
@@ -41,6 +42,7 @@ class ConsumableCsvImport
             ->mapWithKeys(fn ($record) => [$this->fold($record->name) => $record->id])->all();
         $locations = Location::query()->where('is_active', true)->get(['id', 'name'])
             ->mapWithKeys(fn ($record) => [$this->fold($record->name) => $record->id])->all();
+        $inactiveSuppliers = Supplier::query()->where('is_active', false)->pluck('normalized_name')->flip()->all();
         $existing = ConsumableItem::query()->with('masterItem')->get(['item_id', 'name', 'category_id'])->mapWithKeys(
             fn ($item) => [$item->category_id.'|'.$this->fold($item->name) => true]
         )->all();
@@ -61,7 +63,7 @@ class ConsumableCsvImport
                 $errors[] = 'Column count does not match the header. Check commas and quoted text.';
             } else {
                 $source = array_combine($headers, $values);
-                $data = $this->validateRow($source, $categories, $brands, $locations, $errors);
+                $data = $this->validateRow($source, $categories, $brands, $locations, $inactiveSuppliers, $errors);
                 if ($data['category_id'] !== null && $data['name'] !== '') {
                     $key = $data['category_id'].'|'.$this->fold($data['name']);
                     if (isset($seen[$key])) $errors[] = 'This item appears more than once in the CSV.';
@@ -76,7 +78,7 @@ class ConsumableCsvImport
         return ['rows' => $rows, 'fileErrors' => $fileErrors];
     }
 
-    private function validateRow(array $source, array $categories, array $brands, array $locations, array &$errors): array
+    private function validateRow(array $source, array $categories, array $brands, array $locations, array $inactiveSuppliers, array &$errors): array
     {
         $value = fn (string $key): string => trim($source[$this->fold($key)] ?? '');
         $name = preg_replace('/\s+/u', ' ', $value('Item Name'));
@@ -104,6 +106,10 @@ class ConsumableCsvImport
         if (! ctype_digit($opening) || (float) $opening > 100000000) $errors[] = 'Opening Quantity must be a whole number from 0 to 100,000,000.';
         if ($cost !== '' && (! is_numeric($cost) || (float) $cost < 0 || (float) $cost > 9999999999.99 || ! preg_match('/^\d+(?:\.\d{1,2})?$/', $cost))) $errors[] = 'Unit Cost must be a non-negative amount with at most two decimals.';
         if (mb_strlen($supplier) > 255 || mb_strlen($reference) > 255) $errors[] = 'Supplier and Purchase Reference must be at most 255 characters.';
+        if ($supplier !== '' && isset($inactiveSuppliers[Supplier::normalize($supplier)])) $errors[] = 'Supplier is inactive in Supplier Management.';
+        foreach ([$name => 'Item Name', $unit => 'Unit', $supplier => 'Supplier', $reference => 'Purchase Reference'] as $val => $label) {
+            if ($val !== '' && preg_match('/^[=@]/', (string) $val)) $errors[] = "{$label} cannot start with '=' or '@'.";
+        }
         if (ctype_digit($opening) && (int) $opening > 0) {
             if ($cost === '') $errors[] = 'Unit Cost is required when Opening Quantity is greater than zero.';
             if ($supplier === '') $errors[] = 'Supplier is required when Opening Quantity is greater than zero.';

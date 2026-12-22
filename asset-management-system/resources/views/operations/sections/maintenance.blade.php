@@ -122,7 +122,7 @@
             <th>Requester</th>
             <th>Problem</th>
             <th>Status</th>
-            <th>Assigned IT</th>
+            <th>Reviewed by</th>
             <th class="maint-col-actions">Actions</th>
         </tr>
     </thead>
@@ -158,9 +158,11 @@
                     <span class="ui-cell-sub">Asset: {{ \Illuminate\Support\Str::headline($record->asset?->status ?? 'unknown') }}</span>
                 </td>
                 <td>
-                    <span class="ui-cell-main">{{ $record->assignedTo?->name ?? '—' }}</span>
-                    @if ($record->sent_to_it_at)
-                        <span class="ui-cell-sub">Sent {{ $record->sent_to_it_at->format('M j, Y') }}</span>
+                    <span class="ui-cell-main">{{ $record->approvedBy?->name ?? $record->receivedBy?->name ?? '—' }}</span>
+                    @if ($record->completed_at)
+                        <span class="ui-cell-sub">Completed {{ $record->completed_at->format('M j, Y') }}</span>
+                    @elseif ($record->approved_at)
+                        <span class="ui-cell-sub">Approved {{ $record->approved_at->format('M j, Y') }}</span>
                     @endif
                 </td>
                 <td class="maint-col-actions">
@@ -168,18 +170,18 @@
                         <a
                             class="ui-btn ui-btn-ghost ui-btn-sm ui-icon-btn"
                             href="{{ route('operations.maintenance.show', $record) }}"
-                            aria-label="{{ $isTechnician ? 'Open task' : 'View details' }}"
+                            aria-label="View details"
                         >
                             <x-icon name="eye" />
                         </a>
-                        @if ($canReview && $record->status === 'approved')
+                        @if ($canReview && in_array($record->status, ['approved', 'requested', 'in_progress', 'awaiting_receipt'], true))
                             <button
                                 class="ui-btn ui-btn-ghost ui-btn-sm ui-icon-btn is-success"
                                 type="button"
-                                data-dialog-open="send-maintenance-{{ $record->id }}"
-                                aria-label="Assign to IT"
+                                data-dialog-open="complete-maintenance-{{ $record->id }}"
+                                aria-label="Complete & restore status"
                             >
-                                <x-icon name="assignments" />
+                                <x-icon name="check-circle" />
                             </button>
                         @endif
                     </div>
@@ -205,8 +207,14 @@
     </x-dialog-form>
 @endforeach
 
-@foreach ($maintenanceRecords->where('status', 'approved') as $record)
-    <x-dialog-form :id="'send-maintenance-'.$record->id" class="asset-action-form" title="Assign to IT" :action="route('operations.maintenance.send', $record)" method="PUT" submit="Send to IT">
+@foreach ($maintenanceRecords->whereIn('status', ['approved', 'requested', 'in_progress', 'awaiting_receipt']) as $record)
+    @php
+        $hasHolder = $record->asset?->current_employee_id !== null;
+        $statusChoices = $hasHolder
+            ? ['available' => 'Available (return to stock)', 'assigned' => 'Assigned (keep with current holder)']
+            : ['available' => 'Available (ready for assignment)'];
+    @endphp
+    <x-dialog-form :id="'complete-maintenance-'.$record->id" class="asset-action-form" title="Complete maintenance & update status" :action="route('operations.maintenance.complete', $record)" method="PUT" submit="Save & complete">
         <div class="asset-action-target ui-field-full">
             <span class="asset-action-target-icon" aria-hidden="true"><x-icon name="maintenance" /></span>
             <div class="asset-action-target-meta">
@@ -218,8 +226,11 @@
             <span class="ui-label">Reported problem</span>
             <p class="ui-readonly">{{ $record->description }}</p>
         </div>
-        <x-form.field name="assigned_to_user_id" label="IT technician" type="select" required :options="$technicians->pluck('name', 'id')->all()" placeholder="Select technician" :wide="true" />
-        <x-form.field name="note" label="Remarks (optional)" type="textarea" rows="2" placeholder="Optional instructions for IT" maxlength="2000" :wide="true" />
+        <x-form.field name="final_condition" label="Restored condition" type="select" required :options="['good' => 'Good (reusable)', 'fair' => 'Fair (reusable)', 'damaged' => 'Damaged (cannot be repaired)']" value="good" />
+        <x-form.field name="asset_status" label="Asset status" type="select" required :options="$statusChoices" :value="$hasHolder ? 'assigned' : 'available'" />
+        <x-form.field name="cost" label="Repair cost (optional)" type="number" min="0" step="0.01" placeholder="0.00" :value="$record->cost" />
+        <x-form.field name="repair_description" label="Repair notes (optional)" type="textarea" rows="2" placeholder="Describe work completed" maxlength="5000" :wide="true" />
+        <x-form.field name="handover_remarks" label="Remarks (optional)" type="textarea" rows="2" placeholder="Optional remarks" maxlength="2000" :wide="true" />
     </x-dialog-form>
 @endforeach
 

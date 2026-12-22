@@ -133,8 +133,8 @@ class ImportAssetsFromCsv
                 'category' => ['required', 'string', 'max:255'],
                 'serial_number' => ['nullable', 'string', 'max:255'],
                 'location' => ['nullable', 'string', 'max:255'],
-                'purchase_date' => ['nullable', 'date'],
-                'purchase_cost' => ['nullable', 'numeric', 'min:0'],
+                'purchase_date' => ['nullable', 'date', 'before_or_equal:today'],
+                'purchase_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99', 'regex:/^\d{1,10}(?:\.\d{1,2})?$/'],
                 'condition' => ['required', Rule::in(Asset::CONDITIONS)],
                 'status' => ['required', 'string', 'max:255'],
                 'brand' => ['nullable', 'string', 'max:255'],
@@ -170,6 +170,11 @@ class ImportAssetsFromCsv
             ->where('is_active', true)
             ->get(['id', 'name'])
             ->groupBy(static fn (Location $location): string => mb_strtolower($location->name));
+        $inactiveBrands = Brand::query()
+            ->where('is_active', false)
+            ->pluck('normalized_name')
+            ->flip()
+            ->all();
         $seenAssetCodes = [];
         $seenSerialNumbers = [];
         $assetCodes = [];
@@ -177,6 +182,14 @@ class ImportAssetsFromCsv
 
         foreach ($rows as &$row) {
             $data = $row['data'];
+            foreach (['name' => 'Asset', 'asset_code' => 'Asset code', 'serial_number' => 'Serial number', 'brand' => 'Brand', 'model' => 'Model'] as $field => $label) {
+                if (($data[$field] ?? null) !== null && preg_match('/^[=@]/', (string) $data[$field])) {
+                    $errors[] = "Row {$row['line']}: {$label} cannot start with '=' or '@'.";
+                }
+            }
+            if (($data['brand'] ?? null) !== null && isset($inactiveBrands[Brand::normalize($data['brand'])])) {
+                $errors[] = "Row {$row['line']}: Brand '{$data['brand']}' is inactive.";
+            }
             $data['status'] = preg_replace('/[\s-]+/u', '_', mb_strtolower($data['status'])) ?? $data['status'];
 
             if (! in_array($data['status'], ['available', 'disposed'], true)) {
@@ -211,23 +224,25 @@ class ImportAssetsFromCsv
                 : Carbon::parse($data['purchase_date'])->toDateString();
 
             $assetCode = $data['asset_code'];
+            $assetCodeKey = mb_strtolower($assetCode);
             $assetCodes[] = $assetCode;
 
-            if (isset($seenAssetCodes[$assetCode])) {
+            if (isset($seenAssetCodes[$assetCodeKey])) {
                 $errors[] = "Row {$row['line']}: Asset code '{$assetCode}' appears more than once in the CSV.";
             }
 
-            $seenAssetCodes[$assetCode] = true;
+            $seenAssetCodes[$assetCodeKey] = true;
 
             if ($data['serial_number'] !== null) {
                 $serialNumber = $data['serial_number'];
+                $serialKey = mb_strtolower($serialNumber);
                 $serialNumbers[] = $serialNumber;
 
-                if (isset($seenSerialNumbers[$serialNumber])) {
+                if (isset($seenSerialNumbers[$serialKey])) {
                     $errors[] = "Row {$row['line']}: Serial number '{$serialNumber}' appears more than once in the CSV.";
                 }
 
-                $seenSerialNumbers[$serialNumber] = true;
+                $seenSerialNumbers[$serialKey] = true;
             }
 
             $row['data'] = $data;

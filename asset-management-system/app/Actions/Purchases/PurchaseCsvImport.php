@@ -3,8 +3,9 @@
 namespace App\Actions\Purchases;
 
 use App\Models\AssetPurchaseRecord;
-use App\Models\Category;
 use App\Models\Brand;
+use App\Models\Category;
+use App\Models\Supplier;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -45,6 +46,9 @@ class PurchaseCsvImport
         $rows = [];
         $categoryIds = Category::query()->where('is_active', true)->get(['id', 'name'])
             ->mapWithKeys(fn (Category $category): array => [$this->fold($category->name) => $category->id])->all();
+        $activeBrandIds = Brand::query()->where('is_active', true)->get(['id', 'normalized_name'])
+            ->pluck('id', 'normalized_name')->all();
+        $inactiveSuppliers = Supplier::query()->where('is_active', false)->pluck('normalized_name')->flip()->all();
         $rowNumber = 1;
         $dataRowCount = 0;
         while (($values = fgetcsv($stream, null, ',', '"', '')) !== false) {
@@ -65,7 +69,7 @@ class PurchaseCsvImport
                 $errors[] = 'The row has '.count($values).' columns; the header has '.count($normalizedHeaders).'. Check the commas and quoted fields.';
             } else {
                 $source = array_combine($normalizedHeaders, $stringValues);
-                $data = $this->validateRow($source, $errors, $categoryIds);
+                $data = $this->validateRow($source, $errors, $categoryIds, $activeBrandIds, $inactiveSuppliers);
                 $stringValues = array_map(fn (string $header): string => $source[$header] ?? '', self::HEADERS);
             }
 
@@ -147,7 +151,7 @@ class PurchaseCsvImport
      * @param  list<string>  $errors
      * @return array<string, mixed>
      */
-    private function validateRow(array $source, array &$errors, array $categoryIds): array
+    private function validateRow(array $source, array &$errors, array $categoryIds, array $activeBrandIds = [], array $inactiveSuppliers = []): array
     {
         $purchaseDate = $source['received date'] ?? '';
         try {
@@ -179,6 +183,13 @@ class PurchaseCsvImport
             $errors[] = 'Supplier is required.';
         } elseif (mb_strlen($supplier) > 255) {
             $errors[] = 'Supplier cannot exceed 255 characters.';
+        } elseif (isset($inactiveSuppliers[Supplier::normalize($supplier)])) {
+            $errors[] = 'Supplier is inactive in Supplier Management.';
+        }
+        foreach (['item name' => 'Item Name', 'supplier' => 'Supplier', 'purchase order reference' => 'Purchase Order Reference', 'brand' => 'Brand', 'model' => 'Model'] as $field => $label) {
+            if (($source[$field] ?? '') !== '' && preg_match('/^[=@]/', $source[$field])) {
+                $errors[] = "{$label} cannot start with '=' or '@'.";
+            }
         }
 
         $quantityText = $source['quantity'] ?? '';
@@ -205,8 +216,13 @@ class PurchaseCsvImport
                 $errors[] = "{$label} cannot exceed 255 characters.";
             }
         }
-        if (($source['brand'] ?? '') !== '' && ! Brand::query()->where('normalized_name', Brand::normalize($source['brand']))->where('is_active', true)->exists()) {
-            $errors[] = 'Brand must match an active brand in Brand Management.';
+        $brandInput = $source['brand'] ?? '';
+        $brandId = null;
+        if ($brandInput !== '') {
+            $brandId = $activeBrandIds[Brand::normalize($brandInput)] ?? null;
+            if ($brandId === null) {
+                $errors[] = 'Brand must match an active brand in Brand Management.';
+            }
         }
 
         return [
@@ -215,8 +231,8 @@ class PurchaseCsvImport
             'received_at' => $date?->toDateString(),
             'category_id' => $categoryId,
             'item_name' => $itemName,
-            'brand' => ($source['brand'] ?? '') !== '' ? $source['brand'] : null,
-            'brand_id' => ($source['brand'] ?? '') !== '' ? Brand::query()->where('normalized_name', Brand::normalize($source['brand']))->value('id') : null,
+            'brand' => $brandInput !== '' ? $brandInput : null,
+            'brand_id' => $brandId,
             'model' => ($source['model'] ?? '') !== '' ? $source['model'] : null,
             'quantity' => $quantity === false ? null : $quantity,
             'purchase_cost' => is_numeric($costText) ? number_format((float) $costText, 2, '.', '') : null,

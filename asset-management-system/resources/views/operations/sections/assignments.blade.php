@@ -155,38 +155,16 @@
 @endif
 
 @if ($canAssignAssets)
+@php
+    $assignItemOptions = $assignmentCategories->pluck('name', 'id')->all();
+    $oldAssignItemId = old('_dialog') === 'assign-asset' ? (string) old('assign_category_id', '') : '';
+    $initialSelectedAssets = ($oldSelectedAssets ?? collect())->map(fn ($asset) => [
+        'id' => (string) $asset->id,
+        'asset_code' => $asset->asset_code,
+        'name' => $asset->name,
+    ])->values()->all();
+@endphp
 <x-dialog-form id="assign-asset" class="asset-action-form assign-bulk-form" title="Assign assets" :action="route('operations.assignments.store')" submit="Assign assets" size="lg">
-    <fieldset class="ui-field ui-field-full assign-picker-field">
-        <div class="assign-picker-head">
-            <legend class="ui-label">Assets <span class="ui-required" aria-hidden="true">*</span></legend>
-            <span class="assign-picker-count" data-asset-selected-count aria-live="polite">0 assets selected</span>
-        </div>
-        <div class="assign-picker-box">
-            <div class="assign-picker-search">
-                <x-icon name="search" />
-                <input type="search" data-asset-search aria-label="Search available assets" placeholder="Search by asset code or name..." autocomplete="off">
-            </div>
-            <div class="assign-picker-list" role="group" aria-label="Available assets">
-                @forelse ($availableAssets as $asset)
-                    <label class="assign-picker-option" data-asset-option>
-                        <input type="checkbox" name="asset_ids[]" value="{{ $asset->id }}" @checked(old('_dialog') === 'assign-asset' && in_array($asset->id, old('asset_ids', [])))>
-                        <span class="assign-picker-code ui-code">{{ $asset->asset_code }}</span>
-                        <span class="assign-picker-name">{{ $asset->name }}</span>
-                    </label>
-                @empty
-                    <span class="assign-picker-empty">No assets are available for assignment.</span>
-                @endforelse
-                <span class="assign-picker-empty" data-asset-no-results hidden>No matching assets found.</span>
-            </div>
-        </div>
-        <div class="assign-selected-bar" data-asset-selected-list hidden>
-            <ul class="assign-selected-chips"></ul>
-        </div>
-        @if (old('_dialog') === 'assign-asset' && $errors->has('asset_ids'))
-            <p class="ui-error">{{ $errors->first('asset_ids') }}</p>
-        @endif
-    </fieldset>
-
     <x-form.field scope="assign-asset" name="assignment_type" label="Assign to" type="select" :options="['employee' => 'Employee', 'location' => 'Location']" required />
 
     <div class="assign-target-slot" data-assignment-target="employee">
@@ -198,8 +176,46 @@
             :options="$locations->mapWithKeys(fn ($location) => [$location->id => $location->name])->all()" placeholder="Select location" />
     </div>
 
-    <x-form.field scope="assign-asset" name="assigned_at" label="Assignment date" type="datetime-local" :value="now()->format('Y-m-d\TH:i')" required />
-    <x-form.field scope="assign-asset" name="remarks" label="Remarks" placeholder="Optional note" maxlength="5000" />
+    <x-form.field scope="assign-asset" name="assign_category_id" label="Item" type="select" data-searchable data-asset-item-filter
+        :options="$assignItemOptions" :value="$oldAssignItemId" placeholder="Select item first" :wide="true" />
+
+    <fieldset
+        class="ui-field ui-field-full assign-picker-field"
+        data-available-assets-url="{{ route('operations.assignments.available-assets') }}"
+        data-initial-selected='@json($initialSelectedAssets)'
+    >
+        <div class="assign-picker-head">
+            <legend class="ui-label">Assets <span class="ui-required" aria-hidden="true">*</span></legend>
+            <span class="assign-picker-count" data-asset-selected-count aria-live="polite">0 assets selected</span>
+        </div>
+        <div class="assign-picker-box">
+            <div class="assign-picker-search">
+                <x-icon name="search" />
+                <input type="search" data-asset-search aria-label="Search available assets" placeholder="Select an item first, then search by code or name..." autocomplete="off" disabled>
+            </div>
+            <div class="assign-picker-list" role="group" aria-label="Available assets" data-asset-results-list>
+                <span class="assign-picker-empty" data-asset-status-message>Select an item above to load available assets.</span>
+            </div>
+            <div class="assign-picker-pager" data-asset-pager hidden>
+                <span class="assign-pager-summary" data-asset-pager-summary></span>
+                <div class="assign-pager-controls">
+                    <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" data-asset-prev disabled>‹ Prev</button>
+                    <span class="assign-pager-page" data-asset-pager-page>1 / 1</span>
+                    <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" data-asset-next disabled>Next ›</button>
+                </div>
+            </div>
+        </div>
+        <div data-selected-asset-inputs></div>
+        <div class="assign-selected-bar" data-asset-selected-list hidden>
+            <ul class="assign-selected-chips"></ul>
+        </div>
+        @if (old('_dialog') === 'assign-asset' && $errors->has('asset_ids'))
+            <p class="ui-error">{{ $errors->first('asset_ids') }}</p>
+        @endif
+    </fieldset>
+
+    <x-form.field scope="assign-asset" name="assigned_at" label="Assignment date" type="date" :value="now()->toDateString()" required :wide="true" />
+    <x-form.field scope="assign-asset" name="remarks" label="Remarks" type="textarea" rows="2" placeholder="Optional note" maxlength="5000" :wide="true" />
 </x-dialog-form>
 
 
@@ -215,7 +231,7 @@
                     <strong>{{ $assignment->asset?->asset_code }} · {{ $assignment->assignment_type === 'location' ? $assignment->location?->name : $formatName($assignment->employee) }}</strong>
                 </div>
             </div>
-            <x-form.field :scope="$scope" name="assigned_at" label="Assigned date" type="datetime-local" :value="$assignment->assigned_at?->format('Y-m-d\TH:i')" required :wide="true" />
+            <x-form.field :scope="$scope" name="assigned_at" label="Assigned date" type="date" :value="$assignment->assigned_at?->format('Y-m-d')" required :wide="true" />
             <x-form.field :scope="$scope" name="remarks" label="Remarks" :value="$assignment->remarks" placeholder="Optional remarks" maxlength="5000" :wide="true" />
         </x-dialog-form>
     @endif
@@ -341,8 +357,7 @@
         outline: none;
     }
     .assign-picker-list {
-        max-height: 148px;
-        overflow-y: auto;
+        min-height: 52px;
         padding: 4px;
     }
     .assign-picker-option {
@@ -356,6 +371,8 @@
         color: var(--color-ink);
         transition: background-color 120ms ease;
     }
+    .assign-picker-option[hidden] { display: none !important; }
+    .assign-picker-empty[hidden] { display: none !important; }
     .assign-picker-option:hover {
         background: var(--color-surface-muted);
     }
@@ -396,9 +413,33 @@
         color: var(--color-muted);
         font-size: 0.84rem;
     }
+    .assign-picker-pager {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 10px;
+        border-top: 1px solid var(--color-border);
+        background: var(--color-surface-muted);
+        font-size: 0.76rem;
+        color: var(--color-muted);
+    }
+    .assign-picker-pager[hidden] { display: none !important; }
+    .assign-pager-controls {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .assign-pager-page {
+        min-width: 44px;
+        text-align: center;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        color: var(--color-ink);
+    }
     .assign-selected-bar {
         margin-top: 8px;
-        max-height: 58px;
+        max-height: 74px;
         overflow-y: auto;
     }
     .assign-selected-chips {
@@ -410,12 +451,33 @@
         padding: 0;
     }
     .assign-selected-chips li {
-        padding: 2px 9px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 6px 2px 10px;
         border-radius: 999px;
         background: var(--color-primary-soft);
         color: var(--color-primary-ink);
         font-size: 0.74rem;
         font-weight: 600;
+    }
+    .assign-chip-remove {
+        display: inline-grid;
+        place-items: center;
+        width: 16px;
+        height: 16px;
+        padding: 0;
+        border: 0;
+        border-radius: 999px;
+        background: rgb(0 0 0 / 8%);
+        color: inherit;
+        font: inherit;
+        font-size: 0.8rem;
+        line-height: 1;
+        cursor: pointer;
+    }
+    .assign-chip-remove:hover {
+        background: rgb(0 0 0 / 18%);
     }
     .assign-target-slot { min-width: 0; }
     .assign-target-slot[hidden] { display: none; }

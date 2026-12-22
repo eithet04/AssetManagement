@@ -2,6 +2,8 @@
     $roleOptions = $roles->pluck('name', 'id')->all();
     $departmentOptions = $departments->pluck('name', 'id')->all();
     $activeDepartmentOptions = $departments->where('is_active', true)->pluck('name', 'id')->all();
+    $jobTitleOptions = ($jobTitles ?? collect())->pluck('name', 'id')->all();
+    $activeJobTitleOptions = ($jobTitles ?? collect())->where('is_active', true)->pluck('name', 'id')->all();
     $hasActiveFilters = collect($userFilters ?? [])->filter(fn ($value) => filled($value))->isNotEmpty();
     $reopenImport = $errors->has('employee_file');
 @endphp
@@ -15,7 +17,7 @@
             <x-icon name="upload" /> Import
         </button>
         <button class="ui-btn ui-btn-primary" type="button" data-dialog-open="add-user">
-            <x-icon name="plus" /> Add user
+            <x-icon name="plus" /> Add employee
         </button>
     </x-slot:actions>
 </x-page-header>
@@ -31,19 +33,21 @@
     </x-alert>
 @endif
 
-<x-table class="users-table" caption="User accounts">
+<x-table class="users-table" caption="Employee accounts">
     <x-slot:toolbar>
-        <x-filter-bar :action="route('admin.users')" :active="$hasActiveFilters" id="user-filters" aria-label="Filter users">
+        <x-filter-bar :action="route('admin.users')" :active="$hasActiveFilters" id="user-filters" aria-label="Filter employees">
             <x-form.field name="q" label="Search" type="search" :value="$userFilters['q'] ?? ''" placeholder="Name, email or employee code" id="user-search-filter" />
-            <x-form.field name="role_id" label="Role" type="select" :options="$roleOptions" :value="$userFilters['role_id'] ?? ''" placeholder="All roles" id="user-role-filter" />
+            <x-form.field name="role_id" label="Role permission" type="select" :options="$roleOptions" :value="$userFilters['role_id'] ?? ''" placeholder="All roles" id="user-role-filter" />
+            <x-form.field name="job_title_id" label="Job title" type="select" :options="$jobTitleOptions" :value="$userFilters['job_title_id'] ?? ''" placeholder="All job titles" id="user-job-title-filter" />
             <x-form.field name="department_id" label="Department" type="select" :options="$departmentOptions" :value="$userFilters['department_id'] ?? ''" placeholder="All departments" id="user-dept-filter" />
             <x-form.field name="access" label="Access" type="select" :options="['active' => 'Active', 'inactive' => 'Inactive']" :value="$userFilters['access'] ?? ''" placeholder="All access" id="user-access-filter" />
         </x-filter-bar>
     </x-slot:toolbar>
     <thead>
         <tr>
-            <th>User</th>
-            <th>Role</th>
+            <th>Employee</th>
+            <th>Role permission</th>
+            <th>Job title</th>
             <th>Department</th>
             <th>Access</th>
             <th class="ui-col-actions">Actions</th>
@@ -74,6 +78,13 @@
                     @endif
                 </td>
                 <td>
+                    @if ($user->employee?->job_title_label)
+                        <span class="ui-cell-main">{{ $user->employee->job_title_label }}</span>
+                    @else
+                        <span class="ui-muted">—</span>
+                    @endif
+                </td>
+                <td>
                     @if ($user->employee?->department?->name)
                         <span class="ui-cell-main">{{ $user->employee->department->name }}</span>
                     @else
@@ -83,19 +94,19 @@
                 <td><x-badge :status="$user->is_active ? 'active' : 'inactive'" /></td>
                 <td class="ui-col-actions">
                     <div class="ui-actions">
-                        <button class="ui-btn ui-btn-secondary ui-btn-sm users-action-icon" type="button" data-dialog-open="edit-user-{{ $user->id }}" aria-label="Edit user">
+                        <button class="ui-btn ui-btn-secondary ui-btn-sm users-action-icon" type="button" data-dialog-open="edit-user-{{ $user->id }}" aria-label="Edit employee">
                             <x-icon name="edit" />
                             <span class="sr-only">Edit</span>
                         </button>
                         @if ($user->is_active && $user->isNot(auth()->user()))
-                            <x-delete-button :action="route('admin.users.destroy', $user)" label="Deactivate" title="Deactivate this user?" icon="close" aria-label="Deactivate user" class="users-action-icon is-danger"
+                            <x-delete-button :action="route('admin.users.destroy', $user)" label="Deactivate" title="Deactivate this employee?" icon="close" aria-label="Deactivate employee" class="users-action-icon is-danger"
                                 :confirm="'Deactivate '.$user->name.'? They will no longer be able to sign in. Their records are kept, and you can reactivate them later with Edit.'" />
                         @endif
                     </div>
                 </td>
             </tr>
         @empty
-            <x-table.empty colspan="5" title="No users match these filters." icon="users" />
+            <x-table.empty colspan="6" title="No employees match these filters." icon="users" />
         @endforelse
     </tbody>
 </x-table>
@@ -128,7 +139,7 @@
     </form>
 </x-dialog>
 
-<x-dialog-form id="add-user" class="user-modal-form" title="Add user" :action="route('admin.users.store')" submit="Add user">
+<x-dialog-form id="add-user" class="user-modal-form" title="Add employee" :action="route('admin.users.store')" submit="Add employee">
     <div class="user-modal-section user-modal-section-first ui-field-full">
         <span class="user-modal-section-icon" aria-hidden="true"><x-icon name="profile" /></span>
         <strong>Profile</strong>
@@ -138,10 +149,16 @@
     <x-form.field scope="add-user" name="phone" label="Phone number" type="tel" placeholder="09..." autocomplete="tel" />
 
     <div class="user-modal-section ui-field-full">
-        <span class="user-modal-section-icon" aria-hidden="true"><x-icon name="departments" /></span>
-        <strong>Role & department</strong>
+        <span class="user-modal-section-icon" aria-hidden="true"><x-icon name="settings" /></span>
+        <strong>User role permission</strong>
     </div>
-    <x-form.field scope="add-user" name="role_id" label="Role" type="select" :options="$roleOptions" placeholder="Select role" required />
+    <x-form.field scope="add-user" name="role_id" label="Role permission" type="select" :options="$roleOptions" placeholder="Select role permission" required :wide="true" />
+
+    <div class="user-modal-section ui-field-full">
+        <span class="user-modal-section-icon" aria-hidden="true"><x-icon name="departments" /></span>
+        <strong>Job title & department</strong>
+    </div>
+    <x-form.field scope="add-user" name="job_title_id" label="Job title" type="select" :options="$activeJobTitleOptions" placeholder="Select job title" />
     <x-form.field scope="add-user" name="department_id" label="Department" type="select" :options="$activeDepartmentOptions" placeholder="Not assigned" />
 
     <div class="user-modal-section ui-field-full">
@@ -170,7 +187,7 @@
 
 @foreach ($users as $user)
     @php($scope = 'edit-user-'.$user->id)
-    <x-dialog-form :id="$scope" class="user-modal-form" title="Edit user" :description="$user->name.' · '.$user->email" :action="route('admin.users.update', $user)" method="PUT">
+    <x-dialog-form :id="$scope" class="user-modal-form" title="Edit employee" :description="$user->name.' · '.$user->email" :action="route('admin.users.update', $user)" method="PUT">
         <div class="user-modal-section user-modal-section-first ui-field-full">
             <span class="user-modal-section-icon" aria-hidden="true"><x-icon name="profile" /></span>
             <strong>Contact</strong>
@@ -179,16 +196,22 @@
         <x-form.field :scope="$scope" name="phone" label="Phone number" type="tel" :value="$user->phone" placeholder="+959..." />
 
         <div class="user-modal-section ui-field-full">
-            <span class="user-modal-section-icon" aria-hidden="true"><x-icon name="departments" /></span>
-            <strong>Role & access</strong>
+            <span class="user-modal-section-icon" aria-hidden="true"><x-icon name="settings" /></span>
+            <strong>User role permission & access</strong>
         </div>
-        <x-form.field :scope="$scope" name="role_id" label="Role" type="select" :options="$roleOptions" placeholder="Select role" :value="$user->role_id" />
+        <x-form.field :scope="$scope" name="role_id" label="Role permission" type="select" :options="$roleOptions" placeholder="Select role permission" :value="$user->role_id" />
+        <x-form.field :scope="$scope" name="is_active" label="Access" type="select" :options="$activeOptions" :value="$user->is_active ? '1' : '0'" />
+
+        <div class="user-modal-section ui-field-full">
+            <span class="user-modal-section-icon" aria-hidden="true"><x-icon name="departments" /></span>
+            <strong>Job title & department</strong>
+        </div>
+        <x-form.field :scope="$scope" name="job_title_id" label="Job title" type="select" :options="$activeJobTitleOptions + ($user->employee?->jobTitle ? [$user->employee->job_title_id => $user->employee->jobTitle->name] : [])" placeholder="Not assigned" :value="$user->employee?->job_title_id" />
         <x-form.field :scope="$scope" name="department_id" label="Department" type="select" :options="$activeDepartmentOptions + ($user->employee?->department ? [$user->employee->department_id => $user->employee->department->name] : [])" placeholder="Not assigned" :value="$user->employee?->department_id" />
         @if ($user->employee)
             <x-form.field :scope="$scope" name="employee_code" label="Employee code" :value="$user->employee->employee_code" required maxlength="255" />
             <x-form.field :scope="$scope" name="employment_status" label="Employment status" type="select" :options="['active' => 'Active', 'inactive' => 'Inactive']" :value="$user->employee->employment_status" required />
         @endif
-        <x-form.field :scope="$scope" name="is_active" label="Access" type="select" :options="$activeOptions" :value="$user->is_active ? '1' : '0'" :wide="! $user->employee" />
     </x-dialog-form>
 @endforeach
 

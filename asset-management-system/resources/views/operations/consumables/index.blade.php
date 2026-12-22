@@ -335,7 +335,7 @@
                         @if(old('_dialog') === 'consumable-in-'.$item->id && $errors->has('purchase_record_id'))<p class="ui-error">{{ $errors->first('purchase_record_id') }}</p>@endif
                     </div>
                     <x-form.field :scope="'consumable-in-'.$item->id" name="quantity" label="Quantity received" type="number" min="1" placeholder="0" data-stock-quantity required />
-                    <x-form.field :scope="'consumable-in-'.$item->id" name="occurred_at" label="Received date & time" type="datetime-local" :value="now()->format('Y-m-d\TH:i')" required />
+                    <x-form.field :scope="'consumable-in-'.$item->id" name="occurred_at" label="Received date" type="date" :value="now()->toDateString()" required />
                     <x-form.field :scope="'consumable-in-'.$item->id" name="storage_location_id" label="Storage location" type="select" :options="$locations->pluck('name', 'id')->all()" :value="$item->storage_location_id" placeholder="No location" />
                     <x-form.field :scope="'consumable-in-'.$item->id" name="notes" label="Notes" placeholder="Optional delivery notes" />
                     <div class="ui-field ui-field-full consumables-preview" data-stock-preview data-current-stock="{{ $item->current_stock }}" aria-live="polite">Enter a quantity to preview the new balance.</div>
@@ -354,9 +354,9 @@
                     <x-form.field :scope="'consumable-out-'.$item->id" name="recipient_type" label="Give to" type="select" :options="['employee' => 'Employee', 'location' => 'Location']" data-consumable-recipient required />
                     <x-form.field :scope="'consumable-out-'.$item->id" name="recipient_employee_id" label="Employee" type="select" :options="$employees->mapWithKeys(fn($employee) => [$employee->id => trim($employee->first_name.' '.$employee->last_name)])->all()" placeholder="Select employee" :wide="true" />
                     <x-form.field :scope="'consumable-out-'.$item->id" name="recipient_location_id" label="Location" type="select" :options="$locations->pluck('name', 'id')->all()" placeholder="Select location" />
-                    <x-form.field :scope="'consumable-out-'.$item->id" name="recipient_manager_user_id" label="Department Manager to notify" type="select" :options="$departmentManagers->pluck('name', 'id')->all()" placeholder="Select Department Manager" />
+                    <x-form.field :scope="'consumable-out-'.$item->id" name="recipient_manager_user_id" label="Manager to notify" type="select" :options="$managers->pluck('name', 'id')->all()" placeholder="Select Manager" />
                     <x-form.field :scope="'consumable-out-'.$item->id" name="purpose" label="Purpose" placeholder="e.g. Office use" required />
-                    <x-form.field :scope="'consumable-out-'.$item->id" name="occurred_at" label="Date & time given" type="datetime-local" :value="now()->format('Y-m-d\TH:i')" required />
+                    <x-form.field :scope="'consumable-out-'.$item->id" name="occurred_at" label="Date given" type="date" :value="now()->toDateString()" required />
                     <x-form.field :scope="'consumable-out-'.$item->id" name="reference" label="Reference" placeholder="Optional ref" />
                     <x-form.field :scope="'consumable-out-'.$item->id" name="notes" label="Notes" placeholder="Optional notes" />
                     <div class="ui-field ui-field-full consumables-preview" data-stock-preview data-current-stock="{{ $item->current_stock }}" aria-live="polite">Enter a quantity to preview the remaining stock.</div>
@@ -377,7 +377,7 @@
                         <x-form.field :scope="'consumable-adjustment-'.$item->id" name="reason" label="Reason" type="select" :options="['damaged' => 'Damaged', 'lost' => 'Lost', 'count_correction' => 'Stock count correction', 'expired' => 'Expired', 'other' => 'Other approved adjustment']" required />
                     </div>
                     <x-form.field :scope="'consumable-adjustment-'.$item->id" name="reference" label="Reference" placeholder="Optional ref" />
-                    <x-form.field :scope="'consumable-adjustment-'.$item->id" name="occurred_at" label="Adjustment date & time" type="datetime-local" :value="now()->format('Y-m-d\TH:i')" required />
+                    <x-form.field :scope="'consumable-adjustment-'.$item->id" name="occurred_at" label="Adjustment date" type="date" :value="now()->toDateString()" required />
                     <x-form.field :scope="'consumable-adjustment-'.$item->id" name="notes" label="Explanation" type="textarea" rows="2" placeholder="Explain the reason for this adjustment" :wide="true" required />
                     <div class="ui-field ui-field-full consumables-preview" data-stock-preview data-current-stock="{{ $item->current_stock }}" aria-live="polite">Enter a quantity to preview the corrected balance.</div>
                 </x-dialog-form>

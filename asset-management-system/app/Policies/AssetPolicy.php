@@ -13,7 +13,6 @@ class AssetPolicy
             User::ROLE_ADMIN,
             User::ROLE_MANAGER,
             User::ROLE_ASSET_CONTROLLER,
-            User::ROLE_DEPARTMENT_MANAGER,
             User::ROLE_MANAGEMENT_VIEWER,
             User::ROLE_IT_TECHNICIAN,
         ]);
@@ -30,7 +29,6 @@ class AssetPolicy
             User::ROLE_ADMIN,
             User::ROLE_MANAGER,
             User::ROLE_ASSET_CONTROLLER,
-            User::ROLE_DEPARTMENT_MANAGER,
             User::ROLE_MANAGEMENT_VIEWER,
             User::ROLE_IT_TECHNICIAN,
         ]);
@@ -54,7 +52,6 @@ class AssetPolicy
             User::ROLE_MANAGER,
             User::ROLE_ASSET_CONTROLLER,
             User::ROLE_IT_TECHNICIAN,
-            User::ROLE_DEPARTMENT_MANAGER,
         ]) && $this->isVisibleToTechnician($user, $asset);
     }
 
@@ -67,7 +64,6 @@ class AssetPolicy
             User::ROLE_ADMIN,
             User::ROLE_MANAGER,
             User::ROLE_ASSET_CONTROLLER,
-            User::ROLE_DEPARTMENT_MANAGER,
             User::ROLE_IT_TECHNICIAN,
             User::ROLE_MANAGEMENT_VIEWER,
         ]) && $this->isVisibleToTechnician($user, $asset);

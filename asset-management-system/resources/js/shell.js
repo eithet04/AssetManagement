@@ -423,7 +423,11 @@ function makeSelectSearchable(select) {
         const query = search.value.trim().toLowerCase();
         const selectedOption = select.selectedOptions[0];
         if (!selectedOption || search.value !== selectedOption.text) {
+            const hadValue = select.value !== '';
             select.value = '';
+            if (hadValue) {
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+            }
         }
         search.setCustomValidity(select.value ? '' : (query ? 'Choose an option from the list.' : ''));
         renderOptions(search.value);

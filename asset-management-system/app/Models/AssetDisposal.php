@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['asset_id', 'requested_by_user_id', 'reviewed_by_user_id', 'performed_by_user_id', 'reason', 'method', 'status', 'reviewer_remarks', 'disposed_at', 'reviewed_at'])]
+#[Fillable(['asset_id', 'requested_by_user_id', 'reviewed_by_user_id', 'performed_by_user_id', 'reason', 'method', 'disposal_method_id', 'status', 'reviewer_remarks', 'disposed_at', 'reviewed_at'])]
 class AssetDisposal extends Model
 {
     use SoftDeletes;
@@ -15,6 +15,20 @@ class AssetDisposal extends Model
     protected function casts(): array
     {
         return ['disposed_at' => 'datetime', 'reviewed_at' => 'datetime'];
+    }
+
+    public function disposalMethod(): BelongsTo
+    {
+        return $this->belongsTo(DisposalMethod::class);
+    }
+
+    public function getMethodLabelAttribute(): string
+    {
+        if ($this->disposalMethod?->name) {
+            return $this->disposalMethod->name;
+        }
+
+        return $this->method ? ucfirst($this->method) : '—';
     }
 
     public function asset(): BelongsTo

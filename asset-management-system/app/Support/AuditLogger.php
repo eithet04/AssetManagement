@@ -108,7 +108,7 @@ class AuditLogger
             $model instanceof AssetDisposal => 'disposals',
             $model instanceof User, $model instanceof Employee, $model instanceof Department => 'people',
             default => match (Str::lower(class_basename($model))) {
-                'assetreturn', 'assetreturnrequest', 'assettransfer', 'assetactivity', 'assetstatushistory' => 'assets',
+                'assetreturn', 'assettransfer', 'assetactivity', 'assetstatushistory' => 'assets',
                 'maintenancehistory' => 'maintenance',
                 'assetverificationitem', 'assetverificationsession' => 'verification',
                 'category', 'location', 'companysetting', 'role' => 'administration',

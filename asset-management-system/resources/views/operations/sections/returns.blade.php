@@ -132,7 +132,7 @@
                 <strong>{{ $assignment->asset?->asset_code }} · {{ $assignment->asset?->name }}</strong>
             </div>
         </div>
-        <x-form.field :scope="$scope" name="returned_at" label="Returned" type="datetime-local" :value="now()->format('Y-m-d\TH:i')" required />
+        <x-form.field :scope="$scope" name="returned_at" label="Return date" type="date" :value="now()->toDateString()" required />
         <x-form.field :scope="$scope" name="return_location_id" label="Return location" type="select" :options="$locations->pluck('name', 'id')->all()" :value="$assignment->location_id" placeholder="Select location" required />
         <x-form.field :scope="$scope" name="returned_condition" label="Condition" type="select" :options="array_intersect_key($conditionOptions, array_flip(['good', 'fair', 'damaged']))" required />
         <x-form.field :scope="$scope" name="next_status" label="What happens next" type="select" :options="$returnStatusOptions" placeholder="Choose next step" required />
@@ -150,7 +150,7 @@
                 <strong>{{ $return->asset?->asset_code }} · {{ $return->asset?->name }}</strong>
             </div>
         </div>
-        <x-form.field :scope="$scope" name="returned_at" label="Returned" type="datetime-local" :value="$return->returned_at?->format('Y-m-d\TH:i')" required />
+        <x-form.field :scope="$scope" name="returned_at" label="Return date" type="date" :value="$return->returned_at?->format('Y-m-d')" required />
         <x-form.field :scope="$scope" name="return_location_id" label="Return location" type="select" :options="$locations->pluck('name', 'id')->all()" :value="$return->return_location_id" placeholder="Select location" required />
         <x-form.field :scope="$scope" name="returned_condition" label="Condition" type="select" :options="$conditionOptions" :value="$return->returned_condition" />
         <x-form.field :scope="$scope" name="next_status" label="Next status" type="select" :options="$editReturnStatusOptions" :value="$return->next_status" />
