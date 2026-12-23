@@ -27,7 +27,7 @@ class DepartmentController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255', 'unique:departments,name'],
-            'description' => ['nullable', 'string', 'max:5000'],
+            'description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
         ]);
 
         Department::query()->create([
@@ -42,7 +42,7 @@ class DepartmentController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255', Rule::unique('departments', 'name')->ignore($department->id)],
-            'description' => ['nullable', 'string', 'max:5000'],
+            'description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
             'is_active' => ['required', 'boolean'],
         ]);
 

@@ -27,7 +27,7 @@
 @endphp
 
 <!DOCTYPE html>
-<html lang="en" data-look="glass" data-motion="smooth">{{-- Looks: resources/css/foundation/glass.css and motion.css --}}
+<html lang="en" data-look="enterprise" data-motion="smooth">{{-- Theme: resources/css/foundation/enterprise.css and motion.css --}}
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

@@ -32,6 +32,20 @@
             @method($spoofMethod)
         @endif
         <input type="hidden" name="_dialog" value="{{ $id }}">
+        <input type="hidden" name="_form_modal" value="1">
+        @if ($reopen && session('error'))
+            <x-alert tone="danger" class="ui-dialog-alert" data-dialog-alert>{{ session('error') }}</x-alert>
+        @endif
+        @if ($reopen && $errors->any())
+            <x-alert tone="danger" class="ui-dialog-alert" data-dialog-alert>
+                @if ($errors->count() === 1)
+                    {{ $errors->first() }}
+                @else
+                    <strong>Please correct the following:</strong>
+                    <ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+                @endif
+            </x-alert>
+        @endif
         <div class="ui-form-grid">
             {{ $slot }}
         </div>

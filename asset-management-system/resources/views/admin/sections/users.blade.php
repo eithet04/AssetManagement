@@ -5,7 +5,7 @@
     $jobTitleOptions = ($jobTitles ?? collect())->pluck('name', 'id')->all();
     $activeJobTitleOptions = ($jobTitles ?? collect())->where('is_active', true)->pluck('name', 'id')->all();
     $hasActiveFilters = collect($userFilters ?? [])->filter(fn ($value) => filled($value))->isNotEmpty();
-    $reopenImport = $errors->has('employee_file');
+    $reopenImport = (old('_dialog') === 'import-employees' && ($errors->any() || session('error'))) || $errors->has('employee_file');
 @endphp
 
 <x-page-header :title="$pageTitle">
@@ -114,6 +114,21 @@
 <x-dialog id="import-employees" title="Import employees" size="md" :open="$reopenImport">
     <form method="POST" action="{{ route('admin.users.import') }}" enctype="multipart/form-data" class="users-import-form">
         @csrf
+        <input type="hidden" name="_dialog" value="import-employees">
+        <input type="hidden" name="_form_modal" value="1">
+        @if ($reopenImport && session('error'))
+            <x-alert tone="danger" class="ui-dialog-alert" data-dialog-alert>{{ session('error') }}</x-alert>
+        @endif
+        @if ($reopenImport && $errors->any())
+            <x-alert tone="danger" class="ui-dialog-alert" data-dialog-alert>
+                @if ($errors->count() === 1)
+                    {{ $errors->first() }}
+                @else
+                    <strong>Please correct the following:</strong>
+                    <ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+                @endif
+            </x-alert>
+        @endif
         <label class="purchase-import-dropzone @error('employee_file') has-error @enderror" for="employee-import-file" data-employee-dropzone>
             <input
                 class="purchase-import-file-input"
@@ -152,13 +167,13 @@
         <span class="user-modal-section-icon" aria-hidden="true"><x-icon name="settings" /></span>
         <strong>User role permission</strong>
     </div>
-    <x-form.field scope="add-user" name="role_id" label="Role permission" type="select" :options="$roleOptions" placeholder="Select role permission" required :wide="true" />
+    <x-form.field scope="add-user" name="role_id" label="Role permission" type="select" :options="$roleOptions" placeholder="Select role permission" hint="Controls system access and permissions." required :wide="true" />
 
     <div class="user-modal-section ui-field-full">
         <span class="user-modal-section-icon" aria-hidden="true"><x-icon name="departments" /></span>
         <strong>Job title & department</strong>
     </div>
-    <x-form.field scope="add-user" name="job_title_id" label="Job title" type="select" :options="$activeJobTitleOptions" placeholder="Select job title" />
+    <x-form.field scope="add-user" name="job_title_id" label="Job title" type="select" :options="$activeJobTitleOptions" placeholder="Select job title" hint="Company position only. Does not affect access." />
     <x-form.field scope="add-user" name="department_id" label="Department" type="select" :options="$activeDepartmentOptions" placeholder="Not assigned" />
 
     <div class="user-modal-section ui-field-full">
@@ -199,14 +214,14 @@
             <span class="user-modal-section-icon" aria-hidden="true"><x-icon name="settings" /></span>
             <strong>User role permission & access</strong>
         </div>
-        <x-form.field :scope="$scope" name="role_id" label="Role permission" type="select" :options="$roleOptions" placeholder="Select role permission" :value="$user->role_id" />
+        <x-form.field :scope="$scope" name="role_id" label="Role permission" type="select" :options="$roleOptions" placeholder="Select role permission" :value="$user->role_id" hint="Controls system access and permissions." />
         <x-form.field :scope="$scope" name="is_active" label="Access" type="select" :options="$activeOptions" :value="$user->is_active ? '1' : '0'" />
 
         <div class="user-modal-section ui-field-full">
             <span class="user-modal-section-icon" aria-hidden="true"><x-icon name="departments" /></span>
             <strong>Job title & department</strong>
         </div>
-        <x-form.field :scope="$scope" name="job_title_id" label="Job title" type="select" :options="$activeJobTitleOptions + ($user->employee?->jobTitle ? [$user->employee->job_title_id => $user->employee->jobTitle->name] : [])" placeholder="Not assigned" :value="$user->employee?->job_title_id" />
+        <x-form.field :scope="$scope" name="job_title_id" label="Job title" type="select" :options="$activeJobTitleOptions + ($user->employee?->jobTitle ? [$user->employee->job_title_id => $user->employee->jobTitle->name] : [])" placeholder="Not assigned" :value="$user->employee?->job_title_id" hint="Company position only. Does not affect access." />
         <x-form.field :scope="$scope" name="department_id" label="Department" type="select" :options="$activeDepartmentOptions + ($user->employee?->department ? [$user->employee->department_id => $user->employee->department->name] : [])" placeholder="Not assigned" :value="$user->employee?->department_id" />
         @if ($user->employee)
             <x-form.field :scope="$scope" name="employee_code" label="Employee code" :value="$user->employee->employee_code" required maxlength="255" />

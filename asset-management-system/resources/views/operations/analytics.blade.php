@@ -427,6 +427,11 @@
         document.querySelector('[data-report-date]')?.addEventListener('change', () => reportFilters.requestSubmit());
 
         window.addEventListener('load', () => {
+            if (window.Chart) {
+                const isDark = document.documentElement.dataset.theme === 'dark';
+                Chart.defaults.color = isDark ? '#94a3b8' : '#64748b';
+                Chart.defaults.borderColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.06)';
+            }
             const reportCharts = {
                 condition: {{ Illuminate\Support\Js::from($conditionChart) }},
                 category: {{ Illuminate\Support\Js::from($categoryChart) }},
@@ -438,7 +443,7 @@
                 maintenanceExpense: {{ Illuminate\Support\Js::from($maintenanceExpenseChart) }},
                 repairCategory: {{ Illuminate\Support\Js::from($repairCategoryChart) }},
             };
-            const chartColors = ['#4f77e8', '#22a882', '#f0a544', '#e26f83', '#8a70d6', '#3ca8bd', '#e28b45', '#718096'];
+            const chartColors = ['#335cff', '#10b981', '#f59e0b', '#ef4444', '#6366f1', '#0ea5e9', '#ec4899', '#64748b'];
             const currency = {{ Illuminate\Support\Js::from($currency) }};
             const moneyLabel = (value) => `${currency} ${Number(value).toLocaleString()}`;
             const moneyTooltip = (context) => `${context.dataset.label}: ${moneyLabel(context.raw)}`;

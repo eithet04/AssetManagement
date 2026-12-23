@@ -14,7 +14,7 @@
 
 <x-flash-messages />
 
-<x-table caption="Asset disposals">
+<x-table caption="Asset disposals" class="disposal-table">
     <thead>
         <tr>
             <th>Asset</th>
@@ -23,7 +23,7 @@
             <th>Date</th>
             <th>Performed by</th>
             @if ($canDispose)
-                <th>Actions</th>
+                <th class="ui-col-actions">Actions</th>
             @endif
         </tr>
     </thead>
@@ -39,7 +39,7 @@
                 <td>{{ $disposal->disposed_at?->format('M j, Y') ?? '—' }}</td>
                 <td>{{ $disposal->performedBy?->name ?? $disposal->reviewedBy?->name ?? '—' }}</td>
                 @if ($canDispose)
-                    <td>
+                    <td class="ui-col-actions">
                         <div class="ui-actions disposal-actions">
                             <button
                                 class="ui-btn ui-btn-ghost ui-btn-sm ui-icon-btn"

@@ -102,15 +102,15 @@ class AuditLogController extends Controller
     {
         $role = $user->role?->slug;
         $query = AuditLog::query();
-        if ($role === User::ROLE_ADMIN) {
+        if ($user->isAdmin()) {
             return $query;
         }
-        if ($role === User::ROLE_EMPLOYEE) {
+        if ($user->dataScope() === \App\Models\Role::SCOPE_OWN) {
             return $query->where('actor_user_id', $user->id);
         }
-        if ($role === User::ROLE_MANAGER) {
+        if ($user->isDepartmentScoped()) {
             $departmentId = (int) $user->employee?->department_id;
-            $modules = self::ROLE_MODULES[$role];
+            $modules = self::ROLE_MODULES[$role] ?? ['assets', 'assignments', 'returns', 'transfers', 'requests', 'maintenance'];
 
             return $query->where(function (Builder $scope) use ($user, $departmentId, $modules): void {
                 $scope->where('actor_user_id', $user->id);
@@ -121,19 +121,24 @@ class AuditLogController extends Controller
                 }
             });
         }
-        $modules = self::ROLE_MODULES[$role] ?? [];
+        $modules = self::ROLE_MODULES[$role] ?? null;
         if ($role === User::ROLE_IT_TECHNICIAN) {
-            $itAssetIds = Asset::query()->itAssets()->selectRaw('CAST(id AS TEXT)');
+            $maintainableAssetIds = Asset::query()->maintainable()->selectRaw('CAST(id AS TEXT)');
             // audit_logs.subject_id is text (morph columns are polymorphic), while assets.id
             // is bigint on PostgreSQL. Cast the subquery to text to keep PostgreSQL comparisons valid.
 
-            return $query->where(function (Builder $scope) use ($itAssetIds): void {
+            return $query->where(function (Builder $scope) use ($maintainableAssetIds): void {
                 $scope->whereIn('module', ['maintenance', 'verification'])
                     ->orWhere(fn (Builder $assetLogs) => $assetLogs
                         ->where('module', 'assets')
                         ->where('subject_type', (new Asset)->getMorphClass())
-                        ->whereIn('subject_id', $itAssetIds));
+                        ->whereIn('subject_id', $maintainableAssetIds));
             });
+        }
+
+        // Custom roles with `audit.view` and All-company scope can inspect system activity logs.
+        if ($modules === null) {
+            return $user->hasPermission('audit.view') ? $query : $query->whereRaw('1 = 0');
         }
 
         return $modules === [] ? $query->whereRaw('1 = 0') : $query->whereIn('module', $modules);

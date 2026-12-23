@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\EmployeeController;
 use App\Http\Controllers\Admin\EmployeeImportController;
 use App\Http\Controllers\Admin\JobTitleController;
 use App\Http\Controllers\Admin\LocationController;
+use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SettingController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Route;
@@ -16,6 +17,7 @@ Route::middleware('auth.admin')->prefix('admin')->name('admin.')->group(function
     Route::get('/', [AssetController::class, 'index'])->name('dashboard');
     Route::get('/assets/export', [AssetController::class, 'export'])->name('assets.export');
     Route::get('/assets/export/pdf', [AssetController::class, 'exportPdf'])->name('assets.export.pdf');
+    Route::get('/assets/import-template', [AssetController::class, 'importTemplate'])->name('assets.import-template');
     Route::post('/assets/import', [AssetController::class, 'import'])->name('assets.import');
     Route::post('/assets', [AssetController::class, 'store'])->name('assets.store');
     Route::put('/assets/{asset}', [AssetController::class, 'update'])->name('assets.update');
@@ -33,10 +35,10 @@ Route::middleware('auth.admin')->prefix('admin')->name('admin.')->group(function
         return to_route('operations.maintenance');
     })->name('maintenance');
 
-    // Categories (Items) mutations
-    Route::post('/categories', [CategoryController::class, 'store'])->name('categories.store');
-    Route::put('/categories/{category}', [CategoryController::class, 'update'])->name('categories.update');
-    Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
+    // Items mutations
+    Route::post('/items', [CategoryController::class, 'store'])->name('categories.store');
+    Route::put('/items/{category}', [CategoryController::class, 'update'])->name('categories.update');
+    Route::delete('/items/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
 
     // Locations master data
     Route::get('/locations', [LocationController::class, 'index'])->name('locations');
@@ -63,6 +65,13 @@ Route::middleware('auth.admin')->prefix('admin')->name('admin.')->group(function
     Route::post('/users/import', [EmployeeImportController::class, 'import'])->name('users.import');
     Route::put('/users/{user}', [EmployeeController::class, 'update'])->name('users.update');
     Route::delete('/users/{user}', [EmployeeController::class, 'destroy'])->name('users.destroy');
+
+    // Roles & dynamic RBAC permission matrix
+    Route::get('/roles', [RoleController::class, 'index'])->name('roles');
+    Route::post('/roles', [RoleController::class, 'store'])->name('roles.store');
+    Route::get('/roles/{role}/edit', [RoleController::class, 'edit'])->name('roles.edit');
+    Route::put('/roles/{role}', [RoleController::class, 'update'])->name('roles.update');
+    Route::delete('/roles/{role}', [RoleController::class, 'destroy'])->name('roles.destroy');
 
     // Company settings
     Route::get('/settings', [SettingController::class, 'index'])->name('settings');

@@ -4,7 +4,7 @@
             <x-slot:actions>
                 <a class="ui-btn ui-btn-secondary" href="{{ route('operations.consumables.reports') }}"><x-icon name="reports" /> Reports</a>
                 @if($canManage)
-                    <a class="ui-btn ui-btn-secondary" href="{{ route('operations.consumables.import.index') }}"><x-icon name="upload" /> Import CSV</a>
+                    <a class="ui-btn ui-btn-secondary" href="{{ route('operations.consumables.import.index') }}"><x-icon name="upload" /> Import</a>
                     <button class="ui-btn ui-btn-primary" type="button" data-dialog-open="consumable-create"><x-icon name="plus" /> Add item</button>
                 @endif
             </x-slot:actions>
@@ -12,38 +12,40 @@
 
         <x-flash-messages />
 
-        <x-filter-bar :action="route('operations.consumables.index')" :clear="count(array_filter($filters)) ? route('operations.consumables.index') : null">
-            <label class="ui-field">
-                <span class="ui-label">Search</span>
-                <input class="ui-control" type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Item or brand">
-            </label>
-            <label class="ui-field">
-                <span class="ui-label">Item type</span>
-                <select class="ui-control" name="category_id">
-                    <option value="">All item types</option>
-                    @foreach($categories as $category)
-                        <option value="{{ $category->id }}" @selected(($filters['category_id'] ?? '') == $category->id)>{{ $category->name }}</option>
-                    @endforeach
-                </select>
-            </label>
-            <label class="ui-field">
-                <span class="ui-label">Stock status</span>
-                <select class="ui-control" name="stock_status">
-                    <option value="">All stock</option>
-                    <option value="healthy" @selected(($filters['stock_status'] ?? '') === 'healthy')>In stock</option>
-                    <option value="low" @selected(($filters['stock_status'] ?? '') === 'low')>Low stock</option>
-                    <option value="out" @selected(($filters['stock_status'] ?? '') === 'out')>Out of stock</option>
-                </select>
-            </label>
-            <label class="ui-field">
-                <span class="ui-label">Status</span>
-                <select class="ui-control" name="active">
-                    <option value="">All</option>
-                    <option value="1" @selected(($filters['active'] ?? '') === '1')>Active</option>
-                    <option value="0" @selected(($filters['active'] ?? '') === '0')>Inactive</option>
-                </select>
-            </label>
-        </x-filter-bar>
+        <section class="ui-card consumables-filter-card" aria-label="Filter consumables">
+            <x-filter-bar :action="route('operations.consumables.index')" :active="count(array_filter($filters)) > 0">
+                <label class="ui-field">
+                    <span class="ui-label">Search</span>
+                    <input class="ui-control" type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Item or brand">
+                </label>
+                <label class="ui-field">
+                    <span class="ui-label">Item type</span>
+                    <select class="ui-control" name="category_id">
+                        <option value="">All item types</option>
+                        @foreach($categories as $category)
+                            <option value="{{ $category->id }}" @selected(($filters['category_id'] ?? '') == $category->id)>{{ $category->name }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="ui-field">
+                    <span class="ui-label">Stock status</span>
+                    <select class="ui-control" name="stock_status">
+                        <option value="">All stock</option>
+                        <option value="healthy" @selected(($filters['stock_status'] ?? '') === 'healthy')>In stock</option>
+                        <option value="low" @selected(($filters['stock_status'] ?? '') === 'low')>Low stock</option>
+                        <option value="out" @selected(($filters['stock_status'] ?? '') === 'out')>Out of stock</option>
+                    </select>
+                </label>
+                <label class="ui-field">
+                    <span class="ui-label">Status</span>
+                    <select class="ui-control" name="active">
+                        <option value="">All</option>
+                        <option value="1" @selected(($filters['active'] ?? '') === '1')>Active</option>
+                        <option value="0" @selected(($filters['active'] ?? '') === '0')>Inactive</option>
+                    </select>
+                </label>
+            </x-filter-bar>
+        </section>
 
         <div class="consumables-list-heading">
             <div class="consumables-list-title">
@@ -287,7 +289,7 @@
             <x-form.field scope="consumable-create" name="brand_id" label="Brand" :value="request('brand_id')" type="select" :options="$brands->pluck('name', 'id')->all()" placeholder="No brand" />
             <x-form.field scope="consumable-create" name="unit_of_measure" label="Unit of measurement" placeholder="piece, box, pack..." required />
             <x-form.field scope="consumable-create" name="minimum_stock" label="Minimum stock" type="number" min="0" :value="0" required />
-            <x-form.field scope="consumable-create" name="unit_cost" label="Initial unit cost" type="number" min="0" step="0.01" placeholder="0.00" />
+            <x-form.field scope="consumable-create" name="unit_cost" label="Initial unit cost" type="text" inputmode="decimal" autocomplete="off" data-positive-decimal data-max="9999999999.99" placeholder="Enter amount" />
             <x-form.field scope="consumable-create" name="storage_location_id" label="Storage location" type="select" :options="$locations->pluck('name', 'id')->all()" placeholder="Select location" />
             <x-form.field scope="consumable-create" name="description" label="Description" type="textarea" rows="2" placeholder="Optional description" :wide="true" />
         </x-dialog-form>
@@ -305,7 +307,7 @@
                 <x-form.field :scope="'consumable-edit-'.$item->id" name="brand_id" label="Brand" type="select" :options="$brands->pluck('name', 'id')->all()" :value="$item->brand_id" placeholder="No brand" />
                 <x-form.field :scope="'consumable-edit-'.$item->id" name="unit_of_measure" label="Unit of measurement" :value="$item->unit_of_measure" required />
                 <x-form.field :scope="'consumable-edit-'.$item->id" name="minimum_stock" label="Minimum stock" type="number" min="0" :value="$item->minimum_stock" required />
-                <x-form.field :scope="'consumable-edit-'.$item->id" name="unit_cost" label="Known unit cost" type="number" min="0" step="0.01" :value="$item->unit_cost" />
+                <x-form.field :scope="'consumable-edit-'.$item->id" name="unit_cost" label="Known unit cost" type="text" inputmode="decimal" autocomplete="off" data-positive-decimal data-max="9999999999.99" :value="$item->unit_cost" placeholder="Enter amount" />
                 <x-form.field :scope="'consumable-edit-'.$item->id" name="storage_location_id" label="Storage location" type="select" :options="$locations->pluck('name', 'id')->all()" :value="$item->storage_location_id" placeholder="No location" />
                 <x-form.field :scope="'consumable-edit-'.$item->id" name="description" label="Description" type="textarea" rows="2" placeholder="Optional description" :value="$item->description" :wide="true" />
             </x-dialog-form>
@@ -334,7 +336,7 @@
                         </select>
                         @if(old('_dialog') === 'consumable-in-'.$item->id && $errors->has('purchase_record_id'))<p class="ui-error">{{ $errors->first('purchase_record_id') }}</p>@endif
                     </div>
-                    <x-form.field :scope="'consumable-in-'.$item->id" name="quantity" label="Quantity received" type="number" min="1" placeholder="0" data-stock-quantity required />
+                    <x-form.field :scope="'consumable-in-'.$item->id" name="quantity" label="Quantity received" type="text" inputmode="numeric" pattern="[1-9][0-9]*" autocomplete="off" data-positive-int data-max="100000000" placeholder="Min 1" data-stock-quantity required />
                     <x-form.field :scope="'consumable-in-'.$item->id" name="occurred_at" label="Received date" type="date" :value="now()->toDateString()" required />
                     <x-form.field :scope="'consumable-in-'.$item->id" name="storage_location_id" label="Storage location" type="select" :options="$locations->pluck('name', 'id')->all()" :value="$item->storage_location_id" placeholder="No location" />
                     <x-form.field :scope="'consumable-in-'.$item->id" name="notes" label="Notes" placeholder="Optional delivery notes" />
@@ -350,7 +352,7 @@
                         </div>
                         <span class="consumable-modal-stock-pill">{{ number_format($item->current_stock) }} {{ $item->unit_of_measure }} available</span>
                     </div>
-                    <x-form.field :scope="'consumable-out-'.$item->id" name="quantity" label="Quantity to give" type="number" min="1" :max="$item->current_stock" placeholder="0" data-stock-quantity required />
+                    <x-form.field :scope="'consumable-out-'.$item->id" name="quantity" label="Quantity to give" type="text" inputmode="numeric" pattern="[1-9][0-9]*" autocomplete="off" data-positive-int :data-max="$item->current_stock" placeholder="Min 1" data-stock-quantity required />
                     <x-form.field :scope="'consumable-out-'.$item->id" name="recipient_type" label="Give to" type="select" :options="['employee' => 'Employee', 'location' => 'Location']" data-consumable-recipient required />
                     <x-form.field :scope="'consumable-out-'.$item->id" name="recipient_employee_id" label="Employee" type="select" :options="$employees->mapWithKeys(fn($employee) => [$employee->id => trim($employee->first_name.' '.$employee->last_name)])->all()" placeholder="Select employee" :wide="true" />
                     <x-form.field :scope="'consumable-out-'.$item->id" name="recipient_location_id" label="Location" type="select" :options="$locations->pluck('name', 'id')->all()" placeholder="Select location" />
@@ -373,7 +375,7 @@
                     </div>
                     <div class="consumable-modal-trio ui-field-full">
                         <x-form.field :scope="'consumable-adjustment-'.$item->id" name="direction" label="Direction" type="select" :options="['decrease' => 'Decrease stock', 'increase' => 'Increase stock']" data-stock-direction required />
-                        <x-form.field :scope="'consumable-adjustment-'.$item->id" name="quantity" label="Quantity" type="number" min="1" placeholder="0" data-stock-quantity required />
+                        <x-form.field :scope="'consumable-adjustment-'.$item->id" name="quantity" label="Quantity" type="text" inputmode="numeric" pattern="[1-9][0-9]*" autocomplete="off" data-positive-int data-max="100000000" placeholder="Min 1" data-stock-quantity required />
                         <x-form.field :scope="'consumable-adjustment-'.$item->id" name="reason" label="Reason" type="select" :options="['damaged' => 'Damaged', 'lost' => 'Lost', 'count_correction' => 'Stock count correction', 'expired' => 'Expired', 'other' => 'Other approved adjustment']" required />
                     </div>
                     <x-form.field :scope="'consumable-adjustment-'.$item->id" name="reference" label="Reference" placeholder="Optional ref" />

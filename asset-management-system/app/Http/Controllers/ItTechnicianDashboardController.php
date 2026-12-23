@@ -67,8 +67,8 @@ class ItTechnicianDashboardController extends Controller
             $asset->setAttribute('can_view_sensitive_details', $user->can('viewSensitiveDetails', $asset));
             $asset->setAttribute('can_view_current_holder', $user->can('viewCurrentHolder', $asset));
         });
-        $statusCounts = Asset::displayStatusCounts(Asset::query()->itAssets());
-        $conditionCounts = Asset::query()->itAssets()
+        $statusCounts = Asset::displayStatusCounts(Asset::query()->maintainable());
+        $conditionCounts = Asset::query()->maintainable()
             ->select('condition')->selectRaw('COUNT(*) AS aggregate')->groupBy('condition')
             ->pluck('aggregate', 'condition');
         $maintenanceCounts = $this->maintenanceQuery($user)
@@ -82,19 +82,19 @@ class ItTechnicianDashboardController extends Controller
             'statusCounts' => $statusCounts,
             'conditionCounts' => $conditionCounts,
             'maintenanceCounts' => $maintenanceCounts,
-            'categories' => Category::query()->whereIn('code', Asset::IT_CATEGORY_CODES)
+            'categories' => Category::query()->where('requires_maintenance', true)
                 ->where('is_active', true)
-                ->withCount(['assets as assets_count' => fn (Builder $query) => $query->itAssets()])
+                ->withCount(['assets as assets_count' => fn (Builder $query) => $query->maintainable()])
                 ->orderBy('name')->get(),
             'departments' => Department::query()->where('is_active', true)
                 ->where(function (Builder $query): void {
-                    $query->whereHas('employees.assetAssignments.asset', fn (Builder $asset) => $asset->itAssets())
-                        ->orWhereHas('locations.assetAssignments.asset', fn (Builder $asset) => $asset->itAssets())
-                        ->orWhereHas('employees.assets', fn (Builder $asset) => $asset->itAssets());
+                    $query->whereHas('employees.assetAssignments.asset', fn (Builder $asset) => $asset->maintainable())
+                        ->orWhereHas('locations.assetAssignments.asset', fn (Builder $asset) => $asset->maintainable())
+                        ->orWhereHas('employees.assets', fn (Builder $asset) => $asset->maintainable());
                 })
                 ->orderBy('name')->get(),
             'locations' => Location::query()->where('is_active', true)
-                ->whereHas('assets', fn (Builder $asset) => $asset->itAssets())
+                ->whereHas('assets', fn (Builder $asset) => $asset->maintainable())
                 ->orderBy('name')->get(),
             'recentInspections' => $this->inspectionQuery()
                 ->latest('occurred_at')->paginate(8, ['*'], 'inspections_page')->withQueryString(),
@@ -109,7 +109,7 @@ class ItTechnicianDashboardController extends Controller
         Gate::authorize('view', $asset);
 
         $asset->load([
-            'category:id,name,code',
+            'category:id,name,code,requires_maintenance',
             'location:id,name',
             'currentEmployee.user:id,name',
             'currentEmployee.department:id,name',
@@ -164,11 +164,11 @@ class ItTechnicianDashboardController extends Controller
         Gate::authorize('inspectCondition', $asset);
         $validated = $request->validate([
             'condition' => ['required', Rule::in(self::CONDITIONS)],
-            'technical_notes' => ['required', 'string', 'min:3', 'max:5000'],
+            'technical_notes' => ['required', 'string', 'min:3', 'max:'.\App\Support\TextLimits::NOTE_MAX],
         ]);
 
         DB::transaction(function () use ($request, $asset, $validated): void {
-            $lockedAsset = Asset::query()->itAssets()->lockForUpdate()->findOrFail($asset->id);
+            $lockedAsset = Asset::query()->maintainable()->lockForUpdate()->findOrFail($asset->id);
             Gate::authorize('inspectCondition', $lockedAsset);
 
             abort_if(MaintenanceRecord::query()->where('asset_id', $lockedAsset->id)->whereIn('status', MaintenanceRecord::AT_IT)->exists()
@@ -245,8 +245,8 @@ class ItTechnicianDashboardController extends Controller
 
     private function assetQuery(array $filters): Builder
     {
-        return Asset::query()->itAssets()->with([
-            'category:id,name,code',
+        return Asset::query()->maintainable()->with([
+            'category:id,name,code,requires_maintenance',
             'location:id,name',
             'currentEmployee:id,department_id,user_id,first_name,last_name',
             'currentEmployee.department:id,name',
@@ -276,7 +276,7 @@ class ItTechnicianDashboardController extends Controller
     {
         return AssetActivity::query()->with(['asset.category', 'user'])
             ->where('action_type', 'condition_inspected')
-            ->whereHas('asset', fn (Builder $asset) => $asset->itAssets());
+            ->whereHas('asset', fn (Builder $asset) => $asset->maintainable());
     }
 
     private function maintenanceQuery(User $user): Builder
@@ -347,7 +347,7 @@ class ItTechnicianDashboardController extends Controller
     {
         $query = DB::table('assets')->join('items', 'items.id', '=', 'assets.category_id')
             ->join('catalog_items', 'catalog_items.id', '=', 'assets.catalog_item_id')
-            ->whereIn('items.code', Asset::IT_CATEGORY_CODES);
+            ->where('items.requires_maintenance', true);
 
         if ($filters['search'] ?? null) {
             $term = '%'.mb_strtolower($filters['search']).'%';

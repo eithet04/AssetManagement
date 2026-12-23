@@ -40,12 +40,12 @@
             <form class="ui-filters ops-filters" method="GET" action="{{ route('operations.assignments') }}#current-assignments" data-filters>
                 <x-form.field name="holder_type" label="Assigned to" type="select" :options="['employee' => 'Employee', 'location' => 'Location']" placeholder="All" :value="$currentAssignmentFilters['holder_type'] ?? ''" />
                 <div class="ops-filter-bar-actions">
-                    <span class="ops-filter-count">{{ number_format($currentAssignments->total()) }} {{ \Illuminate\Support\Str::plural('item', $currentAssignments->total()) }}</span>
+                    <button class="ui-btn ui-btn-primary ui-btn-sm" type="submit">Filter</button>
                     @if (! empty($currentAssignmentFilters['holder_type']))
                         <a class="ui-btn ui-btn-ghost ui-btn-sm" href="{{ route('operations.assignments') }}#current-assignments">Clear</a>
                     @endif
-                    <button class="ui-btn ui-btn-primary ui-btn-sm" type="submit">Filter</button>
                 </div>
+                <span class="ops-filter-count">{{ number_format($currentAssignments->total()) }} {{ \Illuminate\Support\Str::plural('item', $currentAssignments->total()) }}</span>
             </form>
         </x-slot:toolbar>
         <thead><tr><th>Asset</th><th>Assigned to</th><th>Location</th><th>Assigned</th><th>Assigned by</th></tr></thead>
@@ -85,12 +85,12 @@
                     <x-form.field name="status" label="Status" type="select" :options="$historyStatuses" placeholder="All statuses" :value="$assignmentFilters['status'] ?? ''" />
                 </div>
                 <div class="ops-filter-bar-actions">
-                    <span class="ops-filter-count">{{ number_format($assignments->total()) }} {{ \Illuminate\Support\Str::plural('assignment', $assignments->total()) }}</span>
+                    <button class="ui-btn ui-btn-primary ui-btn-sm" type="submit">Filter</button>
                     @if ($hasAssignmentFilters)
                         <a class="ui-btn ui-btn-ghost ui-btn-sm" href="{{ route('operations.assignments') }}#assignment-history">Clear</a>
                     @endif
-                    <button class="ui-btn ui-btn-primary ui-btn-sm" type="submit">Filter</button>
                 </div>
+                <span class="ops-filter-count">{{ number_format($assignments->total()) }} {{ \Illuminate\Support\Str::plural('assignment', $assignments->total()) }}</span>
             </form>
         </x-slot:toolbar>
         <thead><tr><th>Asset</th><th>Assigned to</th><th>Assigned</th><th>Assignment state</th>@if ($canAssignAssets)<th class="ops-col-actions">Actions</th>@endif</tr></thead>

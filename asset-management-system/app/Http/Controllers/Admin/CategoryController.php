@@ -16,11 +16,15 @@ class CategoryController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255', 'unique:items,name', $this->uniqueNameRule()],
+            'requires_maintenance' => ['nullable', 'boolean'],
         ]);
 
         Category::query()->create([
             'name' => $validated['name'],
             'code' => $this->generateCode($validated['name']),
+            'requires_maintenance' => array_key_exists('requires_maintenance', $validated)
+                ? (bool) $validated['requires_maintenance']
+                : true,
         ]);
 
         return to_route('operations.categories')->with('status', 'Item created.');
@@ -31,9 +35,16 @@ class CategoryController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255', Rule::unique('items', 'name')->ignore($category->id), $this->uniqueNameRule($category)],
             'is_active' => ['required', 'boolean'],
+            'requires_maintenance' => ['nullable', 'boolean'],
         ]);
 
-        $category->update($validated);
+        $category->update([
+            'name' => $validated['name'],
+            'is_active' => (bool) $validated['is_active'],
+            'requires_maintenance' => array_key_exists('requires_maintenance', $validated)
+                ? (bool) $validated['requires_maintenance']
+                : $category->requires_maintenance,
+        ]);
 
         return to_route('operations.categories')->with('status', 'Item updated.');
     }
@@ -48,7 +59,7 @@ class CategoryController extends Controller
 
     private function generateCode(string $name): string
     {
-        $base = Str::upper(Str::slug($name, '-')) ?: 'CATEGORY';
+        $base = Str::upper(Str::slug($name, '-')) ?: 'ITEM';
         $code = $base;
         $suffix = 2;
 

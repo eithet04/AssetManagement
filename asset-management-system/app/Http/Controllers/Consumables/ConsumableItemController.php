@@ -21,13 +21,9 @@ use Illuminate\View\View;
 
 class ConsumableItemController extends Controller
 {
-    private const MANAGERS = [User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER];
-
-    private const VIEWERS = [User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER, User::ROLE_FINANCE_OFFICER];
-
     public function index(Request $request): View
     {
-        abort_unless(in_array($request->user()->role?->slug, self::VIEWERS, true), 403);
+        abort_unless($request->user()->hasAnyPermission(['consumables.view', 'consumables.manage']), 403);
 
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:255'],
@@ -98,14 +94,14 @@ class ConsumableItemController extends Controller
             'managers' => User::query()->where('is_active', true)
                 ->whereHas('role', fn (Builder $q) => $q->where('slug', User::ROLE_MANAGER))
                 ->orderBy('name')->get(),
-            'canManage' => in_array($request->user()->role?->slug, self::MANAGERS, true),
+            'canManage' => $request->user()->hasPermission('consumables.manage'),
             'currency' => CompanySetting::query()->value('currency') ?: 'USD',
         ]);
     }
 
     public function show(Request $request, ConsumableItem $consumable): View
     {
-        abort_unless(in_array($request->user()->role?->slug, self::VIEWERS, true), 403);
+        abort_unless($request->user()->hasAnyPermission(['consumables.view', 'consumables.manage']), 403);
         $consumable->load(['category', 'brand', 'storageLocation']);
 
         return view('operations.consumables.show', [
@@ -119,7 +115,7 @@ class ConsumableItemController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        abort_unless(in_array($request->user()->role?->slug, self::MANAGERS, true), 403);
+        abort_unless($request->user()->hasPermission('consumables.manage'), 403);
         $data = $this->validateItemData($request);
         $item = ConsumableItem::query()->create([...$data, 'current_stock' => 0, 'is_active' => true]);
 
@@ -129,7 +125,7 @@ class ConsumableItemController extends Controller
 
     public function update(Request $request, ConsumableItem $consumable): RedirectResponse
     {
-        abort_unless(in_array($request->user()->role?->slug, self::MANAGERS, true), 403);
+        abort_unless($request->user()->hasPermission('consumables.manage'), 403);
         $data = $this->validateItemData($request);
         if ($consumable->transactions()->exists()) {
             foreach (['item_id', 'brand_id', 'unit_of_measure'] as $field) {
@@ -145,7 +141,7 @@ class ConsumableItemController extends Controller
 
     public function status(Request $request, ConsumableItem $consumable): RedirectResponse
     {
-        abort_unless(in_array($request->user()->role?->slug, self::MANAGERS, true), 403);
+        abort_unless($request->user()->hasPermission('consumables.manage'), 403);
         $consumable->update(['is_active' => ! $consumable->is_active]);
 
         return back()->with('status', $consumable->is_active ? 'Item activated.' : 'Item deactivated.');
@@ -158,10 +154,10 @@ class ConsumableItemController extends Controller
             'name' => [Rule::requiredIf(! $request->filled('item_id')), 'string', 'max:255'],
             'category_id' => [Rule::requiredIf(! $request->filled('item_id')), 'nullable', 'integer', 'exists:items,id'],
             'brand_id' => ['nullable', 'integer', 'exists:brands,id'],
-            'description' => ['nullable', 'string', 'max:5000'],
+            'description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
             'unit_of_measure' => ['required', 'string', 'max:40'],
             'minimum_stock' => ['required', 'integer', 'min:0', 'max:100000000'],
-            'unit_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
+            'unit_cost' => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
             'storage_location_id' => ['nullable', 'integer', 'exists:locations,id'],
         ]);
     }

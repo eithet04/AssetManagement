@@ -8,7 +8,7 @@
     <x-slot:actions>
         @if ($role === 'admin')
             <a class="ui-btn ui-btn-secondary" href="{{ route('admin.assets.export.pdf', array_filter($filters ?? [])) }}" target="_blank" rel="noopener"><x-icon name="download" /> Export PDF</a>
-            <button class="ui-btn ui-btn-secondary" type="button" data-dialog-open="import-assets"><x-icon name="upload" /> Import CSV</button>
+            <button class="ui-btn ui-btn-secondary" type="button" data-dialog-open="import-assets"><x-icon name="upload" /> Import</button>
         @endif
         <a class="ui-btn ui-btn-primary" href="{{ route('operations.assets.create') }}"><x-icon name="plus" /> Register asset</a>
     </x-slot:actions>
@@ -268,7 +268,7 @@
         </div>
     </div>
     <div class="ui-field-full registration-quantity-row" data-purchase-quantity-field hidden>
-        <x-form.field scope="register-asset" name="registration_quantity" label="Quantity to register" type="number" min="1" max="1" value="1" required data-registration-quantity disabled />
+        <x-form.field scope="register-asset" name="registration_quantity" label="Quantity to register" type="text" inputmode="numeric" pattern="[1-9][0-9]*" autocomplete="off" value="1" required data-registration-quantity data-positive-int data-max="1" disabled />
     </div>
 
     <div class="registration-section-title ui-field-full">
@@ -319,7 +319,7 @@
         <strong>Purchase details</strong>
     </div>
     <div data-standalone-purchase-field><x-form.field scope="register-asset" name="purchase_date" label="Purchase date" type="date" :max="now()->toDateString()" /></div>
-    <div data-standalone-purchase-field><x-form.field scope="register-asset" name="purchase_cost" label="Purchase cost" type="number" min="0" step="0.01" placeholder="0.00" /></div>
+    <div data-standalone-purchase-field><x-form.field scope="register-asset" name="purchase_cost" label="Purchase cost" type="text" inputmode="decimal" autocomplete="off" data-positive-decimal data-max="9999999999.99" placeholder="Enter amount" /></div>
 
     <div class="registration-section-title ui-field-full">
         <span class="registration-section-icon" aria-hidden="true"><x-icon name="locations" /></span>
@@ -339,8 +339,8 @@
         <span class="registration-section-icon" aria-hidden="true"><x-icon name="edit" /></span>
         <strong>Notes</strong>
     </div>
-    <x-form.field scope="register-asset" name="description" :wide="true" label="Description" type="textarea" rows="2" maxlength="10000" placeholder="Optional asset specifications or details" />
-    <x-form.field scope="register-asset" name="remarks" :wide="true" label="Remarks" maxlength="5000" placeholder="Optional remarks" />
+    <x-form.field scope="register-asset" name="description" :wide="true" label="Description" type="textarea" rows="2" maxlength="300" placeholder="Optional asset specifications or details" />
+    <x-form.field scope="register-asset" name="remarks" :wide="true" label="Remarks" maxlength="300" placeholder="Optional remarks" />
 </x-dialog-form>
 
 <style>
@@ -592,10 +592,13 @@
                 summary.querySelector('[data-purchased-quantity]').textContent = option.dataset.quantity;
                 summary.querySelector('[data-registered-quantity]').textContent = option.dataset.registered;
                 summary.querySelector('[data-remaining-quantity]').textContent = option.dataset.remaining;
-                quantityField.max = String(remaining);
-                if (!quantityField.value || Number(quantityField.value) > remaining) quantityField.value = '1';
+                quantityField.dataset.max = String(remaining);
+                if (quantityField.value !== '' && (Number(quantityField.value) < 1 || Number(quantityField.value) > remaining)) {
+                    quantityField.value = String(Math.min(Math.max(1, Number(quantityField.value || 1)), remaining));
+                }
             }
-            const batch = hasPurchase && Number(quantityField.value || 1) > 1;
+            const parsedModalQty = Number(quantityField.value);
+            const batch = hasPurchase && Number.isInteger(parsedModalQty) && parsedModalQty > 1;
             const single = !batch;
             codeWrapper.hidden = batch;
             codeField.disabled = batch;
@@ -681,8 +684,13 @@
 
 {{-- Import (admin) --}}
 @if ($role === 'admin')
-    <x-dialog-form id="import-assets" title="Import assets from CSV" :action="route('admin.assets.import')" submit="Import CSV" :files="true" size="sm">
-        <x-form.field scope="import-assets" name="csv_file" label="CSV file" type="file" accept=".csv,text/csv" required />
+    <x-dialog-form id="import-assets" title="Import assets" :action="route('admin.assets.import')" submit="Import file" :files="true" size="sm">
+        <div class="ui-field ui-field-full">
+            <a class="ui-btn ui-btn-secondary ui-btn-sm" href="{{ route('admin.assets.import-template') }}">
+                <x-icon name="download" /> Download Excel template (with guide)
+            </a>
+        </div>
+        <x-form.field scope="import-assets" name="csv_file" label="Excel (.xlsx) or CSV file" type="file" accept=".xlsx,.csv,text/csv" required :wide="true" />
     </x-dialog-form>
 @endif
 
@@ -706,7 +714,7 @@
             <strong>Purchase & status</strong>
         </div>
         <x-form.field :scope="$scope" name="purchase_date" label="Purchase date" type="date" :value="$asset->purchase_date?->format('Y-m-d')" />
-        <x-form.field :scope="$scope" name="purchase_cost" label="Purchase cost" type="number" min="0" step="0.01" :value="$asset->purchase_cost" />
+        <x-form.field :scope="$scope" name="purchase_cost" label="Purchase cost" type="text" inputmode="decimal" autocomplete="off" data-positive-decimal data-max="9999999999.99" :value="$asset->purchase_cost" placeholder="Enter amount" />
         <x-form.field :scope="$scope" name="condition" label="Condition" type="select" :options="$conditionOptions" :value="$asset->condition" />
         <div class="ui-field">
             <span class="ui-label">Current location</span>

@@ -4533,3 +4533,77 @@ dialog.ui-dialog:has(.user-modal-form) .ui-dialog-body > form > .ui-form-actions
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.ui-dialog-alert {
+    margin-bottom: var(--space-4);
+}
+
+.ui-dialog-alert ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+}
+
+/*
+ * Prevent non-editable UI chrome (headings, labels, cards, stat tiles, badges,
+ * breadcrumbs, table headers) from showing an I-beam typing cursor or blinking
+ * text caret when hovered or clicked, while keeping form inputs and interactive
+ * controls unchanged and table data selectable.
+ */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+label,
+legend,
+.app-breadcrumb,
+.ui-page-header,
+.ui-page-title,
+.ui-page-description,
+.ui-card,
+.ui-card-head,
+.ui-card-title,
+.ui-card-description,
+.ui-stat,
+.ui-stat-label,
+.ui-stat-value,
+.ui-stat-hint,
+.ui-badge,
+.ui-table th,
+.about-feature {
+    cursor: default;
+    caret-color: transparent;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+label,
+legend,
+.app-breadcrumb,
+.ui-stat-label,
+.ui-badge,
+.ui-table th {
+    user-select: none;
+}
+
+.ui-card a,
+.ui-card button,
+.ui-card summary,
+.ui-stat[href],
+a.ui-stat,
+label[for] {
+    cursor: pointer;
+}
+
+input,
+textarea,
+[contenteditable='true'] {
+    cursor: text;
+    caret-color: auto;
+    user-select: text;
+}

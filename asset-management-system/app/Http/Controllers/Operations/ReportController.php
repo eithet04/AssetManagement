@@ -198,7 +198,7 @@ class ReportController extends Controller
         });
 
         return view('operations.reports-pdf', [
-            'title' => Str::headline($type).' report',
+            'title' => ($type === 'category' ? 'Item' : Str::headline($type)).' report',
             'headers' => $headers,
             'rows' => $rows,
             'generatedAt' => now(),

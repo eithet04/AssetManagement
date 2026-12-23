@@ -15,6 +15,7 @@
                 <th>Item</th>
                 <th class="ui-col-num">Registered assets</th>
                 <th class="ui-col-num">Consumable units</th>
+                <th>Maintenance</th>
                 <th>Status</th>
                 <th class="catalog-col-actions">Actions</th>
             </tr>
@@ -44,6 +45,11 @@
                             <span class="catalog-zero">—</span>
                         @endif
                     </td>
+                    <td>
+                        <x-badge :tone="$category->requires_maintenance ? 'info' : 'neutral'">
+                            {{ $category->requires_maintenance ? 'Eligible' : 'Not required' }}
+                        </x-badge>
+                    </td>
                     <td><x-badge :status="$category->is_active ? 'active' : 'inactive'">{{ $category->is_active ? 'Active' : 'Archived' }}</x-badge></td>
                     <td class="catalog-col-actions">
                         <div class="catalog-actions">
@@ -66,7 +72,7 @@
                     </td>
                 </tr>
             @empty
-                <x-table.empty colspan="5" title="No items yet.">
+                <x-table.empty colspan="6" title="No items yet.">
                     <button class="ui-btn ui-btn-primary ui-btn-sm" type="button" data-dialog-open="add-category"><x-icon name="plus" /> Add item</button>
                 </x-table.empty>
             @endforelse
@@ -75,13 +81,15 @@
     </x-table>
 
     <x-dialog-form id="add-category" class="asset-action-form" title="Add item" :action="route('admin.categories.store')" submit="Add item" size="sm">
-        <x-form.field scope="add-category" name="name" label="Item name" required maxlength="255" placeholder="e.g. Tablet" :wide="true" />
+        <x-form.field scope="add-category" name="name" label="Item name" required maxlength="255" placeholder="e.g. Tablet, Medical Monitor, Generator" :wide="true" />
+        <x-form.field scope="add-category" name="requires_maintenance" label="Maintenance eligible" type="select" :options="['1' => 'Yes — eligible for maintenance & inspection', '0' => 'No — maintenance not required']" value="1" :wide="true" required />
     </x-dialog-form>
 
     @foreach ($categories as $category)
         @php($scope = 'edit-category-'.$category->id)
         <x-dialog-form :id="$scope" class="asset-action-form" title="Edit item" :action="route('admin.categories.update', $category)" method="PUT" size="sm">
             <x-form.field :scope="$scope" name="name" label="Item name" :value="$category->name" required maxlength="255" :wide="true" />
+            <x-form.field :scope="$scope" name="requires_maintenance" label="Maintenance eligible" type="select" :options="['1' => 'Yes — eligible for maintenance & inspection', '0' => 'No — maintenance not required']" :value="$category->requires_maintenance ? '1' : '0'" :wide="true" required />
             <x-form.field :scope="$scope" name="is_active" label="Status" type="select" :options="['1' => 'Active', '0' => 'Archived']" :value="$category->is_active ? '1' : '0'" :wide="true" />
         </x-dialog-form>
     @endforeach

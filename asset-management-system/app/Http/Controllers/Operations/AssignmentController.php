@@ -82,7 +82,7 @@ class AssignmentController extends Controller
             'employee_id' => ['required_if:assignment_type,employee', 'prohibited_unless:assignment_type,employee', 'nullable', Rule::exists('employees', 'id')->where('employment_status', 'active')],
             'location_id' => ['required_if:assignment_type,location', 'prohibited_unless:assignment_type,location', 'nullable', Rule::exists('locations', 'id')->where('is_active', true)],
             'assigned_at' => ['required', 'date'],
-            'remarks' => ['nullable', 'string', 'max:5000'],
+            'remarks' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
         ]);
 
         $assetIds = $validated['asset_ids'] ?? [$validated['asset_id']];
@@ -157,7 +157,7 @@ class AssignmentController extends Controller
             'returned_condition' => ['required', Rule::in(['good', 'fair', 'damaged'])],
             'return_location_id' => ['required', Rule::exists('locations', 'id')->where('is_active', true)],
             'next_status' => ['required', Rule::in(['available', 'send_to_it'])],
-            'remarks' => ['nullable', 'string', 'max:5000'],
+            'remarks' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
         ]);
 
         $result = DB::transaction(function () use ($validated, $request, $assignment): array {
@@ -315,7 +315,7 @@ class AssignmentController extends Controller
             }
             abort_if($asset->status === 'disposed'
                 || MaintenanceRecord::query()->where('asset_id', $asset->id)->open()->exists(), 422,
-                'Disposed assets and assets that are with IT cannot be transferred.');
+                'Disposed assets and assets under maintenance cannot be transferred.');
             $newEmployeeId = filled($validated['to_employee_id'] ?? null) ? (int) $validated['to_employee_id'] : null;
             abort_unless($asset->canReceiveAssignment(), 422, 'Damaged assets and assets Under maintenance cannot receive a new assignment or transfer.');
             $newLocationId = $newEmployeeId ? null : (filled($validated['to_location_id'] ?? null) ? (int) $validated['to_location_id'] : null);

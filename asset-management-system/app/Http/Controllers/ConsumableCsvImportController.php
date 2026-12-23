@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Consumables\ConsumableCsvImport;
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\ConsumableItem;
 use App\Models\ConsumableTransaction;
 use App\Models\Location;
+use App\Models\Supplier;
+use App\Support\XlsxTemplateBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,26 +36,56 @@ class ConsumableCsvImportController extends Controller
 
     public function template(): StreamedResponse
     {
-        $office = Category::query()->where('is_active', true)->where('name', 'Office Equipment')->value('name')
-            ?? Category::query()->where('is_active', true)->orderBy('name')->value('name') ?? '';
-        $printer = Category::query()->where('is_active', true)->where('name', 'Printer')->value('name') ?? $office;
-        $location = Location::query()->where('is_active', true)->orderBy('name')->value('name') ?? '';
-        return response()->streamDownload(function () use ($office, $printer, $location): void {
-            $stream = fopen('php://output', 'wb');
-            fputcsv($stream, ConsumableCsvImport::HEADERS, ',', '"', '');
-            fputcsv($stream, ['USB mouse', $office, '', 'Wired USB mouse', 'piece', '5', '20', '8.50', $location, 'Example Supplier', 'TEST-CONS-001', today()->toDateString()], ',', '"', '');
-            fputcsv($stream, ['Printer ink cartridge', $printer, '', 'Black ink', 'cartridge', '3', '8', '24.00', $location, 'Example Supplier', 'TEST-CONS-002', today()->toDateString()], ',', '"', '');
-            fclose($stream);
-        }, 'consumable-import-sample.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        $items = Category::query()->where('is_active', true)->orderBy('name')->pluck('name')->all();
+        $brands = Brand::query()->where('is_active', true)->orderBy('name')->pluck('name')->all();
+        $locations = Location::query()->where('is_active', true)->orderBy('name')->pluck('name')->all();
+        $suppliers = Supplier::query()->where('is_active', true)->orderBy('name')->pluck('name')->all();
+
+        $sampleItem = $items[0] ?? 'Office Equipment';
+        $sampleBrand = $brands[0] ?? '';
+        $sampleLocation = $locations[0] ?? '';
+        $sampleSupplier = $suppliers[0] ?? 'Example Supplier';
+
+        return XlsxTemplateBuilder::download(
+            filename: 'consumable-import-template.xlsx',
+            dataSheetName: 'Consumables',
+            headers: ConsumableCsvImport::HEADERS,
+            sampleRows: [
+                ['USB mouse', $sampleItem, $sampleBrand, 'Wired USB mouse', 'piece', '5', '20', '8.50', $sampleLocation, $sampleSupplier, 'CONS-2026-001', today()->toDateString()],
+            ],
+            guideTitle: 'Consumable Import — Format Guide & Validation Rules',
+            columnGuide: [
+                ['column' => 'Item Name', 'required' => 'Required', 'format' => 'Unique consumable name within its Item Type, max 255 chars.', 'example' => 'USB mouse'],
+                ['column' => 'Item Type', 'required' => 'Required', 'format' => 'Case-sensitive! Must match exact capitalization of an active Item listed below.', 'example' => $sampleItem],
+                ['column' => 'Brand', 'required' => 'Optional', 'format' => 'Case-sensitive! Must match exact capitalization of an active Brand listed below, or leave blank.', 'example' => $sampleBrand ?: 'Logitech'],
+                ['column' => 'Description', 'required' => 'Optional', 'format' => 'Optional description, max '.\App\Support\TextLimits::NOTE_MAX.' chars.', 'example' => 'Wired USB mouse'],
+                ['column' => 'Unit', 'required' => 'Required', 'format' => 'Unit of measure (e.g. piece, box, pack, cartridge), max 40 chars.', 'example' => 'piece'],
+                ['column' => 'Minimum Stock', 'required' => 'Required', 'format' => 'Whole number 0 to 100,000,000 (triggers low-stock alert).', 'example' => '5'],
+                ['column' => 'Opening Quantity', 'required' => 'Required', 'format' => 'Whole number 0 to 100,000,000. If > 0, Unit Cost, Supplier & Received Date are required.', 'example' => '20'],
+                ['column' => 'Unit Cost', 'required' => 'Conditional', 'format' => 'Required if Opening Quantity > 0. Non-negative number with up to 2 decimals.', 'example' => '8.50'],
+                ['column' => 'Storage Location', 'required' => 'Optional', 'format' => 'Case-sensitive! Must match exact capitalization of an active Location listed below, or leave blank.', 'example' => $sampleLocation ?: 'Main Store'],
+                ['column' => 'Supplier', 'required' => 'Conditional', 'format' => 'Required if Opening Quantity > 0. Case-sensitive for existing active Suppliers (cannot be inactive).', 'example' => $sampleSupplier],
+                ['column' => 'Purchase Reference', 'required' => 'Optional', 'format' => 'Optional voucher / PO reference, max 255 chars.', 'example' => 'CONS-2026-001'],
+                ['column' => 'Received Date', 'required' => 'Conditional', 'format' => 'Required if Opening Quantity > 0. Valid YYYY-MM-DD date; cannot be in the future.', 'example' => today()->toDateString()],
+            ],
+            referenceLists: [
+                'Active Items (Item Type)' => $items,
+                'Active Brands' => $brands,
+                'Active Storage Locations' => $locations,
+                'Active Suppliers' => $suppliers,
+            ],
+        );
     }
 
     public function preview(Request $request): RedirectResponse
     {
-        $data = $request->validate(['csv_file' => ['required', 'file', 'mimes:csv,txt', 'max:10240']]);
+        $data = $request->validate(['csv_file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'extensions:csv,xlsx', 'max:10240']]);
         $token = (string) Str::uuid();
-        $path = Storage::disk('local')->putFileAs(self::DIRECTORY, $data['csv_file'], $token.'.csv');
-        abort_unless(is_string($path), 500, 'The CSV could not be stored for preview.');
+        $extension = strtolower($data['csv_file']->getClientOriginalExtension() ?: 'csv');
+        $path = Storage::disk('local')->putFileAs(self::DIRECTORY, $data['csv_file'], $token.'.'.$extension);
+        abort_unless(is_string($path), 500, 'The file could not be stored for preview.');
         $request->session()->put('consumable_csv_imports.'.$token, ['path' => $path, 'user_id' => $request->user()->id]);
+
         return to_route('operations.consumables.import.index', ['token' => $token]);
     }
 

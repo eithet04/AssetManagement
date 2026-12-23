@@ -510,3 +510,159 @@ document.addEventListener('keydown', (event) => {
         (document.querySelector('[data-global-search]') ?? searchInput)?.focus();
     }
 });
+
+/*
+ * Positive numeric inputs:
+ * - [data-positive-int]     Whole numbers >= 1 (Qty fields)
+ * - [data-positive-decimal] Positive amounts > 0 with up to 2 decimals (Unit Price / Cost fields)
+ *
+ * Neither allows typing '0' as the leading digit, negatives, letters, or spinner arrows.
+ * Supports optional data-min and data-max attributes.
+ */
+(() => {
+    const allowedKeys = new Set([
+        'Backspace', 'Delete', 'Tab', 'Escape', 'Enter',
+        'ArrowLeft', 'ArrowRight', 'Home', 'End',
+    ]);
+
+    const getNumericBound = (input, key) => {
+        const raw = input.dataset[key] ?? input.getAttribute(key);
+        const value = Number(raw);
+        return raw !== null && raw !== '' && Number.isFinite(value) ? value : null;
+    };
+
+    const blocksLeadingZero = (input, key) => {
+        if (key !== '0') return false;
+        const start = input.selectionStart ?? 0;
+        const end = input.selectionEnd ?? 0;
+        const replacesAll = start === 0 && end === input.value.length;
+        return start === 0 || replacesAll || input.value === '';
+    };
+
+    const sanitizePositiveInt = (input) => {
+        let next = input.value.replace(/\D+/g, '').replace(/^0+/, '');
+        if (next) {
+            const max = getNumericBound(input, 'max');
+            if (max !== null && max > 0 && Number(next) > max) {
+                next = String(Math.floor(max));
+            }
+        }
+        if (next !== input.value) {
+            input.value = next;
+        }
+    };
+
+    const sanitizePositiveDecimal = (input) => {
+        let raw = input.value.replace(/[^\d.]/g, '');
+        const dotIndex = raw.indexOf('.');
+        if (dotIndex !== -1) {
+            const intPart = raw.slice(0, dotIndex).replace(/^0+/, '');
+            const decPart = raw.slice(dotIndex + 1).replace(/\./g, '').slice(0, 2);
+            raw = intPart ? `${intPart}.${decPart}` : '';
+        } else {
+            raw = raw.replace(/^0+/, '');
+        }
+        if (raw && raw !== '.') {
+            const max = getNumericBound(input, 'max');
+            if (max !== null && max > 0 && Number(raw) > max) {
+                raw = String(max);
+            }
+        }
+        if (raw !== input.value) {
+            input.value = raw;
+        }
+    };
+
+    document.addEventListener('keydown', (event) => {
+        const input = event.target.closest?.('[data-positive-int], [data-positive-decimal]');
+        if (!input || event.ctrlKey || event.metaKey || event.altKey || allowedKeys.has(event.key)) {
+            return;
+        }
+
+        const isDecimal = input.hasAttribute('data-positive-decimal');
+        if (isDecimal && event.key === '.') {
+            if (input.value === '' || input.value.includes('.') || (input.selectionStart ?? 0) === 0) {
+                event.preventDefault();
+            }
+            return;
+        }
+
+        if (!/^\d$/.test(event.key) || blocksLeadingZero(input, event.key)) {
+            event.preventDefault();
+            return;
+        }
+
+        if (isDecimal && input.value.includes('.')) {
+            const dotIndex = input.value.indexOf('.');
+            const start = input.selectionStart ?? input.value.length;
+            const end = input.selectionEnd ?? start;
+            const decimals = input.value.slice(dotIndex + 1);
+            if (start > dotIndex && start === end && decimals.length >= 2) {
+                event.preventDefault();
+            }
+        }
+    });
+
+    document.addEventListener('input', (event) => {
+        const intInput = event.target.closest?.('[data-positive-int]');
+        if (intInput) {
+            sanitizePositiveInt(intInput);
+            return;
+        }
+        const decInput = event.target.closest?.('[data-positive-decimal]');
+        if (decInput) {
+            sanitizePositiveDecimal(decInput);
+        }
+    });
+
+    document.addEventListener('blur', (event) => {
+        const intInput = event.target.closest?.('[data-positive-int]');
+        if (intInput && !intInput.disabled) {
+            sanitizePositiveInt(intInput);
+            const min = Math.max(1, getNumericBound(intInput, 'min') ?? 1);
+            const changed = !intInput.value
+                ? (intInput.required ? ((intInput.value = String(min)), true) : false)
+                : (Number(intInput.value) < min ? ((intInput.value = String(min)), true) : false);
+            if (changed) intInput.dispatchEvent(new Event('input', { bubbles: true }));
+            return;
+        }
+
+        const decInput = event.target.closest?.('[data-positive-decimal]');
+        if (decInput && !decInput.disabled) {
+            sanitizePositiveDecimal(decInput);
+            let next = decInput.value.replace(/\.$/, '');
+            if (next && Number(next) <= 0) next = '';
+            if (next !== decInput.value) {
+                decInput.value = next;
+                decInput.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        }
+    }, true);
+})();
+
+/*
+ * Live character counters ([data-char-count-for]) for 300-char Remarks / Notes / Description fields.
+ */
+(() => {
+    const syncCounter = (input) => {
+        if (!input?.id) return;
+        const counter = document.querySelector(`[data-char-count-for="${CSS.escape(input.id)}"]`);
+        if (!counter) return;
+        const max = Number(counter.dataset.charMax || input.maxLength || 300);
+        const length = input.value.length;
+        counter.textContent = `${length}/${max}`;
+        counter.classList.toggle('is-near-limit', length >= Math.floor(max * 0.9) && length < max);
+        counter.classList.toggle('is-at-limit', length >= max);
+    };
+
+    document.addEventListener('input', (event) => {
+        if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+            syncCounter(event.target);
+        }
+    });
+
+    document.querySelectorAll('[data-char-count-for]').forEach((counter) => {
+        const target = document.getElementById(counter.dataset.charCountFor);
+        if (target) syncCounter(target);
+    });
+})();

@@ -114,15 +114,6 @@ class Asset extends Model
             && ! $this->maintenanceRecords()->open()->exists();
     }
 
-    public const IT_CATEGORY_CODES = [
-        'LAPTOP',
-        'DESKTOP',
-        'PRINTER',
-        'MOBILE',
-        'MOBILE-PHONE',
-        'TABLET',
-    ];
-
     protected function casts(): array
     {
         return [
@@ -168,15 +159,21 @@ class Asset extends Model
         });
     }
 
-    public function scopeItAssets(Builder $query): Builder
+    /**
+     * Scope assets belonging to Items flagged as requiring maintenance/inspection.
+     */
+    public function scopeMaintainable(Builder $query): Builder
     {
         return $query->whereHas('category', fn (Builder $category) => $category
-            ->whereIn('code', self::IT_CATEGORY_CODES));
+            ->where('requires_maintenance', true));
     }
 
-    public function isItAsset(): bool
+    /**
+     * Whether this asset's Item is flagged as eligible for technical maintenance/inspection.
+     */
+    public function isMaintainable(): bool
     {
-        return in_array($this->category?->code, self::IT_CATEGORY_CODES, true);
+        return (bool) ($this->category?->requires_maintenance ?? false);
     }
 
     public function location(): BelongsTo

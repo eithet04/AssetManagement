@@ -19,7 +19,7 @@
 <x-page-header :title="$pageTitle">
     <x-slot:actions>
         @if ($canImport)
-            <a class="ui-btn ui-btn-secondary" href="{{ route('operations.purchases.import') }}"><x-icon name="upload" /> Import CSV</a>
+            <a class="ui-btn ui-btn-secondary" href="{{ route('operations.purchases.import') }}"><x-icon name="upload" /> Import</a>
         @endif
         <a class="ui-btn ui-btn-primary" href="{{ route('operations.purchases.create') }}"><x-icon name="plus" /> Record purchase</a>
     </x-slot:actions>

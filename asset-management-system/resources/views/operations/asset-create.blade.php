@@ -17,8 +17,6 @@
             </x-slot:actions>
         </x-page-header>
 
-        <x-flash-messages />
-
         <form
             class="purchase-entry-form asset-entry-form"
             method="POST"
@@ -34,6 +32,7 @@
             <input type="hidden" name="status" value="available">
 
             <div class="purchase-entry-main">
+                <x-flash-messages />
                 {{-- Source --}}
                 <section class="ui-card purchase-entry-card" aria-labelledby="asset-source-heading">
                     <div class="purchase-entry-heading">
@@ -73,7 +72,7 @@
                             </x-form.field>
 
                             <div class="asset-entry-qty-wrap" data-purchase-quantity-field hidden>
-                                <x-form.field scope="asset-create" name="registration_quantity" label="Quantity to register" type="number" min="1" max="1" :value="$initialQuantity" required data-registration-quantity disabled />
+                                <x-form.field scope="asset-create" name="registration_quantity" label="Quantity to register" type="text" inputmode="numeric" pattern="[1-9][0-9]*" autocomplete="off" :value="$initialQuantity" required data-registration-quantity data-positive-int data-max="1" disabled />
                             </div>
                         </div>
 
@@ -130,7 +129,7 @@
                             <x-form.field scope="asset-create" name="purchase_date" label="Purchase date" type="date" :max="now()->toDateString()" />
                         </div>
                         <div data-standalone-purchase-field>
-                            <x-form.field scope="asset-create" name="purchase_cost" label="Purchase cost" type="number" min="0" step="0.01" placeholder="0.00" />
+                            <x-form.field scope="asset-create" name="purchase_cost" label="Purchase cost" type="text" inputmode="decimal" autocomplete="off" data-positive-decimal data-max="9999999999.99" placeholder="Enter amount" />
                         </div>
                     </div>
 
@@ -168,8 +167,8 @@
                             </div>
                         </div>
                         <div class="asset-entry-stack">
-                            <x-form.field scope="asset-create" name="description" label="Description" type="textarea" rows="3" maxlength="10000" placeholder="Optional specifications or asset details" />
-                            <x-form.field scope="asset-create" name="remarks" label="Remarks" maxlength="5000" placeholder="Optional remarks" />
+                            <x-form.field scope="asset-create" name="description" label="Description" type="textarea" rows="3" maxlength="300" placeholder="Optional specifications or asset details" />
+                            <x-form.field scope="asset-create" name="remarks" label="Remarks" maxlength="300" placeholder="Optional remarks" />
                         </div>
                     </section>
 
@@ -375,13 +374,19 @@
             summary.querySelector('[data-purchased-quantity]').textContent = option.dataset.quantity;
             summary.querySelector('[data-registered-quantity]').textContent = option.dataset.registered;
             summary.querySelector('[data-remaining-quantity]').textContent = option.dataset.remaining;
-            quantityField.max = String(remaining);
-            if (!quantityField.value || Number(quantityField.value) < 1 || Number(quantityField.value) > remaining) {
-                quantityField.value = String(Math.min(Math.max(1, Number(quantityField.value || 1)), remaining));
+            quantityField.dataset.max = String(remaining);
+            if (quantityField.value !== '') {
+                const parsed = Number(quantityField.value);
+                if (!Number.isInteger(parsed) || parsed < 1) {
+                    quantityField.value = '1';
+                } else if (parsed > remaining) {
+                    quantityField.value = String(remaining);
+                }
             }
         }
 
-        const count = hasPurchase ? Math.max(1, Math.min(Number(quantityField.value || 1), remaining)) : 1;
+        const parsedQty = Number(quantityField.value);
+        const count = hasPurchase ? Math.max(1, Math.min(Number.isInteger(parsedQty) && parsedQty >= 1 ? parsedQty : 1, remaining)) : 1;
         const isBatch = hasPurchase && count > 1;
 
         codeWrapper.hidden = isBatch;

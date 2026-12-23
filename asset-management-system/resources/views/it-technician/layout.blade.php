@@ -1,4 +1,4 @@
-<x-layouts.app :title="$__env->yieldContent('breadcrumb', 'Dashboard')" section="IT operations">
+<x-layouts.app :title="$__env->yieldContent('breadcrumb', 'Dashboard')" section="Maintenance">
     <div class="ui-page">
         @yield('content')
     </div>

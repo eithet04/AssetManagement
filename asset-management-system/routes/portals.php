@@ -38,8 +38,8 @@ Route::middleware(['auth', 'role:management_viewer'])->prefix('viewer')->name('v
     Route::put('/password', [ProfileController::class, 'updatePassword'])->name('password.update');
 });
 
-// IT Technician portal
-Route::middleware(['auth', 'role:it_technician'])->prefix('it-technician')->name('it.')->group(function (): void {
+// Maintenance Technician portal
+Route::middleware(['auth', 'permission:maintenance.inspect'])->prefix('it-technician')->name('it.')->group(function (): void {
     Route::get('/', [ItTechnicianDashboardController::class, 'index'])->name('dashboard');
     Route::get('/assets', [ItTechnicianDashboardController::class, 'index'])->defaults('page', 'assets')->name('assets');
     Route::get('/inspections', [ItTechnicianDashboardController::class, 'index'])->defaults('page', 'inspections')->name('inspections');

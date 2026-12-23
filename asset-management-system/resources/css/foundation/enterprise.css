@@ -1,0 +1,736 @@
+/*
+ * Axora Enterprise SaaS Theme (Step 1 — Foundation, Shell & Core Components).
+ *
+ * Clean, high-contrast Linear / Stripe aesthetic with Royal Blue / Indigo accents,
+ * crisp 1px borders, layered elevation shadows, and refined micro-interactions.
+ * Active on all signed-in pages via <html data-look="enterprise">.
+ */
+
+html[data-look='enterprise'] .app-body {
+    background:
+        radial-gradient(64rem 24rem at 50% -12rem, rgb(51 92 255 / 0.055), transparent 70%),
+        var(--color-canvas);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+html[data-look='enterprise'][data-theme='dark'] .app-body {
+    background:
+        radial-gradient(64rem 26rem at 50% -12rem, rgb(91 124 255 / 0.11), transparent 70%),
+        var(--color-canvas);
+}
+
+/* ==========================================================================
+   Sidebar — Crisp executive navigation rail
+   ========================================================================== */
+
+html[data-look='enterprise'] .app-sidebar {
+    background: var(--color-sidebar);
+    border-right: 1px solid var(--color-sidebar-border);
+    box-shadow: 1px 0 0 rgb(15 23 42 / 0.02);
+}
+
+html[data-look='enterprise'] .app-sidebar-head {
+    padding: 0 var(--space-4) 0 var(--space-5);
+    border-bottom: 1px solid color-mix(in srgb, var(--color-sidebar-border) 75%, transparent);
+}
+
+html[data-look='enterprise'] .app-brand {
+    gap: 11px;
+}
+
+html[data-look='enterprise'] .app-brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #4b70ff 0%, #2744c4 100%);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.28),
+        0 2px 8px rgb(51 92 255 / 0.32);
+}
+
+html[data-look='enterprise'] .app-brand-name {
+    font-size: 1.0625rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--color-sidebar-ink-strong);
+}
+
+html[data-look='enterprise'] .app-nav {
+    padding: var(--space-3) var(--space-3) var(--space-5);
+}
+
+html[data-look='enterprise'] .app-nav ul {
+    gap: 3px;
+}
+
+html[data-look='enterprise'] .app-nav-link {
+    min-height: 38px;
+    padding: 0 12px;
+    border-radius: 10px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-sidebar-ink);
+    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+html[data-look='enterprise'] .app-nav-link .icon {
+    width: 17px;
+    height: 17px;
+    opacity: 0.82;
+    transition: color 0.15s ease, opacity 0.15s ease;
+}
+
+html[data-look='enterprise'] .app-nav-link:hover {
+    color: var(--color-sidebar-ink-strong);
+    background: var(--color-sidebar-hover);
+}
+
+html[data-look='enterprise'] .app-nav-link:hover .icon {
+    opacity: 1;
+}
+
+html[data-look='enterprise'] .app-nav-link.is-active {
+    color: var(--color-primary-ink);
+    background: var(--color-sidebar-active);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 16%, transparent);
+}
+
+html[data-look='enterprise'] .app-nav-link.is-active::before {
+    top: 9px;
+    bottom: 9px;
+    left: 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--color-primary);
+}
+
+html[data-look='enterprise'] .app-nav-link.is-active .icon {
+    color: var(--color-primary);
+    opacity: 1;
+}
+
+html[data-look='enterprise'] .app-nav-summary.has-active {
+    color: var(--color-sidebar-ink-strong);
+    font-weight: 600;
+}
+
+html[data-look='enterprise'] .app-nav-summary.has-active .icon {
+    color: var(--color-primary);
+    opacity: 1;
+}
+
+html[data-look='enterprise'] .app-nav-sublist {
+    margin: 4px 0 var(--space-2) !important;
+    padding-left: 30px !important;
+}
+
+html[data-look='enterprise'] .app-nav-sublist::before {
+    left: 19px;
+    background: var(--color-border);
+}
+
+html[data-look='enterprise'] .app-nav-sublink {
+    min-height: 34px;
+    font-size: 0.8125rem;
+}
+
+html[data-look='enterprise'] .app-nav-sublink.is-active::before {
+    left: -11px;
+    top: 7px;
+    bottom: 7px;
+}
+
+html[data-look='enterprise'] .app-nav-badge {
+    min-width: 20px;
+    padding: 0 6px;
+    background: var(--color-primary);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    box-shadow: 0 1px 3px rgb(51 92 255 / 0.28);
+}
+
+/* ==========================================================================
+   Topbar — Sleek frosted header with command-style search & profile pill
+   ========================================================================== */
+
+html[data-look='enterprise'] .app-topbar {
+    background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+    border-bottom: 1px solid var(--color-border);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    padding: 0 var(--space-6);
+}
+
+html[data-look='enterprise'] .app-breadcrumb {
+    font-size: 0.8125rem;
+    color: var(--color-subtle);
+}
+
+html[data-look='enterprise'] .app-breadcrumb strong {
+    color: var(--color-ink);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+html[data-look='enterprise'] .app-search {
+    width: min(380px, 100%);
+}
+
+html[data-look='enterprise'] .app-search input {
+    height: 38px;
+    padding: 0 14px 0 38px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface-muted);
+    box-shadow: inset 0 1px 2px rgb(15 23 42 / 0.03);
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+html[data-look='enterprise'] .app-search input:hover {
+    border-color: var(--color-border-strong);
+    background: var(--color-surface);
+}
+
+html[data-look='enterprise'] .app-search input:focus {
+    border-color: var(--color-primary);
+    background: var(--color-surface);
+    box-shadow: var(--focus-ring), var(--shadow-sm);
+}
+
+html[data-look='enterprise'] .app-icon-button {
+    width: 36px;
+    height: 36px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    color: var(--color-muted);
+}
+
+html[data-look='enterprise'] .app-icon-button:hover {
+    color: var(--color-ink);
+    background: var(--color-surface-hover);
+    border-color: var(--color-border);
+}
+
+html[data-look='enterprise'] .app-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    color: #ffffff;
+    background: linear-gradient(135deg, #4b70ff 0%, #2744c4 100%);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    box-shadow: 0 2px 6px rgb(51 92 255 / 0.25);
+}
+
+html[data-look='enterprise'] .app-user-button {
+    padding: 4px 10px 4px 4px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+html[data-look='enterprise'] .app-user-button:hover,
+html[data-look='enterprise'] .app-user-menu[open] > .app-user-button {
+    background: var(--color-surface-hover);
+    border-color: var(--color-border);
+}
+
+html[data-look='enterprise'] .app-user-panel {
+    border-radius: var(--radius-lg);
+    border-color: var(--color-border);
+    box-shadow: var(--shadow-lg);
+    padding: 6px;
+}
+
+html[data-look='enterprise'] .app-user-item {
+    border-radius: 8px;
+    font-weight: 500;
+}
+
+/* ==========================================================================
+   Page Header & Compact Executive Rhythm
+   ========================================================================== */
+
+html[data-look='enterprise'] .ui-page {
+    gap: 14px;
+    padding: 18px 22px 32px;
+}
+
+html[data-look='enterprise'] .ui-page-header {
+    align-items: center;
+    margin-bottom: 0 !important;
+    padding-bottom: 0;
+}
+
+html[data-look='enterprise'] .ui-page-title {
+    font-size: clamp(1.3rem, 1.65vw, 1.5rem);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--color-ink);
+}
+
+html[data-look='enterprise'] .ui-page-description {
+    margin-top: 3px;
+    font-size: 0.84375rem;
+    color: var(--color-muted);
+}
+
+/* ==========================================================================
+   Buttons — Tactile, crisp depth
+   ========================================================================== */
+
+html[data-look='enterprise'] .ui-btn {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 9px;
+    font-size: 0.8375rem;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+
+html[data-look='enterprise'] .ui-btn-sm {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+}
+
+html[data-look='enterprise'] .ui-btn-primary {
+    border: 1px solid #2849d6;
+    color: #ffffff;
+    background: linear-gradient(180deg, #4368ff 0%, #2c50e6 100%);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.22),
+        0 1px 2px rgb(37 71 217 / 0.28),
+        0 3px 10px rgb(51 92 255 / 0.18);
+}
+
+html[data-look='enterprise'] .ui-btn-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #355bf7 0%, #2244d4 100%);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.24),
+        0 2px 4px rgb(37 71 217 / 0.32),
+        0 6px 16px rgb(51 92 255 / 0.24);
+}
+
+html[data-look='enterprise'] .ui-btn-secondary {
+    border: 1px solid var(--color-border-strong);
+    color: var(--color-ink);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+}
+
+html[data-look='enterprise'] .ui-btn-secondary:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--color-primary) 35%, var(--color-border-strong));
+    background: var(--color-surface-hover);
+}
+
+html[data-look='enterprise'] .ui-btn-danger {
+    border: 1px solid #b91c1c;
+    color: #ffffff;
+    background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.2),
+        0 2px 6px rgb(220 38 38 / 0.24);
+}
+
+html[data-look='enterprise'] .ui-btn-danger:hover:not(:disabled) {
+    background: linear-gradient(180deg, #dc2626 0%, #b91c1c 100%);
+}
+
+html[data-look='enterprise'] .ui-icon-btn,
+html[data-look='enterprise'] .users-table .users-action-icon {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border-color: var(--color-border);
+    background: var(--color-surface);
+    box-shadow: 0 1px 1px rgb(15 23 42 / 0.03);
+}
+
+/* ==========================================================================
+   Cards & KPI Stat Tiles
+   ========================================================================== */
+
+html[data-look='enterprise'] .ui-card {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+}
+
+html[data-look='enterprise'] .ui-stat {
+    position: relative;
+    overflow: hidden;
+    gap: 8px;
+    padding: 18px 20px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+html[data-look='enterprise'] .ui-stat::before {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: color-mix(in srgb, var(--tone, var(--color-primary)) 75%, transparent);
+    opacity: 0;
+    transition: opacity 0.18s ease;
+    content: '';
+}
+
+html[data-look='enterprise'] a.ui-stat:hover {
+    border-color: color-mix(in srgb, var(--tone, var(--color-primary)) 32%, var(--color-border));
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
+}
+
+html[data-look='enterprise'] a.ui-stat:hover::before {
+    opacity: 1;
+}
+
+html[data-look='enterprise'] .ui-stat-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-muted);
+}
+
+html[data-look='enterprise'] .ui-stat-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--tone) 16%, transparent);
+    color: var(--tone);
+    background: var(--tone-soft);
+}
+
+html[data-look='enterprise'] .ui-stat-icon .icon {
+    width: 18px;
+    height: 18px;
+}
+
+html[data-look='enterprise'] .ui-stat-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+    color: var(--color-ink);
+}
+
+html[data-look='enterprise'] .ui-stat-hint {
+    font-size: 0.75rem;
+    color: var(--color-subtle);
+}
+
+/* ==========================================================================
+   Tables — Clean enterprise data grids
+   ========================================================================== */
+
+html[data-look='enterprise'] .ui-table-card {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+}
+
+html[data-look='enterprise'] .ui-table-toolbar {
+    padding: 11px 14px;
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+}
+
+html[data-look='enterprise'] .ui-table th {
+    padding: 9px 14px;
+    background: var(--color-surface-muted);
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-subtle);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.055em;
+    text-transform: uppercase;
+}
+
+html[data-look='enterprise'] .ui-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 78%, transparent);
+    font-size: 0.85625rem;
+    color: var(--color-ink);
+}
+
+html[data-look='enterprise'] .ui-table tbody tr:hover td {
+    background: color-mix(in srgb, var(--color-primary-soft) 40%, var(--color-surface));
+}
+
+html[data-look='enterprise'][data-theme='dark'] .ui-table tbody tr:hover td {
+    background: var(--color-surface-hover);
+}
+
+html[data-look='enterprise'] .ui-table-footer {
+    padding: 10px 14px;
+    background: var(--color-surface-muted);
+    border-top: 1px solid var(--color-border);
+}
+
+/* ==========================================================================
+   Status Badges — Crisp ringed pills
+   ========================================================================== */
+
+html[data-look='enterprise'] .ui-badge {
+    gap: 5px;
+    padding: 2px 9px;
+    border: 1px solid color-mix(in srgb, var(--tone) 20%, transparent);
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+html[data-look='enterprise'] .ui-badge::before {
+    width: 6px;
+    height: 6px;
+}
+
+/* ==========================================================================
+   Form Inputs, Controls & Filter Bars
+   ========================================================================== */
+
+html[data-look='enterprise'] .ui-field {
+    gap: 4px;
+}
+
+html[data-look='enterprise'] .ui-label-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+html[data-look='enterprise'] .ui-label {
+    font-size: 0.78125rem;
+    font-weight: 600;
+    color: var(--color-muted);
+}
+
+html[data-look='enterprise'] .ui-char-count {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--color-subtle);
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+}
+
+html[data-look='enterprise'] .ui-char-count.is-near-limit {
+    color: var(--color-warning);
+}
+
+html[data-look='enterprise'] .ui-char-count.is-at-limit {
+    color: var(--color-danger);
+}
+
+input.ui-no-spin::-webkit-outer-spin-button,
+input.ui-no-spin::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+input.ui-no-spin {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+html[data-look='enterprise'] .ui-control {
+    min-height: 36px;
+    padding: 6px 11px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 9px;
+    background: var(--color-surface);
+    box-shadow: 0 1px 1px rgb(15 23 42 / 0.025);
+    font-size: 0.85625rem;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+html[data-look='enterprise'] .ui-filters {
+    gap: 10px;
+}
+
+html[data-look='enterprise'] .ui-filters .ui-field {
+    flex: 0 1 200px;
+    min-width: 145px;
+    max-width: 230px;
+}
+
+html[data-look='enterprise'] .ui-filters > .ui-field:first-child,
+html[data-look='enterprise'] .ui-filters .ui-field-wide {
+    flex: 1 1 230px;
+    max-width: 320px;
+}
+
+html[data-look='enterprise'] .ui-filters-actions {
+    gap: 8px;
+}
+
+html[data-look='enterprise'] .ui-filters.is-live .ui-filters-actions:not(:has(a, [data-filters-toggle])) {
+    display: none;
+}
+
+html[data-look='enterprise'] .ui-control:hover:not(:disabled):not(:focus) {
+    border-color: color-mix(in srgb, var(--color-muted) 55%, var(--color-border-strong));
+}
+
+html[data-look='enterprise'] .ui-control:focus {
+    border-color: var(--color-primary);
+    box-shadow: var(--focus-ring);
+}
+
+html[data-look='enterprise'] .ui-searchable-select {
+    border-radius: 10px;
+    border: 1px solid var(--color-border-strong);
+    background: var(--color-surface);
+    box-shadow: 0 1px 1px rgb(15 23 42 / 0.025);
+}
+
+html[data-look='enterprise'] .ui-searchable-select:hover {
+    border-color: color-mix(in srgb, var(--color-muted) 55%, var(--color-border-strong));
+}
+
+html[data-look='enterprise'] .ui-searchable-select:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: var(--focus-ring);
+}
+
+html[data-look='enterprise'] .ui-searchable-select .ui-select-search,
+html[data-look='enterprise'] .ui-searchable-select .ui-select-search:hover,
+html[data-look='enterprise'] .ui-searchable-select .ui-select-search:focus {
+    border: 0;
+    border-radius: 9px 0 0 9px;
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+}
+
+html[data-look='enterprise'] .ui-searchable-select .ui-searchable-select-toggle,
+html[data-look='enterprise'] .ui-searchable-select .ui-searchable-select-toggle:hover,
+html[data-look='enterprise'] .ui-searchable-select .ui-searchable-select-toggle:focus {
+    border: 0;
+    border-left: 1px solid var(--color-border);
+    border-radius: 0 9px 9px 0;
+    background: transparent;
+    box-shadow: none;
+    height: 100%;
+}
+
+html[data-look='enterprise'] .ui-searchable-select .ui-searchable-select-toggle:hover {
+    background: var(--color-surface-hover);
+}
+
+html[data-look='enterprise'] .ui-field.is-open .ui-searchable-select .ui-searchable-select-toggle {
+    color: var(--color-primary-ink);
+    background: var(--color-primary-soft);
+}
+
+/* ==========================================================================
+   Tabs, Alerts & Modals / Dialogs
+   ========================================================================== */
+
+html[data-look='enterprise'] .ui-alert {
+    border-radius: 12px;
+    border-width: 1px;
+    border-left: 4px solid var(--tone);
+    padding: 12px 16px;
+    box-shadow: var(--shadow-sm);
+}
+
+html[data-look='enterprise'] .ui-tabs {
+    padding: 4px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface-muted);
+    gap: 4px;
+}
+
+html[data-look='enterprise'] .ui-tabs a,
+html[data-look='enterprise'] .ui-tabs button {
+    border-radius: 8px;
+    font-weight: 500;
+    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+html[data-look='enterprise'] .ui-tabs a.is-active,
+html[data-look='enterprise'] .ui-tabs button.is-active,
+html[data-look='enterprise'] .ui-tabs [aria-selected='true'] {
+    background: var(--color-surface);
+    color: var(--color-primary-ink);
+    font-weight: 600;
+    box-shadow: var(--shadow-sm);
+}
+
+html[data-look='enterprise'] .ui-tabbar {
+    gap: 6px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+html[data-look='enterprise'] .ui-tab {
+    padding: 10px 14px 12px;
+    font-weight: 600;
+    font-size: 0.84375rem;
+}
+
+html[data-look='enterprise'] .ui-tab[aria-selected='true'] {
+    color: var(--color-primary-ink);
+}
+
+html[data-look='enterprise'] .ui-tab::after {
+    height: 2.5px;
+    border-radius: 999px;
+}
+
+html[data-look='enterprise'] .ui-dialog {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-lg);
+}
+
+html[data-look='enterprise'] .ui-dialog::backdrop {
+    background: var(--overlay);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+}
+
+html[data-look='enterprise'] .ui-dialog-head {
+    padding: 20px 22px 14px 24px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+html[data-look='enterprise'] .ui-dialog-title {
+    font-size: 1.0625rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+}
+
+html[data-look='enterprise'] .ui-dialog-foot {
+    padding: 14px 24px;
+    background: var(--color-surface-muted);
+    border-top: 1px solid var(--color-border);
+}
+
+/* ==========================================================================
+   Responsive refinements
+   ========================================================================== */
+
+@media (max-width: 960px) {
+    html[data-look='enterprise'] .app-topbar {
+        padding: 0 var(--space-4);
+    }
+
+    html[data-look='enterprise'] .ui-page {
+        padding: var(--space-4) var(--space-4) var(--space-8);
+    }
+}

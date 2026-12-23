@@ -91,7 +91,12 @@ class EmployeeController extends Controller
                 'is_active' => true,
             ]);
 
-            if (Role::query()->whereKey($validated['role_id'])->value('slug') !== User::ROLE_ADMIN) {
+            $roleSlug = Role::query()->whereKey($validated['role_id'])->value('slug');
+            $hasProfileData = filled($validated['department_id'] ?? null)
+                || filled($validated['job_title_id'] ?? null)
+                || filled($validated['location_id'] ?? null);
+
+            if ($roleSlug !== User::ROLE_ADMIN || $hasProfileData) {
                 $profile = Employee::createForUser($user);
                 $jobTitleId = $validated['job_title_id'] ?? null;
                 $profile->update([
@@ -149,13 +154,15 @@ class EmployeeController extends Controller
         ]);
 
         $isActive = (bool) $validated['is_active'];
-        $newRoleSlug = Role::query()->whereKey($validated['role_id'])->value('slug');
+        $newRole = Role::query()->findOrFail($validated['role_id']);
+        $newRoleSlug = $newRole->slug;
+        $newRoleName = $newRole->name;
 
         if ($user->is($request->user()) && (! $isActive || $user->role_id != $validated['role_id'])) {
             return to_route('admin.users')->with('status', 'You cannot deactivate your own account or change your own role.');
         }
 
-        DB::transaction(function () use ($validated, $user, $phoneProvided, $isActive, $newRoleSlug): void {
+        DB::transaction(function () use ($validated, $user, $phoneProvided, $isActive, $newRoleSlug, $newRoleName): void {
             $user = User::query()->lockForUpdate()->findOrFail($user->id);
             $previousIsActive = $user->is_active;
             $previousRoleId = $user->role_id;
@@ -202,24 +209,32 @@ class EmployeeController extends Controller
                 Employee::query()->where('user_id', $user->id)->update(['email' => $validated['email']]);
             }
 
-            if ($newRoleSlug !== User::ROLE_ADMIN) {
-                $profile = Employee::createForUser($user);
-                $profileFields = array_intersect_key($validated, array_flip(['employee_code', 'employment_status']));
-                if (array_key_exists('department_id', $validated)) {
-                    $profileFields['department_id'] = $validated['department_id'];
-                }
-                if (array_key_exists('job_title_id', $validated)) {
-                    $profileFields['job_title_id'] = $validated['job_title_id'];
-                    $profileFields['job_title'] = $validated['job_title_id']
-                        ? JobTitle::query()->whereKey($validated['job_title_id'])->value('name')
-                        : null;
-                }
-                if (array_key_exists('location_id', $validated)) {
-                    $profileFields['location_id'] = $validated['location_id'];
-                }
-                if ($phoneProvided) {
-                    $profileFields['phone'] = $validated['phone'] ?? null;
-                }
+            $profileFields = array_intersect_key($validated, array_flip(['employee_code', 'employment_status']));
+            if (array_key_exists('department_id', $validated)) {
+                $profileFields['department_id'] = $validated['department_id'];
+            }
+            if (array_key_exists('job_title_id', $validated)) {
+                $profileFields['job_title_id'] = $validated['job_title_id'];
+                $profileFields['job_title'] = $validated['job_title_id']
+                    ? JobTitle::query()->whereKey($validated['job_title_id'])->value('name')
+                    : null;
+            }
+            if (array_key_exists('location_id', $validated)) {
+                $profileFields['location_id'] = $validated['location_id'];
+            }
+            if ($phoneProvided) {
+                $profileFields['phone'] = $validated['phone'] ?? null;
+            }
+
+            $existingProfile = Employee::query()->where('user_id', $user->id)->first();
+            $hasAssignedProfileData = filled($profileFields['department_id'] ?? null)
+                || filled($profileFields['job_title_id'] ?? null)
+                || filled($profileFields['location_id'] ?? null)
+                || filled($profileFields['employee_code'] ?? null)
+                || filled($profileFields['employment_status'] ?? null);
+
+            if ($existingProfile || $newRoleSlug !== User::ROLE_ADMIN || $hasAssignedProfileData) {
+                $profile = $existingProfile ?? Employee::createForUser($user);
                 if ($profileFields !== []) {
                     $profile->update($profileFields);
                 }
@@ -236,7 +251,7 @@ class EmployeeController extends Controller
             }
             if ($previousIsActive !== $isActive || (int) $previousRoleId !== (int) $validated['role_id']) {
                 $message = $isActive
-                    ? "Your account is active. Your assigned role is {$newRoleSlug}."
+                    ? "Your account is active. Your assigned role permission is {$newRoleName}."
                     : 'Your account has been disabled by an administrator.';
                 $user->unsetRelation('role');
                 $user->notify(new AssetOperationNotification(

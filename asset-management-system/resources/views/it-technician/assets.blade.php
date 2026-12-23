@@ -1,29 +1,29 @@
 @extends('it-technician.layout')
 
-@section('breadcrumb', 'IT assets')
+@section('breadcrumb', 'Maintainable assets')
 
 @section('content')
     @php
         $statusOptions = ['available' => 'Available', 'assigned' => 'Assigned', 'damaged' => 'Damaged', 'under_maintenance' => 'Under maintenance', 'disposed' => 'Disposed'];
     @endphp
 
-    <x-page-header title="IT assets" description="Search, filter and inspect technical equipment.">
+    <x-page-header title="Maintainable assets" description="Search, filter and inspect equipment eligible for maintenance.">
         <x-slot:actions>
-            <a class="ui-btn ui-btn-secondary" href="{{ route('it.reports', ['type' => 'register']) }}"><x-icon name="reports" /> IT asset report</a>
+            <a class="ui-btn ui-btn-secondary" href="{{ route('it.reports', ['type' => 'register']) }}"><x-icon name="reports" /> Asset report</a>
         </x-slot:actions>
     </x-page-header>
 
     <x-flash-messages />
 
     <x-card id="asset-overview">
-        <x-table caption="IT assets">
+        <x-table caption="Maintainable assets">
             <x-slot:toolbar>
                 @php
                     $moreActive = collect(['department', 'location', 'condition'])->filter(fn ($key) => filled($filters[$key] ?? null))->count();
                 @endphp
                 <x-filter-bar :action="route('it.assets')" :more-active="$moreActive" :active="collect($filters ?? [])->filter(fn ($value) => filled($value))->isNotEmpty()" id="it-asset-filters">
                     <x-form.field name="search" label="Search" type="search" :value="$filters['search'] ?? ''" placeholder="Code, name or serial" id="filter-search" />
-                    <x-form.field name="category" label="Item" type="select" :options="$categories->pluck('name', 'id')->all()" placeholder="All IT items" :value="$filters['category'] ?? ''" id="filter-category" />
+                    <x-form.field name="category" label="Item" type="select" :options="$categories->pluck('name', 'id')->all()" placeholder="All items" :value="$filters['category'] ?? ''" id="filter-category" />
                     <x-form.field name="status" label="Status" type="select" :options="$statusOptions" placeholder="All statuses" :value="$filters['status'] ?? ''" id="filter-status" />
                     <x-slot:more>
                         <x-form.field name="department" label="Department" type="select" :options="$departments->pluck('name', 'id')->all()" placeholder="All departments" :value="$filters['department'] ?? ''" id="filter-department" />
@@ -45,7 +45,7 @@
                         <td class="ui-col-actions"><a class="ui-btn ui-btn-secondary ui-btn-sm" href="{{ route('it.assets.show', $asset) }}">Inspect</a></td>
                     </tr>
                 @empty
-                    <x-table.empty colspan="6" title="No IT assets match these filters." message="Try a different search or clear one or more filters." />
+                    <x-table.empty colspan="6" title="No maintainable assets match these filters." message="Try a different search or clear one or more filters." />
                 @endforelse
             </tbody>
             <x-slot:footer>{{ $assets->links() }}</x-slot:footer>

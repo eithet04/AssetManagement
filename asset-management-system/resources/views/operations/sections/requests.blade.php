@@ -11,17 +11,17 @@
             <div class="ops-filter-grid ops-filter-grid-5">
                 <x-form.field name="q" label="Requester" type="search" :value="$requestFilters['q'] ?? ''" placeholder="Name or ID" id="requester-search" />
                 <x-form.field name="department_id" label="Department" type="select" :options="$requestDepartments" placeholder="All departments" :value="$requestFilters['department_id'] ?? ''" id="request-department" />
-                <x-form.field name="requester_role" label="Role" type="select" :options="$requestRoles" placeholder="All roles" :value="$requestFilters['requester_role'] ?? ''" id="request-role" />
+                <x-form.field name="requester_role" label="Role permission" type="select" :options="$requestRoles" placeholder="All roles" :value="$requestFilters['requester_role'] ?? ''" id="request-role" />
                 <x-form.field name="request_category_id" label="Item" type="select" :options="$requestCategories" placeholder="All items" :value="$requestFilters['request_category_id'] ?? ''" id="request-category" />
                 <x-form.field name="request_status" label="Status" type="select" :options="$requestStatuses" placeholder="All statuses" :value="$requestFilters['request_status'] ?? ''" id="request-status" />
             </div>
             <div class="ops-filter-bar-actions">
-                <span class="ops-filter-count">{{ number_format($requests->total()) }} {{ \Illuminate\Support\Str::plural('request', $requests->total()) }}</span>
+                <button class="ui-btn ui-btn-primary ui-btn-sm" type="submit">Filter</button>
                 @if ($hasRequestFilters)
                     <a class="ui-btn ui-btn-ghost ui-btn-sm" href="{{ route('operations.requests') }}">Clear</a>
                 @endif
-                <button class="ui-btn ui-btn-primary ui-btn-sm" type="submit">Filter</button>
             </div>
+            <span class="ops-filter-count">{{ number_format($requests->total()) }} {{ \Illuminate\Support\Str::plural('request', $requests->total()) }}</span>
         </form>
     </x-slot:toolbar>
 

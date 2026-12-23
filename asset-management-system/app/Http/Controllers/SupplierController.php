@@ -58,7 +58,7 @@ class SupplierController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:2000'],
+            'description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
             'is_active' => ['required', 'boolean'],
         ]);
         $data['name'] = trim(preg_replace('/\s+/u', ' ', $data['name']));
@@ -76,6 +76,6 @@ class SupplierController extends Controller
 
     private function authorizeManage(Request $request): void
     {
-        abort_unless(\in_array($request->user()->role?->slug, [User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER], true), 403);
+        abort_unless($request->user()->hasPermission('assets.manage'), 403);
     }
 }

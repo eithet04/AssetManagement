@@ -1,9 +1,9 @@
-<x-layouts.app title="Import purchase CSV" section="Purchasing">
+<x-layouts.app title="Import purchases" section="Purchasing">
     <div class="ui-page purchase-import-page">
         <x-page-header title="Import purchase records">
             <x-slot:actions>
                 <a class="ui-btn ui-btn-secondary" href="{{ route('operations.purchases.import.template') }}">
-                    <x-icon name="download" /> Sample CSV
+                    <x-icon name="download" /> Excel template
                 </a>
                 <a class="ui-btn ui-btn-secondary" href="{{ route('operations.purchases') }}">
                     <x-icon name="chevron-left" /> Back to purchases
@@ -66,7 +66,7 @@
                 <div class="purchase-entry-heading">
                     <div class="purchase-entry-heading-main">
                         <span class="purchase-entry-section-icon" aria-hidden="true"><x-icon name="verification" /></span>
-                        <div><h2 id="preview-title">Review CSV rows</h2></div>
+                        <div><h2 id="preview-title">Review rows</h2></div>
                     </div>
                     <span class="purchase-entry-item-count">{{ count($preview['rows']) }} {{ \Illuminate\Support\Str::plural('row', count($preview['rows'])) }}</span>
                 </div>
@@ -77,8 +77,8 @@
                             <tr>
                                 <th>Row</th>
                                 <th>Received</th>
+                                <th>Item name</th>
                                 <th>Item</th>
-                                <th>Category</th>
                                 <th>Brand / model</th>
                                 <th>Supplier</th>
                                 <th class="ui-col-num">Qty</th>
@@ -138,7 +138,7 @@
                 <div class="purchase-entry-heading">
                     <div class="purchase-entry-heading-main">
                         <span class="purchase-entry-section-icon" aria-hidden="true"><x-icon name="upload" /></span>
-                        <div><h2 id="upload-title">Upload CSV</h2></div>
+                        <div><h2 id="upload-title">Upload Excel or CSV</h2></div>
                     </div>
                     <span class="purchase-entry-item-count">Max 10 MB · 5,000 rows</span>
                 </div>
@@ -151,13 +151,13 @@
                             id="purchase-csv-file"
                             type="file"
                             name="csv_file"
-                            accept=".csv,text/csv"
+                            accept=".xlsx,.csv,text/csv"
                             required
                             data-csv-input
                         >
                         <span class="purchase-import-dropzone-icon" aria-hidden="true"><x-icon name="upload" /></span>
-                        <strong class="purchase-import-dropzone-title" data-csv-filename>Choose a CSV file or drag it here</strong>
-                        <span class="purchase-import-dropzone-meta">.CSV · YYYY-MM-DD</span>
+                        <strong class="purchase-import-dropzone-title" data-csv-filename>Choose an Excel (.xlsx) or CSV file</strong>
+                        <span class="purchase-import-dropzone-meta">.XLSX · .CSV · YYYY-MM-DD</span>
                     </label>
                     @error('csv_file')
                         <p class="ui-error">{{ $message }}</p>
@@ -166,7 +166,7 @@
                     <div class="purchase-import-actions">
                         <a class="ui-btn ui-btn-ghost" href="{{ route('operations.purchases') }}">Cancel</a>
                         <button class="ui-btn ui-btn-primary" type="submit">
-                            Preview CSV <x-icon name="arrow-right" />
+                            Preview file <x-icon name="arrow-right" />
                         </button>
                     </div>
                 </form>

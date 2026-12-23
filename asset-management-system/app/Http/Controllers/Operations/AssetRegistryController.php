@@ -251,12 +251,12 @@ class AssetRegistryController extends Controller
             'unit_details.*.location_id' => ['nullable', Rule::exists('locations', 'id')->where('is_active', true)],
             'unit_details.*.condition' => ['nullable', Rule::in(Asset::CONDITIONS)],
             'purchase_date' => ['nullable', 'date', 'before_or_equal:today'],
-            'purchase_cost' => ['nullable', 'numeric', 'min:0'],
+            'purchase_cost' => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
             'condition' => ['required', Rule::in(Asset::CONDITIONS)],
             'status' => ['required', Rule::in(['available'])],
             'purchase_record_id' => ['nullable', 'integer', 'exists:asset_purchase_records,id'],
-            'description' => ['nullable', 'string', 'max:10000'],
-            'remarks' => ['nullable', 'string', 'max:5000'],
+            'description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
+            'remarks' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
         ]);
 
         $registrationQuantity = (int) ($validated['registration_quantity'] ?? 1);
@@ -435,10 +435,10 @@ class AssetRegistryController extends Controller
             ],
             'serial_number' => ['nullable', 'string', 'max:255', Rule::unique('assets', 'serial_number')->ignore($asset->id)],
             'purchase_date' => ['nullable', 'date', 'before_or_equal:today'],
-            'purchase_cost' => ['nullable', 'numeric', 'min:0'],
+            'purchase_cost' => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
             'condition' => ['required', Rule::in(Asset::CONDITIONS)],
-            'description' => ['nullable', 'string', 'max:10000'],
-            'remarks' => [Rule::requiredIf($request->input('condition') !== $asset->condition), 'nullable', 'string', 'min:3', 'max:5000'],
+            'description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
+            'remarks' => [Rule::requiredIf($request->input('condition') !== $asset->condition), 'nullable', 'string', 'min:3', 'max:'.\App\Support\TextLimits::NOTE_MAX],
         ]);
 
         $validated = $this->resolveBrandSelection($validated);
@@ -571,7 +571,7 @@ class AssetRegistryController extends Controller
         $validated = $request->validate([
             'status' => ['sometimes', Rule::in(Asset::STATUSES)],
             'condition' => ['required', Rule::in(Asset::CONDITIONS)],
-            'remarks' => [$request->user()->role?->slug === User::ROLE_ASSET_CONTROLLER ? 'required' : 'nullable', 'string', 'min:3', 'max:5000'],
+            'remarks' => [$request->user()->role?->slug === User::ROLE_ASSET_CONTROLLER ? 'required' : 'nullable', 'string', 'min:3', 'max:'.\App\Support\TextLimits::NOTE_MAX],
         ]);
 
         DB::transaction(function () use ($validated, $request, $asset): void {
@@ -629,6 +629,6 @@ class AssetRegistryController extends Controller
 
     private function authorizeAssetRegistry(User $user): void
     {
-        abort_unless(in_array($user->role?->slug, [User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER], true), 403);
+        abort_unless($user->hasPermission('assets.manage'), 403);
     }
 }

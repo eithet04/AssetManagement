@@ -21,8 +21,6 @@
             </x-slot:actions>
         </x-page-header>
 
-        <x-flash-messages />
-
         <form class="purchase-entry-form" method="POST" action="{{ route('operations.purchases.store') }}" enctype="multipart/form-data" data-purchase-entry>
             @csrf
             <input type="hidden" name="_dialog" value="purchase-create">
@@ -31,6 +29,7 @@
 
             <div class="purchase-entry-layout">
                 <div class="purchase-entry-main">
+                    <x-flash-messages />
                     <section class="ui-card purchase-entry-card purchase-entry-info-card" aria-labelledby="purchase-info-heading">
                         <div class="purchase-entry-heading">
                             <div class="purchase-entry-heading-main">
@@ -91,8 +90,8 @@
                                                 <td><x-form.field scope="purchase-create" :name="'items['.$index.'][brand_id]'" label="Brand" type="select" :options="$brandOptions" :value="$item['brand_id'] ?? ''" placeholder="No brand" data-field="brand_id" data-searchable data-display-selected data-search-label="Search brands" /></td>
                                                 <td><x-form.field scope="purchase-create" :name="'items['.$index.'][model]'" label="Model" :value="$item['model'] ?? ''" placeholder="Model" maxlength="255" data-field="model" /></td>
                                                 <td><x-form.field scope="purchase-create" :name="'items['.$index.'][inventory_type]'" label="Inventory use" type="select" :options="['asset' => 'Asset', 'consumable' => 'Consumable']" :value="$item['inventory_type'] ?? 'asset'" required data-field="inventory_type" /></td>
-                                                <td class="purchase-entry-num-cell"><x-form.field scope="purchase-create" :name="'items['.$index.'][quantity]'" label="Quantity" type="number" min="1" max="1000" :value="$item['quantity'] ?? 1" required data-field="quantity" /></td>
-                                                <td class="purchase-entry-num-cell"><x-form.field scope="purchase-create" :name="'items['.$index.'][purchase_cost]'" label="Unit price" type="number" min="0.01" max="9999999999.99" step="0.01" :value="$item['purchase_cost'] ?? ''" placeholder="0.00" required data-field="purchase_cost" /></td>
+                                                <td class="purchase-entry-num-cell"><x-form.field scope="purchase-create" :name="'items['.$index.'][quantity]'" label="Quantity" type="text" inputmode="numeric" pattern="[1-9][0-9]*" autocomplete="off" data-positive-int data-max="1000" :value="$item['quantity'] ?? 1" required data-field="quantity" /></td>
+                                                <td class="purchase-entry-num-cell"><x-form.field scope="purchase-create" :name="'items['.$index.'][purchase_cost]'" label="Unit price" type="text" inputmode="decimal" autocomplete="off" data-positive-decimal data-max="9999999999.99" :value="$item['purchase_cost'] ?? ''" placeholder="Enter price" required data-field="purchase_cost" /></td>
                                                 <td class="purchase-entry-line-total"><output data-item-subtotal>0</output></td>
                                                 <td class="purchase-entry-action-cell"><button class="ui-btn ui-btn-ghost ui-btn-sm purchase-entry-remove" type="button" data-purchase-remove aria-label="Remove item {{ $loop->iteration }}" title="Remove item"><x-icon name="disposals" /></button></td>
                                             </tr>
@@ -129,7 +128,7 @@
                                         </p>
                                     @endif
                                 </div>
-                                <x-form.field scope="purchase-create" name="notes" label="Notes / description" type="textarea" :value="$draft?->notes" rows="4" maxlength="5000" placeholder="Optional delivery details, warranty terms, or purchase remarks..." />
+                                <x-form.field scope="purchase-create" name="notes" label="Notes / description" type="textarea" :value="$draft?->notes" rows="4" maxlength="300" placeholder="Optional delivery details, warranty terms, or purchase remarks..." />
                             </div>
                         </section>
 
@@ -198,8 +197,8 @@
         <td><div class="ui-field"><label class="ui-label">Brand</label><select class="ui-control" data-field="brand_id" data-searchable data-display-selected data-search-label="Search brands"><option value="">No brand</option>@foreach ($brandOptions as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></div></td>
         <td><div class="ui-field"><label class="ui-label">Model</label><input class="ui-control" data-field="model" placeholder="Model" maxlength="255"></div></td>
         <td><div class="ui-field"><label class="ui-label">Inventory use <span class="ui-required">*</span></label><select class="ui-control" data-field="inventory_type" required><option value="asset">Asset</option><option value="consumable">Consumable</option></select></div></td>
-        <td class="purchase-entry-num-cell"><div class="ui-field"><label class="ui-label">Quantity <span class="ui-required">*</span></label><input class="ui-control" type="number" data-field="quantity" min="1" max="1000" value="1" required></div></td>
-        <td class="purchase-entry-num-cell"><div class="ui-field"><label class="ui-label">Unit price <span class="ui-required">*</span></label><input class="ui-control" type="number" data-field="purchase_cost" min="0.01" max="9999999999.99" step="0.01" placeholder="0.00" required></div></td>
+        <td class="purchase-entry-num-cell"><div class="ui-field"><label class="ui-label">Quantity <span class="ui-required">*</span></label><input class="ui-control" type="text" inputmode="numeric" pattern="[1-9][0-9]*" autocomplete="off" data-positive-int data-field="quantity" data-max="1000" value="1" required></div></td>
+        <td class="purchase-entry-num-cell"><div class="ui-field"><label class="ui-label">Unit price <span class="ui-required">*</span></label><input class="ui-control" type="text" inputmode="decimal" autocomplete="off" data-positive-decimal data-field="purchase_cost" data-max="9999999999.99" placeholder="Enter price" required></div></td>
         <td class="purchase-entry-line-total"><output data-item-subtotal>0</output></td>
         <td class="purchase-entry-action-cell"><button class="ui-btn ui-btn-ghost ui-btn-sm purchase-entry-remove" type="button" data-purchase-remove aria-label="Remove item" title="Remove item"><x-icon name="disposals" /></button></td>
     </tr>

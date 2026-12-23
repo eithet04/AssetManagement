@@ -27,3 +27,19 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# AI & editor tooling
+/.claude/
+/.mcp.json
+/AGENTS.md
+/CLAUDE.md
+/boost.json
+
+# Diagrams, docs & non-app artifacts
+/database/diagrams/
+/diagrams/
+/docs/
+/deliverables/
+/design/
+/outputs/
+*.drawio

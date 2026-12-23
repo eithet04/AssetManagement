@@ -7,6 +7,7 @@
         <tr>
             <th>Employee</th>
             <th>Status</th>
+            <th>Job title</th>
             <th>Department</th>
             <th class="ui-col-num">Assets</th>
             <th>Assigned assets</th>
@@ -42,10 +43,14 @@
                     </x-badge>
                 </td>
                 <td>
-                    <span class="ui-cell-main">{{ $employee->department?->name ?? '—' }}</span>
-                    @if ($employee->job_title)
-                        <span class="ui-cell-sub">{{ $employee->job_title }}</span>
+                    @if ($employee->job_title_label)
+                        <span class="ui-cell-main">{{ $employee->job_title_label }}</span>
+                    @else
+                        <span class="ui-muted">—</span>
                     @endif
+                </td>
+                <td>
+                    <span class="ui-cell-main">{{ $employee->department?->name ?? '—' }}</span>
                 </td>
                 <td class="ui-col-num">
                     @if ($assetCount > 0)
@@ -70,7 +75,7 @@
                 </td>
             </tr>
         @empty
-            <x-table.empty colspan="5" title="No employee profiles found." />
+            <x-table.empty colspan="6" title="No employee profiles found." />
         @endforelse
     </tbody>
     <x-slot:footer>{{ $employees->links() }}</x-slot:footer>

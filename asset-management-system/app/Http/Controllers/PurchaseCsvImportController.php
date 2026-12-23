@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Purchases\PurchaseCsvImport;
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\PurchaseMaster;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Notifications\AssetOperationNotification;
 use App\Support\AuditLogger;
+use App\Support\XlsxTemplateBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -46,25 +48,52 @@ class PurchaseCsvImportController extends Controller
 
     public function template(): StreamedResponse
     {
-        $category = Category::query()->where('is_active', true)->orderBy('name')->value('name') ?? '';
+        $items = Category::query()->where('is_active', true)->orderBy('name')->pluck('name')->all();
+        $brands = Brand::query()->where('is_active', true)->orderBy('name')->pluck('name')->all();
+        $suppliers = Supplier::query()->where('is_active', true)->orderBy('name')->pluck('name')->all();
 
-        return response()->streamDownload(function () use ($category): void {
-            $stream = fopen('php://output', 'wb');
-            fputcsv($stream, ['Item Name', 'Item', 'Brand', 'Model', 'Quantity', 'Unit Cost', 'Supplier', 'Purchase Order Reference', 'Received Date', 'Description'], ',', '"', '');
-            fputcsv($stream, ['Laptop', $category, 'Dell', 'Latitude 5440', '2', '850.00', 'Example Supplier', 'PO-2026-001', now()->subMonth()->toDateString(), '14-inch business laptop'], ',', '"', '');
-            fclose($stream);
-        }, 'purchase-import-template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        $sampleItem = $items[0] ?? 'Laptop';
+        $sampleBrand = $brands[0] ?? '';
+        $sampleSupplier = $suppliers[0] ?? 'Example Supplier';
+
+        return XlsxTemplateBuilder::download(
+            filename: 'purchase-import-template.xlsx',
+            dataSheetName: 'Purchases',
+            headers: ['Item Name', 'Item', 'Brand', 'Model', 'Quantity', 'Unit Cost', 'Supplier', 'Purchase Order Reference', 'Received Date', 'Description'],
+            sampleRows: [
+                ['Latitude 5440', $sampleItem, $sampleBrand, 'Latitude 5440', '2', '850.00', $sampleSupplier, 'PO-2026-001', now()->subMonth()->toDateString(), '14-inch business laptop'],
+            ],
+            guideTitle: 'Purchase Import — Format Guide & Validation Rules',
+            columnGuide: [
+                ['column' => 'Item Name', 'required' => 'Required', 'format' => 'Product or equipment name, max 255 chars. Cannot start with = or @.', 'example' => 'Latitude 5440'],
+                ['column' => 'Item', 'required' => 'Required', 'format' => 'Case-sensitive! Must match exact capitalization of an active Item listed below.', 'example' => $sampleItem],
+                ['column' => 'Brand', 'required' => 'Optional', 'format' => 'Case-sensitive! Must match exact capitalization of an active Brand listed below, or leave blank.', 'example' => $sampleBrand ?: 'Dell'],
+                ['column' => 'Model', 'required' => 'Optional', 'format' => 'Model name/number, max 255 chars.', 'example' => 'Latitude 5440'],
+                ['column' => 'Quantity', 'required' => 'Required', 'format' => 'Whole number greater than 0 (e.g. 1, 5, 10).', 'example' => '2'],
+                ['column' => 'Unit Cost', 'required' => 'Required', 'format' => 'Non-negative amount with up to 2 decimals (no currency symbol).', 'example' => '850.00'],
+                ['column' => 'Supplier', 'required' => 'Required', 'format' => 'Case-sensitive for existing active Suppliers (new supplier names are created automatically; inactive suppliers are rejected).', 'example' => $sampleSupplier],
+                ['column' => 'Purchase Order Reference', 'required' => 'Optional', 'format' => 'Voucher / PO number. Rows sharing Supplier + PO Reference + Received Date are grouped into one voucher.', 'example' => 'PO-2026-001'],
+                ['column' => 'Received Date', 'required' => 'Required', 'format' => 'Valid date in YYYY-MM-DD format; cannot be in the future.', 'example' => now()->subMonth()->toDateString()],
+                ['column' => 'Description', 'required' => 'Optional', 'format' => 'Additional purchase notes, max '.\App\Support\TextLimits::NOTE_MAX.' chars.', 'example' => '14-inch business laptop'],
+            ],
+            referenceLists: [
+                'Active Items' => $items,
+                'Active Brands' => $brands,
+                'Active Suppliers' => $suppliers,
+            ],
+        );
     }
 
     public function preview(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'csv_file' => ['required', 'file', 'mimes:csv,txt', 'max:10240'],
+            'csv_file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'extensions:csv,xlsx', 'max:10240'],
         ]);
         $token = (string) Str::uuid();
-        $path = Storage::disk('local')->putFileAs(self::STORAGE_DIRECTORY, $validated['csv_file'], $token.'.csv');
+        $extension = strtolower($validated['csv_file']->getClientOriginalExtension() ?: 'csv');
+        $path = Storage::disk('local')->putFileAs(self::STORAGE_DIRECTORY, $validated['csv_file'], $token.'.'.$extension);
 
-        abort_unless(is_string($path), 500, 'The uploaded CSV could not be staged.');
+        abort_unless(is_string($path), 500, 'The uploaded file could not be staged.');
         $request->session()->put('purchase_csv_imports.'.$token, [
             'path' => $path,
             'user_id' => $request->user()->id,

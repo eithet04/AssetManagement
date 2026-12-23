@@ -46,7 +46,7 @@ class AssetRequestController extends Controller
             'category_id' => ['required', Rule::exists('items', 'id')->where('is_active', true)],
             'business_reason' => ['required', 'string', 'min:10', 'max:3500'],
             'requested_asset' => ['nullable', 'string', 'max:255'],
-            'additional_remarks' => ['nullable', 'string', 'max:1000'],
+            'additional_remarks' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
         ]);
         $employee = $user->employee;
         $departmentId = $employee?->department_id;
@@ -102,7 +102,7 @@ class AssetRequestController extends Controller
         abort_unless($canManage || $isRequester || $isSameDepartmentManager, 403);
 
         $assetRequest->load([
-            'requester.role', 'requester.employee.department', 'category', 'department', 'reviewedBy',
+            'requester.role', 'requester.employee.department', 'requester.employee.jobTitle', 'category', 'department', 'reviewedBy',
             'fulfilledAsset.category', 'cancelledBy', 'history.performedBy', 'history.asset',
         ]);
         $requesterEmployee = $assetRequest->requester?->employee;
@@ -155,7 +155,7 @@ class AssetRequestController extends Controller
         $validated = $request->validate([
             'decision' => ['required', Rule::in(['approve', 'cancel'])],
             'asset_id' => [Rule::requiredIf($decision === 'approve'), Rule::prohibitedIf($decision !== 'approve'), 'nullable', 'integer', 'exists:assets,id'],
-            'reviewer_remarks' => ['nullable', 'string', 'max:5000'],
+            'reviewer_remarks' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
             'cancellation_reason' => [Rule::requiredIf($decision === 'cancel'), Rule::prohibitedIf($decision !== 'cancel'), 'nullable', 'string', 'min:5', 'max:5000'],
         ]);
 
@@ -192,7 +192,7 @@ class AssetRequestController extends Controller
             abort_unless($asset->status === 'available' && $asset->current_employee_id === null, 422,
                 'The selected asset is no longer available.');
             abort_if($asset->category_id !== $assetRequest->category_id, 422,
-                'The selected asset does not match the requested category.');
+                'The selected asset does not match the requested item.');
             abort_if(AssetAssignment::query()->where('asset_id', $asset->id)->whereNull('closed_at')->exists(), 422,
                 'The selected asset already has an active assignment.');
 
@@ -244,7 +244,7 @@ class AssetRequestController extends Controller
             abort_if(AssetAssignment::query()->where('asset_id', $asset->id)->whereNull('closed_at')->exists(), 422,
                 'The selected asset already has an active assignment.');
             abort_if($assetRequest->category_id && $asset->category_id !== $assetRequest->category_id, 422,
-                'The selected asset does not match the requested category.');
+                'The selected asset does not match the requested item.');
             $employee = Employee::query()->where('user_id', $assetRequest->requester_user_id)
                 ->where('employment_status', 'active')
                 ->whereHas('user', fn (Builder $query) => $query->where('is_active', true))

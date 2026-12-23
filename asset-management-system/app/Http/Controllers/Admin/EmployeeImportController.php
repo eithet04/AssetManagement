@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\EmployeeSpreadsheetReader;
 use App\Support\InitialEmployeePassword;
 use App\Support\MyanmarPhoneNumber;
+use App\Support\XlsxTemplateBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,30 +25,41 @@ class EmployeeImportController extends Controller
     public function import(Request $request, EmployeeSpreadsheetReader $reader): RedirectResponse
     {
         $validated = $request->validate([
-            'employee_file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'max:10240'],
+            'employee_file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'extensions:csv,xlsx', 'max:10240'],
         ]);
 
         try {
             $rows = $reader->rows($validated['employee_file']);
         } catch (RuntimeException $exception) {
-            return back()->withErrors(['employee_file' => $exception->getMessage()]);
+            return back()
+                ->withInput(['_dialog' => 'import-employees', '_form_modal' => '1'])
+                ->withErrors(['employee_file' => $exception->getMessage()]);
         }
 
         $employeeRole = Role::query()->where('slug', User::ROLE_EMPLOYEE)->first();
         if (! $employeeRole) {
-            return back()->withErrors(['employee_file' => 'The Employee role is missing. Run the role seeder before importing.']);
+            return back()
+                ->withInput(['_dialog' => 'import-employees', '_form_modal' => '1'])
+                ->withErrors(['employee_file' => 'The Employee role is missing. Run the role seeder before importing.']);
         }
 
-        $rolesByKey = Role::query()->get()->reduce(function (array $carry, Role $role): array {
-            $carry[mb_strtolower($role->slug)] = $role;
-            $carry[mb_strtolower(trim($role->name))] = $role;
+        $allRoles = Role::query()->get();
+        $rolesExact = [];
+        $rolesLower = [];
+        foreach ($allRoles as $role) {
+            $rolesExact[$role->slug] = $role;
+            $rolesExact[trim($role->name)] = $role;
+            $rolesLower[mb_strtolower($role->slug)] = $role->name;
+            $rolesLower[mb_strtolower(trim($role->name))] = $role->name;
+        }
 
-            return $carry;
-        }, []);
-        $departments = Department::query()->where('is_active', true)->get()
-            ->keyBy(fn (Department $department) => mb_strtolower(trim($department->name)));
-        $jobTitles = JobTitle::query()->where('is_active', true)->get()
-            ->keyBy(fn (JobTitle $title) => $title->normalized_name);
+        $activeDepartments = Department::query()->where('is_active', true)->get();
+        $departmentsExact = $activeDepartments->keyBy(fn (Department $d) => trim($d->name));
+        $departmentsLower = $activeDepartments->mapWithKeys(fn (Department $d) => [mb_strtolower(trim($d->name)) => trim($d->name)]);
+
+        $activeJobTitles = JobTitle::query()->where('is_active', true)->get();
+        $jobTitlesExact = $activeJobTitles->keyBy(fn (JobTitle $t) => trim($t->name));
+        $jobTitlesLower = $activeJobTitles->mapWithKeys(fn (JobTitle $t) => [$t->normalized_name => trim($t->name)]);
 
         $errors = [];
         $seenCodes = [];
@@ -56,60 +68,87 @@ class EmployeeImportController extends Controller
         $prepared = [];
 
         foreach ($rows as $index => $row) {
-            $line = $index + 2;
+            $line = (int) ($row['_row_number'] ?? ($index + 2));
             $errorsBeforeRow = count($errors);
-            $code = mb_strtoupper(trim($row['employee_code'] ?? ''));
+            $code = trim((string) ($row['employee_code'] ?? ''));
+            $usingFullName = array_key_exists('full_name', $row) || array_key_exists('name', $row);
+            $fullName = trim(preg_replace('/\s+/u', ' ', (string) ($row['full_name'] ?? $row['name'] ?? '')) ?? '');
             $firstName = trim(preg_replace('/\s+/u', ' ', (string) ($row['first_name'] ?? '')) ?? '');
             $lastName = trim(preg_replace('/\s+/u', ' ', (string) ($row['last_name'] ?? '')) ?? '');
-            $email = mb_strtolower(trim($row['email'] ?? ''));
-            $phoneInput = trim($row['phone'] ?? '');
+            $email = trim((string) ($row['email'] ?? ''));
+            $phoneInput = trim((string) ($row['phone'] ?? ''));
             $phone = $phoneInput === '' ? null : (MyanmarPhoneNumber::normalize($phoneInput) ?? $phoneInput);
-            $departmentRaw = trim($row['department'] ?? '');
-            $department = $departmentRaw === '' ? null : $departments->get(mb_strtolower($departmentRaw));
+            $departmentRaw = trim((string) ($row['department'] ?? ''));
+            $department = $departmentRaw === '' ? null : $departmentsExact->get($departmentRaw);
             $jobTitleRaw = trim(preg_replace('/\s+/u', ' ', (string) ($row['job_title'] ?? '')) ?? '');
-            $jobTitle = $jobTitleRaw === '' ? null : $jobTitles->get(JobTitle::normalize($jobTitleRaw));
-            $roleRaw = trim($row['role'] ?? '');
-            $assignedRole = $roleRaw === '' ? $employeeRole : ($rolesByKey[mb_strtolower($roleRaw)] ?? null);
+            $jobTitle = $jobTitleRaw === '' ? null : $jobTitlesExact->get($jobTitleRaw);
+            $roleRaw = trim((string) ($row['role'] ?? ''));
+            $assignedRole = $roleRaw === '' ? $employeeRole : ($rolesExact[$roleRaw] ?? null);
 
             if ($code === '' || mb_strlen($code) > 50 || ! preg_match('/^[A-Z0-9][A-Z0-9_-]{1,49}$/', $code)) {
-                $errors[] = "Row {$line}: employee_code must be 2–50 characters using letters, numbers, hyphens, or underscores.";
+                $errors[] = "Row {$line}: employee_code must be 2–50 characters using UPPERCASE letters, numbers, hyphens, or underscores (e.g. EMP-0001).";
             }
-            if ($firstName === '' || mb_strlen($firstName) > 255 || ! preg_match('/\p{L}/u', $firstName) || preg_match('/^[=@]/', $firstName)) {
-                $errors[] = "Row {$line}: first_name is required, must include letters, and cannot start with '=' or '@'.";
+
+            if ($usingFullName) {
+                if ($fullName === '' || mb_strlen($fullName) > 255 || ! preg_match('/\p{L}/u', $fullName) || preg_match('/^[=@]/', $fullName)) {
+                    $errors[] = "Row {$line}: full_name is required, must include letters, and cannot start with '=' or '@'.";
+                } else {
+                    $nameParts = preg_split('/\s+/u', $fullName, 2) ?: [];
+                    $firstName = $nameParts[0] ?? $fullName;
+                    $lastName = $nameParts[1] ?? '';
+                }
+            } else {
+                if ($firstName === '' || mb_strlen($firstName) > 255 || ! preg_match('/\p{L}/u', $firstName) || preg_match('/^[=@]/', $firstName)) {
+                    $errors[] = "Row {$line}: first_name is required, must include letters, and cannot start with '=' or '@'.";
+                }
+                if ($lastName === '' || mb_strlen($lastName) > 255 || ! preg_match('/\p{L}/u', $lastName) || preg_match('/^[=@]/', $lastName)) {
+                    $errors[] = "Row {$line}: last_name is required, must include letters, and cannot start with '=' or '@'.";
+                }
+                if (mb_strlen(trim($firstName.' '.$lastName)) > 255) {
+                    $errors[] = "Row {$line}: first_name and last_name together must be under 256 characters.";
+                }
             }
-            if ($lastName === '' || mb_strlen($lastName) > 255 || ! preg_match('/\p{L}/u', $lastName) || preg_match('/^[=@]/', $lastName)) {
-                $errors[] = "Row {$line}: last_name is required, must include letters, and cannot start with '=' or '@'.";
-            }
-            if (mb_strlen(trim($firstName.' '.$lastName)) > 255) {
-                $errors[] = "Row {$line}: first_name and last_name together must be under 256 characters.";
-            }
+
             if ($jobTitleRaw !== '' && ! $jobTitle) {
-                $errors[] = "Row {$line}: job_title '{$jobTitleRaw}' was not found in active Job Titles master data.";
+                $suggestion = $jobTitlesLower->get(JobTitle::normalize($jobTitleRaw));
+                $errors[] = $suggestion
+                    ? "Row {$line}: job_title '{$jobTitleRaw}' has wrong capitalization (case-sensitive). Use '{$suggestion}'."
+                    : "Row {$line}: job_title '{$jobTitleRaw}' was not found in active Job Titles master data.";
             }
             if ($roleRaw !== '' && ! $assignedRole) {
-                $errors[] = "Row {$line}: role '{$roleRaw}' is not a valid user role permission.";
+                $suggestion = $rolesLower[mb_strtolower($roleRaw)] ?? null;
+                $errors[] = $suggestion
+                    ? "Row {$line}: role '{$roleRaw}' has wrong capitalization (case-sensitive). Use '{$suggestion}'."
+                    : "Row {$line}: role '{$roleRaw}' is not a valid user role permission.";
             }
-            if (! filter_var($email, FILTER_VALIDATE_EMAIL) || ! str_ends_with($email, '@gmail.com')) {
-                $errors[] = "Row {$line}: email must be a valid Gmail address.";
+            if ($email !== mb_strtolower($email)) {
+                $errors[] = "Row {$line}: email '{$email}' must use lowercase letters only (e.g. ".mb_strtolower($email).').';
+            } elseif (! filter_var($email, FILTER_VALIDATE_EMAIL) || ! str_ends_with($email, '@gmail.com')) {
+                $errors[] = "Row {$line}: email must be a valid lowercase Gmail address.";
             }
             if ($phone !== null && ! preg_match('/^\+959[2-9]\d{6,8}$/', $phone)) {
                 $errors[] = "Row {$line}: phone must be a valid Myanmar mobile number.";
             }
             if ($departmentRaw !== '' && ! $department) {
-                $errors[] = "Row {$line}: department '{$departmentRaw}' was not found or is inactive.";
+                $suggestion = $departmentsLower->get(mb_strtolower($departmentRaw));
+                $errors[] = $suggestion
+                    ? "Row {$line}: department '{$departmentRaw}' has wrong capitalization (case-sensitive). Use '{$suggestion}'."
+                    : "Row {$line}: department '{$departmentRaw}' was not found or is inactive.";
             }
 
             if ($code !== '') {
-                if (isset($seenCodes[$code]) || Employee::query()->where('employee_code', $code)->exists()) {
+                $codeKey = mb_strtolower($code);
+                if (isset($seenCodes[$codeKey]) || Employee::query()->whereRaw('LOWER(employee_code) = ?', [$codeKey])->exists()) {
                     $errors[] = "Row {$line}: employee_code '{$code}' already exists.";
                 }
-                $seenCodes[$code] = true;
+                $seenCodes[$codeKey] = true;
             }
             if ($email !== '') {
-                if (isset($seenEmails[$email]) || User::query()->where('email', $email)->exists() || Employee::query()->where('email', $email)->exists()) {
+                $emailKey = mb_strtolower($email);
+                if (isset($seenEmails[$emailKey]) || User::query()->whereRaw('LOWER(email) = ?', [$emailKey])->exists() || Employee::query()->whereRaw('LOWER(email) = ?', [$emailKey])->exists()) {
                     $errors[] = "Row {$line}: email '{$email}' already exists.";
                 }
-                $seenEmails[$email] = true;
+                $seenEmails[$emailKey] = true;
             }
             if ($phone !== null) {
                 if (isset($seenPhones[$phone]) || User::query()->where('phone', $phone)->exists() || Employee::query()->where('phone', $phone)->exists()) {
@@ -182,12 +221,36 @@ class EmployeeImportController extends Controller
 
     public function template(): StreamedResponse
     {
-        return response()->streamDownload(function (): void {
-            $output = fopen('php://output', 'wb');
-            fputcsv($output, ['employee_code', 'first_name', 'last_name', 'email', 'phone', 'department', 'job_title', 'role']);
-            fputcsv($output, ['EMP-0001', 'Aye', 'Min', 'aye.min@gmail.com', '', 'Finance', 'Accountant', 'employee']);
-            fclose($output);
-        }, 'employee-import-template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        $departments = Department::query()->where('is_active', true)->orderBy('name')->pluck('name')->all();
+        $jobTitles = JobTitle::query()->where('is_active', true)->orderBy('name')->pluck('name')->all();
+        $roles = Role::query()->orderBy('name')->get(['name', 'slug']);
+
+        $sampleDepartment = $departments[0] ?? '';
+        $sampleJobTitle = $jobTitles[0] ?? '';
+
+        return XlsxTemplateBuilder::download(
+            filename: 'employee-import-template.xlsx',
+            dataSheetName: 'Employees',
+            headers: ['employee_code', 'full_name', 'email', 'phone', 'department', 'job_title', 'role'],
+            sampleRows: [
+                ['EMP-0001', 'Aye Min', 'aye.min@gmail.com', '+959785671086', $sampleDepartment, $sampleJobTitle, 'Employee'],
+            ],
+            guideTitle: 'Employee Import — Format Guide & Validation Rules',
+            columnGuide: [
+                ['column' => 'employee_code', 'required' => 'Required', 'format' => 'Case-sensitive UPPERCASE. Unique, 2–50 chars (A–Z, 0–9, -, _).', 'example' => 'EMP-0001'],
+                ['column' => 'full_name', 'required' => 'Required', 'format' => 'Employee full name (matches Add Employee form). Letters required, max 255 chars. Cannot start with = or @.', 'example' => 'Aye Min'],
+                ['column' => 'email', 'required' => 'Required', 'format' => 'Case-sensitive lowercase valid Gmail address (@gmail.com). Used for login & credentials email.', 'example' => 'aye.min@gmail.com'],
+                ['column' => 'phone', 'required' => 'Optional', 'format' => 'Unique Myanmar mobile number (09... or +959..., 9–11 digits). Keep cell as Text.', 'example' => '+959785671086'],
+                ['column' => 'department', 'required' => 'Optional', 'format' => 'Case-sensitive! Must match exact capitalization of an active Department listed below.', 'example' => $sampleDepartment ?: 'Finance'],
+                ['column' => 'job_title', 'required' => 'Optional', 'format' => 'Case-sensitive! Must match exact capitalization of an active Job Title listed below.', 'example' => $sampleJobTitle ?: 'Accountant'],
+                ['column' => 'role', 'required' => 'Optional', 'format' => 'Case-sensitive! Exact Role name or slug listed below. Defaults to Employee if left blank.', 'example' => 'Employee'],
+            ],
+            referenceLists: [
+                'Active Departments' => $departments,
+                'Active Job Titles' => $jobTitles,
+                'Available Roles (Name / slug)' => $roles->map(fn (Role $r) => "{$r->name} ({$r->slug})")->all(),
+            ],
+        );
     }
 
     private function canEmailInitialCredentials(string $mailer, array $visited = []): bool

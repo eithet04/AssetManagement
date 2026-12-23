@@ -25,14 +25,14 @@ class MaintenanceCompletionController extends Controller
 
     public function complete(Request $request, MaintenanceRecord $maintenanceRecord): RedirectResponse
     {
-        abort_unless(in_array($request->user()->role?->slug, self::REVIEWERS, true), 403);
+        abort_unless($request->user()->hasPermission('maintenance.manage'), 403);
 
         $validated = $request->validate([
             'final_condition' => ['required', Rule::in(['good', 'fair', 'damaged'])],
             'asset_status' => ['required', Rule::in(['available', 'assigned'])],
             'cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
-            'repair_description' => ['nullable', 'string', 'max:5000'],
-            'handover_remarks' => ['nullable', 'string', 'max:2000'],
+            'repair_description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
+            'handover_remarks' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
         ]);
 
         $record = DB::transaction(function () use ($maintenanceRecord, $request, $validated): MaintenanceRecord {
@@ -153,8 +153,8 @@ class MaintenanceCompletionController extends Controller
             'cost' => ['nullable', 'numeric', 'min:0'],
             'outcome' => ['required_if:status,awaiting_receipt', Rule::in(array_keys(MaintenanceRecord::OUTCOMES))],
             'condition' => ['required_if:status,awaiting_receipt', Rule::in(['good', 'fair', 'damaged'])],
-            'repair_description' => ['required_if:status,awaiting_receipt', 'nullable', 'string', 'min:3', 'max:5000'],
-            'technical_notes' => ['required', 'string', 'min:3', 'max:5000'],
+            'repair_description' => ['required_if:status,awaiting_receipt', 'nullable', 'string', 'min:3', 'max:'.\App\Support\TextLimits::NOTE_MAX],
+            'technical_notes' => ['required', 'string', 'min:3', 'max:'.\App\Support\TextLimits::NOTE_MAX],
             'replaced_parts' => ['nullable', 'string', 'max:2000'],
         ], ['outcome.required_if' => 'Choose whether the asset was repaired or cannot be repaired.']);
 

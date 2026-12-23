@@ -13,17 +13,19 @@
 
         <x-flash-messages />
 
-        <x-filter-bar :action="route('operations.brands')" :clear="$hasFilters ? route('operations.brands') : null">
-            <x-form.field name="brand_id" id="brand-search" label="Brand" type="select" :options="$brandOptions" :value="$selectedBrandId" placeholder="All brands" data-searchable data-display-selected data-search-label="Search brands" />
-            <div class="ui-field">
-                <label class="ui-label" for="brand-status">Status</label>
-                <select class="ui-control" id="brand-status" name="status">
-                    <option value="all">All statuses</option>
-                    <option value="active" @selected($status === 'active')>Active</option>
-                    <option value="inactive" @selected($status === 'inactive')>Inactive</option>
-                </select>
-            </div>
-        </x-filter-bar>
+        <section class="ui-card catalog-filter-card" aria-label="Filter brands">
+            <x-filter-bar :action="route('operations.brands')" :active="$hasFilters">
+                <x-form.field name="brand_id" id="brand-search" label="Brand" type="select" :options="$brandOptions" :value="$selectedBrandId" placeholder="All brands" data-searchable data-display-selected data-search-label="Search brands" />
+                <div class="ui-field">
+                    <label class="ui-label" for="brand-status">Status</label>
+                    <select class="ui-control" id="brand-status" name="status">
+                        <option value="all">All statuses</option>
+                        <option value="active" @selected($status === 'active')>Active</option>
+                        <option value="inactive" @selected($status === 'inactive')>Inactive</option>
+                    </select>
+                </div>
+            </x-filter-bar>
+        </section>
 
         <x-table caption="Brand master" class="catalog-table brands-table">
             <thead>

@@ -4,7 +4,7 @@
 @section('content')
     <x-page-header :title="$asset->name" :description="$asset->asset_code.' · '.($asset->category?->name ?? 'No item assigned')">
         <x-slot:actions>
-            <a class="ui-btn ui-btn-secondary" href="{{ route('it.dashboard') }}#asset-overview"><x-icon name="chevron-left" /> Back to IT assets</a>
+            <a class="ui-btn ui-btn-secondary" href="{{ route('it.dashboard') }}#asset-overview"><x-icon name="chevron-left" /> Back to assets</a>
             @if ($canViewHistory)<a class="ui-btn ui-btn-secondary" href="{{ route('assets.lifecycle', $asset) }}">Lifecycle timeline</a>@endif
             <a class="ui-btn ui-btn-primary" href="#inspect"><x-icon name="inspection" /> Record inspection</a>
         </x-slot:actions>

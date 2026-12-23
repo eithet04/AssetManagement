@@ -13,17 +13,19 @@
 
         <x-flash-messages />
 
-        <x-filter-bar :action="route('operations.disposal-methods')" :clear="$hasFilters ? route('operations.disposal-methods') : null">
-            <x-form.field name="q" id="disposal-method-search" label="Search" type="search" :value="$search" placeholder="Search disposal methods" />
-            <div class="ui-field">
-                <label class="ui-label" for="disposal-method-status">Status</label>
-                <select class="ui-control" id="disposal-method-status" name="status">
-                    <option value="all">All statuses</option>
-                    <option value="active" @selected($status === 'active')>Active</option>
-                    <option value="inactive" @selected($status === 'inactive')>Inactive</option>
-                </select>
-            </div>
-        </x-filter-bar>
+        <section class="ui-card catalog-filter-card" aria-label="Filter disposal methods">
+            <x-filter-bar :action="route('operations.disposal-methods')" :active="$hasFilters">
+                <x-form.field name="q" id="disposal-method-search" label="Search" type="search" :value="$search" placeholder="Search disposal methods" />
+                <div class="ui-field">
+                    <label class="ui-label" for="disposal-method-status">Status</label>
+                    <select class="ui-control" id="disposal-method-status" name="status">
+                        <option value="all">All statuses</option>
+                        <option value="active" @selected($status === 'active')>Active</option>
+                        <option value="inactive" @selected($status === 'inactive')>Inactive</option>
+                    </select>
+                </div>
+            </x-filter-bar>
+        </section>
 
         <x-table caption="Disposal methods master" class="catalog-table">
             <thead>

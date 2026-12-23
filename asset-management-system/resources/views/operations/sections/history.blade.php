@@ -21,7 +21,7 @@
 
     <x-flash-messages />
 
-    <section class="ui-card history-toolbar" aria-label="Filter asset history">
+    <section class="ui-card history-control-bar" aria-label="Filter and switch asset history">
         <form class="history-filter-form" method="GET" action="{{ route('operations.history') }}">
             <div class="history-filter-select">
                 <x-form.field
@@ -42,22 +42,22 @@
                 @endif
             </div>
         </form>
-    </section>
 
-    <nav class="history-tabs" role="tablist" aria-label="History sections" data-history-tabs data-initial-tab="{{ $initialTab }}">
-        <button type="button" role="tab" class="history-tab" data-tab-btn="assignments" aria-controls="history-panel-assignments">
-            Assignment and transfer history
-            <span class="history-tab-count">{{ number_format($assignmentHistory->total()) }}</span>
-        </button>
-        <button type="button" role="tab" class="history-tab" data-tab-btn="activities" aria-controls="history-panel-activities">
-            Activity history
-            <span class="history-tab-count">{{ number_format($activities->total()) }}</span>
-        </button>
-        <button type="button" role="tab" class="history-tab" data-tab-btn="status-changes" aria-controls="history-panel-status-changes">
-            Status &amp; condition changes
-            <span class="history-tab-count">{{ number_format($statusHistories->total()) }}</span>
-        </button>
-    </nav>
+        <nav class="history-tabs" role="tablist" aria-label="History sections" data-history-tabs data-initial-tab="{{ $initialTab }}">
+            <button type="button" role="tab" class="history-tab" data-tab-btn="assignments" aria-controls="history-panel-assignments">
+                Assignments &amp; transfers
+                <span class="history-tab-count">{{ number_format($assignmentHistory->total()) }}</span>
+            </button>
+            <button type="button" role="tab" class="history-tab" data-tab-btn="activities" aria-controls="history-panel-activities">
+                Activity history
+                <span class="history-tab-count">{{ number_format($activities->total()) }}</span>
+            </button>
+            <button type="button" role="tab" class="history-tab" data-tab-btn="status-changes" aria-controls="history-panel-status-changes">
+                Status &amp; condition
+                <span class="history-tab-count">{{ number_format($statusHistories->total()) }}</span>
+            </button>
+        </nav>
+    </section>
 
     <section id="history-panel-assignments" role="tabpanel" data-tab-panel="assignments">
         <x-table caption="Assignment and transfer history">
@@ -242,35 +242,12 @@
 </div>
 
 <style>
-    .history-page .ui-page-header { margin-bottom: 16px; }
-
-    .history-toolbar {
-        padding: 14px 18px;
-        margin-bottom: 16px;
-        border-radius: 14px;
-    }
-    .history-filter-form {
-        display: flex;
-        align-items: flex-end;
-        gap: 12px;
-        flex-wrap: wrap;
-    }
-    .history-filter-select {
-        flex: 1 1 280px;
-        max-width: 420px;
-    }
     .history-filter-select .ui-field { margin: 0; }
-    .history-filter-actions {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-
     .history-tabs {
         display: flex;
         flex-wrap: wrap;
-        gap: 8px;
-        margin-bottom: 16px;
+        gap: 6px;
+        margin: 0;
     }
     .history-tab {
         display: inline-flex;

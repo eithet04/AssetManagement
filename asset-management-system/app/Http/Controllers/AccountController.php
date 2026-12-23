@@ -24,7 +24,7 @@ class AccountController extends Controller
 
     public function __invoke(Request $request): View
     {
-        $user = $request->user()->load(['role', 'employee.department']);
+        $user = $request->user()->load(['role', 'employee.department', 'employee.jobTitle']);
         $editRoutes = self::EDIT_ROUTES[$user->role?->slug] ?? null;
 
         return view('account.show', [

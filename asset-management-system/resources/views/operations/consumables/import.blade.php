@@ -3,7 +3,7 @@
         <x-page-header title="Import consumable items">
             <x-slot:actions>
                 <a class="ui-btn ui-btn-secondary" href="{{ route('operations.consumables.import.template') }}">
-                    <x-icon name="download" /> Sample CSV
+                    <x-icon name="download" /> Excel template
                 </a>
                 <a class="ui-btn ui-btn-secondary" href="{{ route('operations.consumables.index') }}">
                     <x-icon name="chevron-left" /> Back to inventory
@@ -36,7 +36,7 @@
                 <div class="purchase-entry-heading">
                     <div class="purchase-entry-heading-main">
                         <span class="purchase-entry-section-icon" aria-hidden="true"><x-icon name="verification" /></span>
-                        <div><h2 id="consumable-preview-title">Review CSV rows</h2></div>
+                        <div><h2 id="consumable-preview-title">Review rows</h2></div>
                     </div>
                     <span class="purchase-entry-item-count">{{ number_format($totalRows) }} {{ \Illuminate\Support\Str::plural('row', $totalRows) }}</span>
                 </div>
@@ -94,9 +94,9 @@
                 <div class="purchase-entry-heading">
                     <div class="purchase-entry-heading-main">
                         <span class="purchase-entry-section-icon" aria-hidden="true"><x-icon name="upload" /></span>
-                        <div><h2 id="consumable-upload-title">Upload CSV</h2></div>
+                        <div><h2 id="consumable-upload-title">Upload Excel or CSV</h2></div>
                     </div>
-                    <span class="purchase-entry-item-count">CSV UTF-8</span>
+                    <span class="purchase-entry-item-count">.XLSX · .CSV</span>
                 </div>
 
                 <form class="purchase-import-form" method="POST" action="{{ route('operations.consumables.import.preview') }}" enctype="multipart/form-data">
@@ -107,13 +107,13 @@
                             id="consumable-csv"
                             type="file"
                             name="csv_file"
-                            accept=".csv,text/csv"
+                            accept=".xlsx,.csv,text/csv"
                             required
                             data-csv-input
                         >
                         <span class="purchase-import-dropzone-icon" aria-hidden="true"><x-icon name="upload" /></span>
-                        <strong class="purchase-import-dropzone-title" data-csv-filename>Choose a CSV file or drag it here</strong>
-                        <span class="purchase-import-dropzone-meta">.CSV</span>
+                        <strong class="purchase-import-dropzone-title" data-csv-filename>Choose an Excel (.xlsx) or CSV file</strong>
+                        <span class="purchase-import-dropzone-meta">.XLSX · .CSV · YYYY-MM-DD</span>
                     </label>
                     @error('csv_file')
                         <p class="ui-error">{{ $message }}</p>

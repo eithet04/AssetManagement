@@ -201,11 +201,11 @@
         <x-form.field :scope="$scope" name="category_id" label="Item type" type="select" :options="$categoryOptions" :value="$purchase->category_id" required />
         <x-form.brand-picker name="brand_id" :value="$purchase->brand_id" :brands="$brands" />
         <x-form.field :scope="$scope" name="model" label="Model" :value="$purchase->model" maxlength="255" />
-        <x-form.field :scope="$scope" name="quantity" label="Quantity" type="number" :min="max(1, $purchase->registered_assets_count + $purchase->receivedConsumableQuantity())" max="1000" :value="$purchase->quantity" required />
-        <x-form.field :scope="$scope" name="purchase_cost" label="Unit price" type="number" min="0" step="0.01" :value="$purchase->purchase_cost" required />
+        <x-form.field :scope="$scope" name="quantity" label="Quantity" type="text" inputmode="numeric" pattern="[1-9][0-9]*" autocomplete="off" data-positive-int :data-min="max(1, $purchase->registered_assets_count + $purchase->receivedConsumableQuantity())" data-max="1000" :value="$purchase->quantity" required />
+        <x-form.field :scope="$scope" name="purchase_cost" label="Unit price" type="text" inputmode="decimal" autocomplete="off" data-positive-decimal data-max="9999999999.99" :value="$purchase->purchase_cost" placeholder="Enter price" required />
         <x-form.field :scope="$scope" name="supplier_id" label="Supplier" type="select" :options="$editSupplierOptions" :value="$master->supplier_id" required />
         <x-form.field :scope="$scope" name="purchase_order_reference" label="Purchase reference" :value="$master->purchase_order_reference" maxlength="255" />
         <x-form.field :scope="$scope" name="received_at" label="Purchase date" type="date" :value="$master->received_at?->format('Y-m-d')" :max="today()->toDateString()" required />
-        <x-form.field :scope="$scope" name="description" label="Description" type="textarea" rows="2" maxlength="5000" :value="$purchase->description" :wide="true" />
+        <x-form.field :scope="$scope" name="description" label="Description" type="textarea" rows="2" maxlength="300" :value="$purchase->description" :wide="true" />
     </x-dialog-form>
 @endforeach

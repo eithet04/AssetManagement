@@ -32,22 +32,35 @@
     $hasError = $isSubmittedForm && $errors->has($errorKey);
     $current = $isSubmittedForm ? old($errorKey, $value) : $value;
     $describedBy = $hasError ? $fieldId.'-error' : null;
-    $controlAttributes = $attributes->merge([
+    $isNoteField = \App\Support\TextLimits::isNoteField($name);
+    $noteMax = $isNoteField ? \App\Support\TextLimits::NOTE_MAX : null;
+    $currentLength = $noteMax !== null ? mb_strlen((string) ($current ?? '')) : 0;
+
+    $mergedDefaults = [
         'id' => $fieldId,
         'name' => $name,
         'class' => 'ui-control',
         'aria-invalid' => $hasError ? 'true' : null,
         'aria-describedby' => $describedBy ?: null,
-    ]);
+    ];
+    $controlAttributes = $attributes->merge($mergedDefaults);
+    if ($noteMax !== null) {
+        $controlAttributes = $controlAttributes->except('maxlength')->merge(['maxlength' => $noteMax]);
+    }
 @endphp
 
 <div @class(['ui-field', 'ui-field-full' => $wide, 'has-error' => $hasError])>
-    <label class="ui-label" for="{{ $fieldId }}">
-        {{ $label }}
-        @if ($attributes->has('required'))
-            <span class="ui-required" aria-hidden="true">*</span>
+    <div class="ui-label-row">
+        <label class="ui-label" for="{{ $fieldId }}">
+            {{ $label }}
+            @if ($attributes->has('required'))
+                <span class="ui-required" aria-hidden="true">*</span>
+            @endif
+        </label>
+        @if ($noteMax !== null && $slot->isEmpty() && $type !== 'select')
+            <span class="ui-char-count" data-char-count-for="{{ $fieldId }}" data-char-max="{{ $noteMax }}">{{ $currentLength }}/{{ $noteMax }}</span>
         @endif
-    </label>
+    </div>
 
     @if ($slot->isNotEmpty())
         {{ $slot }}

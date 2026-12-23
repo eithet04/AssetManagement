@@ -13,17 +13,19 @@
 
         <x-flash-messages />
 
-        <x-filter-bar :action="route('operations.suppliers')" :clear="$hasFilters ? route('operations.suppliers') : null">
-            <x-form.field name="supplier_id" id="supplier-search" label="Supplier" type="select" :options="$supplierOptions" :value="$selectedSupplierId" placeholder="All suppliers" data-searchable data-display-selected data-search-label="Search suppliers" />
-            <div class="ui-field">
-                <label class="ui-label" for="supplier-status">Status</label>
-                <select class="ui-control" id="supplier-status" name="status">
-                    <option value="all">All statuses</option>
-                    <option value="active" @selected($status === 'active')>Active</option>
-                    <option value="inactive" @selected($status === 'inactive')>Inactive</option>
-                </select>
-            </div>
-        </x-filter-bar>
+        <section class="ui-card catalog-filter-card" aria-label="Filter suppliers">
+            <x-filter-bar :action="route('operations.suppliers')" :active="$hasFilters">
+                <x-form.field name="supplier_id" id="supplier-search" label="Supplier" type="select" :options="$supplierOptions" :value="$selectedSupplierId" placeholder="All suppliers" data-searchable data-display-selected data-search-label="Search suppliers" />
+                <div class="ui-field">
+                    <label class="ui-label" for="supplier-status">Status</label>
+                    <select class="ui-control" id="supplier-status" name="status">
+                        <option value="all">All statuses</option>
+                        <option value="active" @selected($status === 'active')>Active</option>
+                        <option value="inactive" @selected($status === 'inactive')>Inactive</option>
+                    </select>
+                </div>
+            </x-filter-bar>
+        </section>
 
         <x-table caption="Supplier master" class="catalog-table">
             <thead>

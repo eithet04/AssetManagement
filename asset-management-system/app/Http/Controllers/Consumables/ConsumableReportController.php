@@ -13,11 +13,9 @@ use Illuminate\View\View;
 
 class ConsumableReportController extends Controller
 {
-    private const VIEWERS = [User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER, User::ROLE_FINANCE_OFFICER];
-
     public function __invoke(Request $request): View
     {
-        abort_unless(in_array($request->user()->role?->slug, self::VIEWERS, true), 403);
+        abort_unless($request->user()->hasAnyPermission(['consumables.view', 'consumables.manage']), 403);
 
         $filters = $request->validate([
             'report' => ['nullable', Rule::in(['stock', 'in', 'out', 'low', 'adjustment', 'usage', 'value'])],
@@ -38,7 +36,7 @@ class ConsumableReportController extends Controller
                 $item->storageLocation?->name, $item->unit_cost,
                 $item->unit_cost === null ? null : $item->current_stock * (float) $item->unit_cost,
             ]);
-            $headers = ['Item', 'Category', 'Brand', 'Stock', 'Minimum', 'Status', 'Unit', 'Storage location', 'Unit cost', 'Known stock value'];
+            $headers = ['Consumable', 'Item', 'Brand', 'Stock', 'Minimum', 'Status', 'Unit', 'Storage location', 'Unit cost', 'Known stock value'];
         } else {
             $query = ConsumableTransaction::query()
                 ->with(['item', 'recordedBy', 'recipientEmployee', 'recipientLocation', 'recipientManager'])

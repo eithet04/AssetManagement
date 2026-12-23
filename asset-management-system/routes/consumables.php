@@ -15,7 +15,7 @@ Route::middleware('auth.consumables_view')->prefix('operations/consumables')->na
     Route::get('/', [ConsumableItemController::class, 'index'])->name('index');
     Route::get('/reports', ConsumableReportController::class)->name('reports');
 
-    Route::middleware('role:admin,asset_controller')->prefix('import')->name('import.')->group(function (): void {
+    Route::middleware('permission:consumables.manage')->prefix('import')->name('import.')->group(function (): void {
         Route::get('/', [ConsumableCsvImportController::class, 'index'])->name('index');
         Route::get('/template', [ConsumableCsvImportController::class, 'template'])->name('template');
         Route::post('/preview', [ConsumableCsvImportController::class, 'preview'])->name('preview');

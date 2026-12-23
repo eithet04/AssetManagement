@@ -117,7 +117,7 @@ class RecordManagementController extends Controller
         AssetAssignment::query()->findOrFail($record);
         $validated = $request->validate([
             'assigned_at' => ['required', 'date'],
-            'remarks' => ['nullable', 'string', 'max:5000'],
+            'remarks' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
         ]);
         DB::transaction(function () use ($record, $validated, $request): void {
             $assignment = AssetAssignment::query()->lockForUpdate()->findOrFail($record);
@@ -187,7 +187,7 @@ class RecordManagementController extends Controller
             'returned_condition' => ['required', Rule::in(['good', 'fair', 'damaged', 'under_maintenance'])],
             'return_location_id' => ['required', Rule::exists('locations', 'id')->where('is_active', true)],
             'next_status' => ['required', Rule::in(['available'])],
-            'remarks' => ['nullable', 'string', 'max:5000'],
+            'remarks' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
         ]);
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $validated['returned_at']) && $return->assetAssignment->assigned_at && Carbon::parse($validated['returned_at'])->lt($return->assetAssignment->assigned_at)) {
             $validated['returned_at'] = $return->assetAssignment->assigned_at->copy()->addSecond()->toDateTimeString();
@@ -197,7 +197,7 @@ class RecordManagementController extends Controller
             'A return with a later assignment cannot be changed.');
         $atIt = MaintenanceRecord::query()->where('asset_id', $return->asset_id)->open()->exists();
         abort_if($atIt && $validated['returned_condition'] !== 'under_maintenance', 422,
-            'This asset is with IT for repair. Finish the repair before changing the return.');
+            'This asset is under maintenance for repair. Finish the repair before changing the return.');
         $history = AssetStatusHistory::query()->where('asset_id', $return->asset_id)
             ->where('changed_at', $return->returned_at)->latest('id')->first();
         abort_unless($history, 422, 'The return cannot be changed because its asset history record is unavailable.');
@@ -359,8 +359,8 @@ class RecordManagementController extends Controller
             'brand_id' => ['nullable', Rule::exists('brands', 'id')],
             'model' => ['nullable', 'string', 'max:255'],
             'quantity' => ['required', 'integer', 'min:'.max(1, $allocated), 'max:1000'],
-            'purchase_cost' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
-            'description' => ['nullable', 'string', 'max:5000'],
+            'purchase_cost' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999999.99'],
+            'description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
         ], [
             'quantity.min' => "{$allocated} units from this purchase are already registered or received, so the quantity cannot be lower.",
         ]);
@@ -448,7 +448,7 @@ class RecordManagementController extends Controller
         $validated = $request->validate([
             'finding' => ['required', Rule::in(['verified', 'missing', 'mismatch', 'unregistered'])],
             'observed_asset_code' => ['nullable', 'string', 'max:255'],
-            'notes' => ['nullable', 'string', 'max:5000'],
+            'notes' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
             'verified_at' => ['required', 'date'],
         ]);
         $item->update(collect($validated)->except('verified_at')->all());

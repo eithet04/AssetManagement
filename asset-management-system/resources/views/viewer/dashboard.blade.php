@@ -1,77 +1,155 @@
 @extends('viewer.layout')
 
 @section('content')
-    <style>
-        .viewer-overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-        .viewer-overview-card { min-width: 0; padding: 20px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm); }
-        .viewer-overview-card h2 { margin: 0 0 5px; font-size: var(--text-base); }
-        .viewer-overview-card p { margin: 0 0 15px; color: var(--color-muted); font-size: var(--text-sm); line-height: 1.5; }
-        .viewer-overview-canvas { position: relative; height: 270px; }
-        .viewer-overview-wide { grid-column: 1 / -1; }
-        @media (max-width: 760px) { .viewer-overview-grid { grid-template-columns: 1fr; gap: 12px; } .viewer-overview-wide { grid-column: auto; } }
-    </style>
-
     @php
         $greeting = now()->hour < 12 ? 'morning' : (now()->hour < 18 ? 'afternoon' : 'evening');
+        $totalCount = (int) $statusCounts->sum();
     @endphp
 
-    <x-page-header :title="'Good '.$greeting.', '.$user->name" description="A live, read-only view of company asset information.">
-        <x-slot:actions><x-badge tone="info">Read-only access</x-badge></x-slot:actions>
-    </x-page-header>
+    <header class="dash-hero">
+        <div class="dash-hero-main">
+            <span class="dash-eyebrow">
+                <span class="dash-live-dot" aria-hidden="true"></span>
+                {{ now()->format('D, M j, Y') }} · {{ $user->role?->name ?? 'Management / Viewer' }}
+            </span>
+            <h1 class="dash-hero-title">Good {{ $greeting }}, {{ $user->name }}</h1>
+        </div>
+        <div class="dash-hero-actions">
+            <x-badge tone="info">Read-only access</x-badge>
+            <a class="ui-btn ui-btn-secondary" href="{{ route('viewer.assets') }}"><x-icon name="assets" /> All assets</a>
+        </div>
+    </header>
 
     <x-flash-messages />
 
     @if ($canViewStatistics)
-        <section class="ui-stat-grid" aria-label="Asset statistics">
-            <x-stat-card label="Total assets" :value="number_format($statusCounts->sum())" icon="assets" hint="Across the company inventory" />
-            <x-stat-card label="Available" :value="number_format((int) $statusCounts->get('available', 0))" icon="check-circle" tone="success" hint="Unassigned and ready for use" />
-            <x-stat-card label="Assigned" :value="number_format((int) $statusCounts->get('assigned', 0))" icon="assignments" tone="info" hint="Currently in use" />
-            <x-stat-card label="Under maintenance" :value="number_format((int) $conditionCounts->get('under_maintenance', 0))" icon="maintenance" tone="warning" hint="Inspection or repair" />
-            <x-stat-card label="Damaged condition" :value="number_format((int) $conditionCounts->get('damaged', 0))" icon="alert" tone="danger" hint="Not ready for use" />
-            <x-stat-card label="Recorded asset value" :value="$dashboardInsights['currency'].' '.number_format($dashboardInsights['assetValue'], 2)" icon="reports" hint="Current assets at recorded acquisition cost" />
-            <x-stat-card label="Utilization" :value="number_format($dashboardInsights['utilizationRate'], 1).'%'" icon="assignments" hint="Assigned ÷ available and assigned" />
+        <section class="dash-kpi-grid" aria-label="Asset statistics">
+            <div class="dash-kpi ui-tone-primary is-featured">
+                <div class="dash-kpi-top">
+                    <span class="dash-kpi-label">Total assets</span>
+                    <span class="dash-kpi-icon" aria-hidden="true"><x-icon name="assets" /></span>
+                </div>
+                <div class="dash-kpi-bottom">
+                    <strong class="dash-kpi-value">{{ number_format($totalCount) }}</strong>
+                    <span class="dash-kpi-pill">{{ number_format($dashboardInsights['utilizationRate'], 1) }}% used</span>
+                </div>
+            </div>
+
+            <div class="dash-kpi ui-tone-success">
+                <div class="dash-kpi-top">
+                    <span class="dash-kpi-label">Available</span>
+                    <span class="dash-kpi-icon" aria-hidden="true"><x-icon name="check-circle" /></span>
+                </div>
+                <div class="dash-kpi-bottom">
+                    <strong class="dash-kpi-value">{{ number_format((int) $statusCounts->get('available', 0)) }}</strong>
+                </div>
+            </div>
+
+            <div class="dash-kpi ui-tone-info">
+                <div class="dash-kpi-top">
+                    <span class="dash-kpi-label">Assigned</span>
+                    <span class="dash-kpi-icon" aria-hidden="true"><x-icon name="assignments" /></span>
+                </div>
+                <div class="dash-kpi-bottom">
+                    <strong class="dash-kpi-value">{{ number_format((int) $statusCounts->get('assigned', 0)) }}</strong>
+                </div>
+            </div>
+
+            <div class="dash-kpi ui-tone-primary">
+                <div class="dash-kpi-top">
+                    <span class="dash-kpi-label">Recorded value</span>
+                    <span class="dash-kpi-icon" aria-hidden="true"><x-icon name="wallet" /></span>
+                </div>
+                <div class="dash-kpi-bottom">
+                    <strong class="dash-kpi-value" style="font-size: 1.35rem;">{{ $dashboardInsights['currency'].' '.number_format($dashboardInsights['assetValue'], 2) }}</strong>
+                </div>
+            </div>
+
+            <div class="dash-kpi ui-tone-warning">
+                <div class="dash-kpi-top">
+                    <span class="dash-kpi-label">Under maintenance</span>
+                    <span class="dash-kpi-icon" aria-hidden="true"><x-icon name="maintenance" /></span>
+                </div>
+                <div class="dash-kpi-bottom">
+                    <strong class="dash-kpi-value">{{ number_format((int) $conditionCounts->get('under_maintenance', 0)) }}</strong>
+                </div>
+            </div>
+
+            <div class="dash-kpi ui-tone-danger">
+                <div class="dash-kpi-top">
+                    <span class="dash-kpi-label">Damaged condition</span>
+                    <span class="dash-kpi-icon" aria-hidden="true"><x-icon name="alert" /></span>
+                </div>
+                <div class="dash-kpi-bottom">
+                    <strong class="dash-kpi-value">{{ number_format((int) $conditionCounts->get('damaged', 0)) }}</strong>
+                </div>
+            </div>
+
+            <div class="dash-kpi ui-tone-neutral">
+                <div class="dash-kpi-top">
+                    <span class="dash-kpi-label">Utilization rate</span>
+                    <span class="dash-kpi-icon" aria-hidden="true"><x-icon name="reports" /></span>
+                </div>
+                <div class="dash-kpi-bottom">
+                    <strong class="dash-kpi-value">{{ number_format($dashboardInsights['utilizationRate'], 1) }}%</strong>
+                </div>
+            </div>
         </section>
 
-        <x-card title="Asset status breakdown" :description="number_format($statusCounts->sum()).' total assets, by operational status.'">
-            <x-slot:actions><a class="ui-link" href="{{ route('viewer.assets') }}">All assets</a></x-slot:actions>
+        <x-card title="Asset status breakdown">
+            <x-slot:actions><a class="dash-link-more" href="{{ route('viewer.assets') }}">All assets <x-icon name="arrow-right" /></a></x-slot:actions>
             <x-status-meters :counts="$statusCounts" label="Asset count by status" />
         </x-card>
 
-        <section class="viewer-overview-grid" aria-label="Organization-wide asset analytics">
-            <article class="viewer-overview-card">
-                <h2>Asset value by department</h2>
-                <p>Current recorded acquisition cost. Assets without a current employee department are grouped as Unassigned. Currency: {{ $dashboardInsights['currency'] }}.</p>
-                <div class="viewer-overview-canvas"><canvas id="viewer-department-value" aria-label="Recorded asset value by department" role="img"></canvas></div>
+        <section class="dash-chart-grid" aria-label="Organization-wide asset analytics">
+            <article class="dash-chart-card">
+                <div class="dash-chart-head">
+                    <h2>Asset value by department</h2>
+                    <span>{{ $dashboardInsights['currency'] }}</span>
+                </div>
+                <div class="dash-chart-canvas"><canvas id="viewer-department-value" aria-label="Recorded asset value by department" role="img"></canvas></div>
             </article>
-            <article class="viewer-overview-card">
-                <h2>Asset distribution by item</h2>
-                <p>Organization-wide active asset counts by item.</p>
-                <div class="viewer-overview-canvas"><canvas id="viewer-category-distribution" aria-label="Asset counts by item" role="img"></canvas></div>
+            <article class="dash-chart-card">
+                <div class="dash-chart-head">
+                    <h2>Distribution by item</h2>
+                    <span>Active assets</span>
+                </div>
+                <div class="dash-chart-canvas"><canvas id="viewer-category-distribution" aria-label="Asset counts by item" role="img"></canvas></div>
             </article>
-            <article class="viewer-overview-card">
-                <h2>Asset distribution by location</h2>
-                <p>Top locations by asset count.</p>
-                <div class="viewer-overview-canvas"><canvas id="viewer-location-distribution" aria-label="Asset counts by location" role="img"></canvas></div>
+            <article class="dash-chart-card">
+                <div class="dash-chart-head">
+                    <h2>Distribution by location</h2>
+                    <span>Top locations</span>
+                </div>
+                <div class="dash-chart-canvas"><canvas id="viewer-location-distribution" aria-label="Asset counts by location" role="img"></canvas></div>
             </article>
-            <article class="viewer-overview-card">
-                <h2>Department comparison</h2>
-                <p>Assigned, available and other assets associated with each active department.</p>
-                <div class="viewer-overview-canvas"><canvas id="viewer-department-comparison" aria-label="Department comparison of assigned, available and other asset counts" role="img"></canvas></div>
+            <article class="dash-chart-card">
+                <div class="dash-chart-head">
+                    <h2>Department comparison</h2>
+                    <span>By status</span>
+                </div>
+                <div class="dash-chart-canvas"><canvas id="viewer-department-comparison" aria-label="Department comparison of assigned, available and other asset counts" role="img"></canvas></div>
             </article>
-            <article class="viewer-overview-card">
-                <h2>Asset lifecycle statistics</h2>
-                <p>Age bands use a 5-year planning life because asset-specific lifespans are not recorded.</p>
-                <div class="viewer-overview-canvas"><canvas id="viewer-lifecycle" aria-label="Asset counts grouped by age against a five-year planning life" role="img"></canvas></div>
+            <article class="dash-chart-card">
+                <div class="dash-chart-head">
+                    <h2>Asset lifecycle</h2>
+                    <span>5-year planning bands</span>
+                </div>
+                <div class="dash-chart-canvas"><canvas id="viewer-lifecycle" aria-label="Asset counts grouped by age against a five-year planning life" role="img"></canvas></div>
             </article>
-            <article class="viewer-overview-card">
-                <h2>Monthly expenditure</h2>
-                <p>Recorded purchases, calculated as unit cost × quantity, over the last 12 months. Currency: {{ $dashboardInsights['currency'] }}.</p>
-                <div class="viewer-overview-canvas"><canvas id="viewer-expenditure" aria-label="Monthly purchase expenditure over the last 12 months" role="img"></canvas></div>
+            <article class="dash-chart-card">
+                <div class="dash-chart-head">
+                    <h2>Monthly expenditure</h2>
+                    <span>Last 12 months · {{ $dashboardInsights['currency'] }}</span>
+                </div>
+                <div class="dash-chart-canvas"><canvas id="viewer-expenditure" aria-label="Monthly purchase expenditure over the last 12 months" role="img"></canvas></div>
             </article>
-            <article class="viewer-overview-card viewer-overview-wide">
-                <h2>Maintenance cost trends</h2>
-                <p>Costs recorded for completed repairs and repairs awaiting receipt, over the last 12 months. Currency: {{ $dashboardInsights['currency'] }}.</p>
-                <div class="viewer-overview-canvas"><canvas id="viewer-maintenance-cost" aria-label="Monthly maintenance costs over the last 12 months" role="img"></canvas></div>
+            <article class="dash-chart-card dash-chart-wide">
+                <div class="dash-chart-head">
+                    <h2>Maintenance cost trends</h2>
+                    <span>Last 12 months · {{ $dashboardInsights['currency'] }}</span>
+                </div>
+                <div class="dash-chart-canvas"><canvas id="viewer-maintenance-cost" aria-label="Monthly maintenance costs over the last 12 months" role="img"></canvas></div>
             </article>
         </section>
 
@@ -79,6 +157,12 @@
         <script>
             window.addEventListener('load', () => {
                 if (!window.Chart) return;
+                const isDark = document.documentElement.dataset.theme === 'dark';
+                const tickColor = isDark ? '#94a3b8' : '#64748b';
+                const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.06)';
+                Chart.defaults.color = tickColor;
+                Chart.defaults.borderColor = gridColor;
+
                 const dashboardCharts = {
                     departmentValue: {{ Illuminate\Support\Js::from($dashboardInsights['departmentValueChart']) }},
                     category: {{ Illuminate\Support\Js::from($dashboardInsights['categoryChart']) }},
@@ -89,35 +173,35 @@
                     maintenance: {{ Illuminate\Support\Js::from($dashboardInsights['maintenanceChart']) }},
                 };
                 const currency = {{ Illuminate\Support\Js::from($dashboardInsights['currency']) }};
-                const colors = ['#4f77e8', '#22a882', '#f0a544', '#e26f83', '#8a70d6', '#3ca8bd', '#e28b45', '#718096'];
-                const moneyAxis = () => ({ beginAtZero: true, ticks: { callback: (value) => `${currency} ${Number(value).toLocaleString()}` } });
+                const colors = ['#335cff', '#10b981', '#f59e0b', '#ef4444', '#6366f1', '#0ea5e9', '#ec4899', '#64748b'];
+                const moneyAxis = () => ({ beginAtZero: true, grid: { color: gridColor }, ticks: { callback: (value) => `${currency} ${Number(value).toLocaleString()}` } });
                 const moneyTooltip = (context) => `${context.dataset.label}: ${currency} ${Number(context.raw).toLocaleString()}`;
                 const createChart = (id, type, labels, datasets, options = {}) => {
                     const canvas = document.getElementById(id);
                     if (canvas) new Chart(canvas, { type, data: { labels, datasets }, options: { responsive: true, maintainAspectRatio: false, ...options } });
                 };
 
-                createChart('viewer-department-value', 'bar', dashboardCharts.departmentValue.labels, [{ label: 'Recorded acquisition value', data: dashboardCharts.departmentValue.values, backgroundColor: '#4f77e8', borderRadius: 7 }], {
+                createChart('viewer-department-value', 'bar', dashboardCharts.departmentValue.labels, [{ label: 'Recorded acquisition value', data: dashboardCharts.departmentValue.values, backgroundColor: '#335cff', borderRadius: 8 }], {
                     indexAxis: 'y', plugins: { legend: { display: false }, tooltip: { callbacks: { label: moneyTooltip } } }, scales: { x: moneyAxis(), y: { grid: { display: false } } },
                 });
                 createChart('viewer-category-distribution', 'doughnut', dashboardCharts.category.labels, [{ data: dashboardCharts.category.values, backgroundColor: colors, borderWidth: 0 }], {
-                    cutout: '62%', plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14 } } },
+                    cutout: '66%', plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14 } } },
                 });
-                createChart('viewer-location-distribution', 'bar', dashboardCharts.location.labels, [{ label: 'Assets', data: dashboardCharts.location.values, backgroundColor: '#22a882', borderRadius: 7 }], {
-                    indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } },
+                createChart('viewer-location-distribution', 'bar', dashboardCharts.location.labels, [{ label: 'Assets', data: dashboardCharts.location.values, backgroundColor: '#10b981', borderRadius: 8 }], {
+                    indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, grid: { color: gridColor }, ticks: { precision: 0 } }, y: { grid: { display: false } } },
                 });
                 createChart('viewer-department-comparison', 'bar', dashboardCharts.department.labels, [
-                    { label: 'Assigned', data: dashboardCharts.department.assigned, backgroundColor: '#4f77e8' },
-                    { label: 'Available', data: dashboardCharts.department.available, backgroundColor: '#22a882' },
-                    { label: 'Other statuses', data: dashboardCharts.department.other, backgroundColor: '#f0a544' },
-                ], { indexAxis: 'y', plugins: { legend: { position: 'bottom' } }, scales: { x: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }, y: { stacked: true, grid: { display: false } } } });
-                createChart('viewer-lifecycle', 'bar', dashboardCharts.lifecycle.labels, [{ label: 'Assets', data: dashboardCharts.lifecycle.values, backgroundColor: '#8a70d6', borderRadius: 7 }], {
-                    plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } },
+                    { label: 'Assigned', data: dashboardCharts.department.assigned, backgroundColor: '#335cff', borderRadius: 4 },
+                    { label: 'Available', data: dashboardCharts.department.available, backgroundColor: '#10b981', borderRadius: 4 },
+                    { label: 'Other statuses', data: dashboardCharts.department.other, backgroundColor: '#f59e0b', borderRadius: 4 },
+                ], { indexAxis: 'y', plugins: { legend: { position: 'bottom', labels: { usePointStyle: true } } }, scales: { x: { stacked: true, beginAtZero: true, grid: { color: gridColor }, ticks: { precision: 0 } }, y: { stacked: true, grid: { display: false } } } });
+                createChart('viewer-lifecycle', 'bar', dashboardCharts.lifecycle.labels, [{ label: 'Assets', data: dashboardCharts.lifecycle.values, backgroundColor: '#6366f1', borderRadius: 8 }], {
+                    plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: gridColor }, ticks: { precision: 0 } }, x: { grid: { display: false } } },
                 });
-                createChart('viewer-expenditure', 'bar', dashboardCharts.expenditure.labels, [{ label: 'Purchase expenditure', data: dashboardCharts.expenditure.values, backgroundColor: '#e2a13b', borderRadius: 7 }], {
+                createChart('viewer-expenditure', 'bar', dashboardCharts.expenditure.labels, [{ label: 'Purchase expenditure', data: dashboardCharts.expenditure.values, backgroundColor: '#f59e0b', borderRadius: 8 }], {
                     plugins: { legend: { display: false }, tooltip: { callbacks: { label: moneyTooltip } } }, scales: { y: moneyAxis(), x: { grid: { display: false } } },
                 });
-                createChart('viewer-maintenance-cost', 'line', dashboardCharts.maintenance.labels, [{ label: 'Maintenance cost', data: dashboardCharts.maintenance.values, borderColor: '#df6f82', backgroundColor: 'rgb(223 111 130 / 16%)', fill: true, tension: .3 }], {
+                createChart('viewer-maintenance-cost', 'line', dashboardCharts.maintenance.labels, [{ label: 'Maintenance cost', data: dashboardCharts.maintenance.values, borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.12)', fill: true, tension: 0.35, pointRadius: 3 }], {
                     plugins: { legend: { display: false }, tooltip: { callbacks: { label: moneyTooltip } } }, scales: { y: moneyAxis(), x: { grid: { display: false } } },
                 });
             });

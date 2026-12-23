@@ -18,18 +18,16 @@ use Illuminate\Validation\ValidationException;
 
 class ConsumableTransactionController extends Controller
 {
-    private const MANAGERS = [User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER];
-
     public function store(Request $request, ConsumableItem $consumable): RedirectResponse
     {
-        abort_unless(in_array($request->user()->role?->slug, self::MANAGERS, true), 403);
+        abort_unless($request->user()->hasPermission('consumables.manage'), 403);
 
         $data = $request->validate([
             'type' => ['required', Rule::in(['in', 'out', 'adjustment'])],
             'quantity' => ['required', 'integer', 'min:1', 'max:100000000'],
             'direction' => ['required_if:type,adjustment', 'nullable', Rule::in(['increase', 'decrease'])],
             'purchase_record_id' => ['nullable', 'integer', 'exists:asset_purchase_records,id'],
-            'unit_cost' => [Rule::requiredIf($request->input('type') === 'in' && ! $request->filled('purchase_record_id')), 'nullable', 'numeric', 'min:0', 'max:9999999999.99'],
+            'unit_cost' => [Rule::requiredIf($request->input('type') === 'in' && ! $request->filled('purchase_record_id')), 'nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
             'supplier' => [Rule::requiredIf($request->input('type') === 'in' && ! $request->filled('purchase_record_id')), 'nullable', 'string', 'max:255'],
             'reference' => ['nullable', 'string', 'max:255'],
             'storage_location_id' => ['nullable', 'integer', Rule::exists('locations', 'id')->where('is_active', true)],
@@ -39,7 +37,7 @@ class ConsumableTransactionController extends Controller
             'recipient_manager_user_id' => ['required_if:recipient_type,location', 'nullable', 'integer', Rule::exists('users', 'id')->where('is_active', true)],
             'purpose' => ['required_if:type,out', 'nullable', 'string', 'max:255'],
             'reason' => ['required_if:type,adjustment', 'nullable', Rule::in(['damaged', 'lost', 'count_correction', 'expired', 'other'])],
-            'notes' => ['nullable', 'string', 'max:5000'],
+            'notes' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
             'occurred_at' => ['required', 'date', 'before_or_equal:now'],
         ]);
 

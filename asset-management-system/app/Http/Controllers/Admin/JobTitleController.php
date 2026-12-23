@@ -26,7 +26,7 @@ class JobTitleController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:5000'],
+            'description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
         ]);
 
         [$name, $normalized] = $this->validateUniqueName($validated['name']);
@@ -45,7 +45,7 @@ class JobTitleController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:5000'],
+            'description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
             'is_active' => ['required', 'boolean'],
         ]);
 

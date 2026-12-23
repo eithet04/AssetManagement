@@ -2,7 +2,7 @@
     $record = $maintenanceRecord;
     $isTech = auth()->user()->role?->slug === \App\Models\User::ROLE_IT_TECHNICIAN;
     $backRoute = ($canManage || $isTech) ? route('operations.maintenance') : route('operations.my-maintenance');
-    $problemTypeLabel = \App\Models\MaintenanceRecord::PROBLEM_TYPES[$record->problem_type] ?? null;
+    $problemTypeLabel = $record->problemTypeLabel();
     $hasRepairSummary = $record->repair_description || $record->technical_notes || $record->replaced_parts || $record->returned_at || $record->received_at || $record->handover_remarks;
 @endphp
 
@@ -48,7 +48,10 @@
                     <span>Requester</span>
                     <strong>{{ $record->createdBy?->name ?? '—' }}</strong>
                     <small>
-                        {{ str($record->createdBy?->role?->name ?? '')->headline() }}
+                        {{ $record->createdBy?->employee?->job_title_label ?? $record->createdBy?->role?->name }}
+                        @if ($record->createdBy?->employee?->job_title_label && $record->createdBy?->role?->name)
+                            · {{ $record->createdBy->role->name }}
+                        @endif
                         @if ($record->createdBy?->employee?->department?->name)
                             · {{ $record->createdBy->employee->department->name }}
                         @endif
@@ -164,7 +167,7 @@
                 </div>
                 <form method="POST" action="{{ route('operations.maintenance.complete', $record) }}" class="maint-progress-form">
                     @csrf @method('PUT')
-                    <div class="maint-form-row-4">
+                    <div class="maint-form-row-3">
                         <x-form.field name="final_condition" label="Restored condition" type="select" required :options="['good' => 'Good (reusable)', 'fair' => 'Fair (reusable)', 'damaged' => 'Damaged (cannot be repaired)']" :value="$record->final_condition ?? 'good'" />
                         <x-form.field name="asset_status" label="Asset status" type="select" required :options="$statusChoices" :value="$hasHolder ? 'assigned' : 'available'" />
                         <x-form.field name="cost" label="Repair cost (optional)" type="number" min="0" step="0.01" placeholder="0.00" :value="$record->cost" />

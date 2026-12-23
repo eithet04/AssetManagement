@@ -27,7 +27,7 @@
                 <th>Request</th>
                 <th>Asset</th>
                 <th>Problem</th>
-                <th>Technician</th>
+                <th>Reviewed by</th>
                 <th>Submitted</th>
                 <th>Status</th>
                 <th class="my-maint-col-actions">Actions</th>
@@ -42,10 +42,10 @@
                         <span class="ui-cell-sub ui-code">{{ $record->asset?->asset_code }}</span>
                     </td>
                     <td>
-                        <span class="ui-cell-main">{{ \App\Models\MaintenanceRecord::PROBLEM_TYPES[$record->problem_type] ?? 'General issue' }}</span>
+                        <span class="ui-cell-main">{{ $record->problemTypeLabel() ?? 'General issue' }}</span>
                         <span class="ui-cell-sub" title="{{ $record->description }}">{{ $record->description }}</span>
                     </td>
-                    <td>{{ $record->assignedTo?->name ?? 'Unassigned' }}</td>
+                    <td>{{ $record->approvedBy?->name ?? $record->receivedBy?->name ?? 'Pending review' }}</td>
                     <td class="my-maint-date">
                         <span class="ui-cell-main">{{ $record->reported_at?->format('M j, Y') }}</span>
                         <span class="ui-cell-sub">{{ $record->reported_at?->format('H:i') }}</span>
@@ -108,7 +108,7 @@
             name="problem_type"
             label="Problem type"
             type="select"
-            :options="\App\Models\MaintenanceRecord::PROBLEM_TYPES"
+            :options="$problemTypes ?? \App\Models\MaintenanceProblemType::activeOptions()"
             placeholder="Select type"
         />
         <x-form.field

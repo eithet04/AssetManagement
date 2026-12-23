@@ -3,7 +3,11 @@
 @import './foundation/layout.css';
 @import './foundation/components.css';
 @import './foundation/auth.css';
-@import './foundation/glass.css';
+@import './foundation/enterprise.css';
+@import './foundation/dashboards.css';
+@import './foundation/operations.css';
+@import './foundation/procurement.css';
+@import './foundation/admin.css';
 @import './foundation/motion.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';

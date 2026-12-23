@@ -27,7 +27,7 @@ final class Navigation
      */
     public static function for(User $user): array
     {
-        $menu = self::menuFor($user->role?->slug);
+        $menu = self::menuForUser($user);
         $badges = self::badgeCounts($user, $menu);
 
         return array_map(function (array $entry) use ($badges): array {
@@ -141,6 +141,7 @@ final class Navigation
                     self::link('Brands', 'categories', 'operations.brands'),
                     self::link('Suppliers', 'purchases', 'operations.suppliers'),
                     self::link('Disposal methods', 'disposals', 'operations.disposal-methods'),
+                    self::link('Problem types', 'maintenance', 'operations.problem-types'),
                     self::link('Consumable inventory', 'assets', 'operations.consumables.index', ['active' => ['operations.consumables.show', 'operations.consumables.reports', 'operations.consumables.import.index']]),
                     self::link('Status & condition', 'status', 'operations.status'),
                     self::link('Employee assets', 'people', 'operations.people'),
@@ -154,6 +155,7 @@ final class Navigation
                     self::link('Departments', 'departments', 'admin.departments'),
                     self::link('Job titles', 'people', 'admin.job-titles'),
                     self::link('Employees', 'users', 'admin.users'),
+                    self::link('Roles & permissions', 'settings', 'admin.roles', ['active' => ['admin.roles.edit']]),
                     self::link('Audit Logs', 'history', 'audit-logs'),
                     self::link('Settings', 'settings', 'admin.settings'),
                 ]),
@@ -182,6 +184,7 @@ final class Navigation
                     self::link('Brands', 'categories', 'operations.brands'),
                     self::link('Suppliers', 'purchases', 'operations.suppliers'),
                     self::link('Disposal methods', 'disposals', 'operations.disposal-methods'),
+                    self::link('Problem types', 'maintenance', 'operations.problem-types'),
                     self::link('Consumable inventory', 'assets', 'operations.consumables.index', ['active' => ['operations.consumables.show', 'operations.consumables.reports', 'operations.consumables.import.index']]),
                     self::link('Status & condition', 'status', 'operations.status'),
                 ]),
@@ -232,6 +235,167 @@ final class Navigation
         };
         if (! in_array($role, [User::ROLE_EMPLOYEE, User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER], true) && in_array($role, User::ROLES, true)) {
             array_splice($menu, 1, 0, [self::link('My assigned assets', 'assets', 'employee.assets')]);
+        }
+
+        return $menu;
+    }
+
+    /**
+     * Build the sidebar dynamically from a user's granted RBAC permissions.
+     * Built-in Administrator keeps the complete administration sidebar; all other built-in
+     * and custom roles immediately reflect Checkbox Matrix permission changes.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function menuForUser(User $user): array
+    {
+        $role = $user->role?->slug;
+
+        if ($role === User::ROLE_ADMIN) {
+            return self::menuFor(User::ROLE_ADMIN);
+        }
+
+        $menu = [];
+        $has = fn (string $permission): bool => $user->hasPermission($permission);
+        $hasAny = fn (array $permissions): bool => $user->hasAnyPermission($permissions);
+
+        // 1. Primary Dashboard (if this role has a dedicated portal dashboard)
+        $portalDashboard = match ($role) {
+            User::ROLE_MANAGER => self::link('Dashboard', 'dashboard', 'manager.dashboard'),
+            User::ROLE_ASSET_CONTROLLER => self::link('Dashboard', 'dashboard', 'asset-controller.dashboard'),
+            User::ROLE_EMPLOYEE => self::link('Dashboard', 'dashboard', 'employee.dashboard'),
+            User::ROLE_IT_TECHNICIAN => self::link('Dashboard', 'dashboard', 'it.dashboard'),
+            User::ROLE_MANAGEMENT_VIEWER => self::link('Dashboard', 'dashboard', 'viewer.dashboard'),
+            default => $has('admin.manage') ? self::link('Dashboard', 'dashboard', 'admin.dashboard') : null,
+        };
+        if ($portalDashboard !== null) {
+            $menu[] = $portalDashboard;
+        }
+
+        // 2. Personal workspace & notifications
+        if (! in_array($role, [User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER], true)) {
+            $menu[] = self::link('My assigned assets', 'assets', 'employee.assets');
+        }
+        if (in_array($role, [User::ROLE_EMPLOYEE, User::ROLE_MANAGER], true)) {
+            $menu[] = self::link('Consumables received', 'assets', 'operations.my-consumables');
+        }
+        $menu[] = self::link(
+            'Notifications',
+            'notifications',
+            $role === User::ROLE_EMPLOYEE ? 'employee.notifications' : 'operations.notifications',
+            ['badge' => 'notifications'],
+        );
+
+        // 3. Assets & Master Data
+        $assetItems = [];
+        if ($has('assets.manage')) {
+            $assetItems[] = self::link('Asset register', 'assets', 'operations.assets');
+            $assetItems[] = self::link('Stock by model', 'assets', 'operations.stock-by-model');
+            $assetItems[] = self::link('Items', 'categories', 'operations.categories');
+            $assetItems[] = self::link('Brands', 'categories', 'operations.brands');
+            $assetItems[] = self::link('Suppliers', 'purchases', 'operations.suppliers');
+            $assetItems[] = self::link('Disposal methods', 'disposals', 'operations.disposal-methods');
+            $assetItems[] = self::link('Problem types', 'maintenance', 'operations.problem-types');
+        } elseif ($role === User::ROLE_MANAGEMENT_VIEWER && $has('assets.view')) {
+            $menu[] = self::link('Assets', 'assets', 'viewer.assets', ['active' => ['viewer.assets.show']]);
+            $menu[] = self::link('Breakdown', 'categories', 'viewer.breakdown');
+        } elseif ($has('maintenance.inspect')) {
+            $assetItems[] = self::link('Maintainable assets', 'assets', 'it.assets', ['active' => ['it.assets.show']]);
+        }
+
+        if ($hasAny(['consumables.view', 'consumables.manage'])) {
+            $assetItems[] = self::link('Consumable inventory', 'assets', 'operations.consumables.index', [
+                'active' => ['operations.consumables.show', 'operations.consumables.reports', 'operations.consumables.import.index'],
+            ]);
+        }
+        if ($has('assets.status')) {
+            $assetItems[] = self::link('Status & condition', 'status', 'operations.status');
+        }
+        if ($has('people.view')) {
+            $assetItems[] = self::link('Employee assets', 'people', 'operations.people');
+        }
+        if ($assetItems !== []) {
+            $menu[] = count($assetItems) === 1
+                ? $assetItems[0]
+                : self::group('Assets', 'assets', $assetItems);
+        }
+
+        // 4. Daily Operations (Assignments, Returns, Transfers, Requests, Maintenance)
+        $dailyItems = [];
+        if ($hasAny(['assignments.view', 'assignments.manage', 'returns.manage', 'transfers.manage', 'requests.review'])) {
+            $dailyItems[] = self::link('Asset operations', 'assignments', 'operations.assignments', ['badge' => 'pendingRequests']);
+        }
+        if ($hasAny(['maintenance.view', 'maintenance.manage'])) {
+            $dailyItems[] = self::link('Maintenance', 'maintenance', 'operations.maintenance');
+        }
+        if ($dailyItems !== []) {
+            $menu[] = count($dailyItems) === 1
+                ? $dailyItems[0]
+                : self::group('Daily operations', 'assignments', $dailyItems);
+        }
+
+        // 5. Self-service Requests & Maintenance Reporting
+        $selfItems = [];
+        if ($has('requests.own') && ! $has('requests.review')) {
+            $selfItems[] = self::link('My requests', 'requests', $role === User::ROLE_EMPLOYEE ? 'employee.requests' : 'operations.my-requests');
+        }
+        if ($has('maintenance.report') && ! $has('maintenance.manage')) {
+            $selfItems[] = self::link('My maintenance', 'maintenance', 'operations.my-maintenance');
+        }
+        if ($selfItems !== []) {
+            $menu[] = count($selfItems) === 1
+                ? $selfItems[0]
+                : self::group('Requests', 'requests', $selfItems);
+        }
+
+        // 6. Purchases, Verification & Disposals
+        if ($has('purchases.manage')) {
+            $menu[] = self::link('Purchases', 'purchases', 'operations.purchases', ['active' => ['operations.purchases.create']]);
+        }
+        $auditDisposalItems = [];
+        if ($has('verification.manage')) {
+            $auditDisposalItems[] = self::link('Verification', 'verification', 'operations.verification');
+        }
+        if ($has('disposals.manage')) {
+            $auditDisposalItems[] = self::link('Disposals', 'disposals', 'operations.disposals');
+        }
+        if ($auditDisposalItems !== []) {
+            $menu[] = count($auditDisposalItems) === 1
+                ? $auditDisposalItems[0]
+                : self::group('Audit & disposal', 'verification', $auditDisposalItems);
+        }
+
+        // 7. Reports & History
+        if ($has('reports.view')) {
+            if ($has('assets.manage')) {
+                $menu[] = self::group('Reports', 'reports', [
+                    self::link('Reports', 'reports', 'operations.analytics'),
+                    self::link('Report records', 'history', 'operations.reports'),
+                    self::link('Asset history', 'history', 'operations.history'),
+                ]);
+            } elseif ($role === User::ROLE_MANAGEMENT_VIEWER || $role === User::ROLE_FINANCE_OFFICER) {
+                $menu[] = self::link('Reports', 'reports', 'operations.reports');
+            } else {
+                $menu[] = self::group('Reports', 'reports', [
+                    self::link('Reports', 'reports', 'operations.reports'),
+                    self::link('Asset history', 'history', 'operations.history'),
+                ]);
+            }
+        }
+
+        // 8. Administration & Audit Logs
+        if ($has('admin.manage')) {
+            $menu[] = self::group('Administration', 'settings', [
+                self::link('Locations', 'locations', 'admin.locations'),
+                self::link('Departments', 'departments', 'admin.departments'),
+                self::link('Job titles', 'people', 'admin.job-titles'),
+                self::link('Employees', 'users', 'admin.users'),
+                self::link('Roles & permissions', 'settings', 'admin.roles', ['active' => ['admin.roles.edit']]),
+                self::link('Audit Logs', 'history', 'audit-logs'),
+                self::link('Settings', 'settings', 'admin.settings'),
+            ]);
+        } elseif ($has('audit.view')) {
+            $menu[] = self::link('Audit Logs', 'history', 'audit-logs');
         }
 
         return $menu;

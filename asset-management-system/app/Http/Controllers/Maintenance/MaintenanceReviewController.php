@@ -62,14 +62,14 @@ class MaintenanceReviewController extends Controller
             'assets' => Asset::query()->where('status', '!=', 'disposed')
                 ->whereDoesntHave('maintenanceRecords', fn (Builder $query) => $query->open())
                 ->orderBy('asset_code')->get(),
-            'reportedRecords' => ! in_array($request->user()->role?->slug, self::REVIEWERS, true)
+            'reportedRecords' => ! $request->user()->hasPermission('maintenance.manage')
                 ? collect()
                 : $maintenanceQuery()->with(['asset.currentEmployee', 'createdBy.employee.department'])
                     ->where('status', 'reported')->oldest('reported_at')
                     ->paginate(10, ['*'], 'pending_page')->withQueryString(),
-            'maintenanceRecords' => $maintenanceQuery()->with(['asset.category', 'assignedTo', 'createdBy.role', 'createdBy.employee.department', 'sentBy'])
+            'maintenanceRecords' => $maintenanceQuery()->with(['asset.category', 'problemTypeMaster', 'assignedTo', 'createdBy.role', 'createdBy.employee.department', 'sentBy'])
                 ->where('status', '!=', 'reported')
-                ->when($request->user()->role?->slug === User::ROLE_IT_TECHNICIAN, fn (Builder $query) => $query
+                ->when(! $request->user()->hasPermission('maintenance.manage') && $request->user()->hasPermission('maintenance.inspect'), fn (Builder $query) => $query
                     ->whereIn('status', ['requested', 'in_progress', 'awaiting_receipt'])
                     ->where('assigned_to_user_id', $request->user()->id))
                 ->when($maintenanceStatus, fn (Builder $query, string $status) => $query->filterStatus($status))
@@ -85,12 +85,12 @@ class MaintenanceReviewController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        abort_unless(in_array($request->user()->role?->slug, self::REVIEWERS, true), 403);
+        abort_unless($request->user()->hasPermission('maintenance.manage'), 403);
 
         $validated = $request->validate([
             'asset_id' => ['required', 'exists:assets,id'],
-            'description' => ['required', 'string', 'max:5000'],
-            'problem_type' => ['nullable', Rule::in(array_keys(MaintenanceRecord::PROBLEM_TYPES))],
+            'description' => ['required', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
+            'problem_type' => ['nullable', Rule::exists('maintenance_problem_types', 'code')->where('is_active', true)],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ]);
 
@@ -156,7 +156,7 @@ class MaintenanceReviewController extends Controller
 
     public function approve(Request $request, MaintenanceRecord $maintenanceRecord): RedirectResponse
     {
-        abort_unless(in_array($request->user()->role?->slug, self::REVIEWERS, true), 403);
+        abort_unless($request->user()->hasPermission('maintenance.manage'), 403);
 
         DB::transaction(function () use ($maintenanceRecord, $request): void {
             $record = MaintenanceRecord::query()->lockForUpdate()->findOrFail($maintenanceRecord->id);
@@ -221,7 +221,7 @@ class MaintenanceReviewController extends Controller
 
     public function reject(Request $request, MaintenanceRecord $maintenanceRecord): RedirectResponse
     {
-        abort_unless(in_array($request->user()->role?->slug, self::REVIEWERS, true), 403);
+        abort_unless($request->user()->hasPermission('maintenance.manage'), 403);
 
         $validated = $request->validate(
             ['rejection_reason' => ['required', 'string', 'min:3', 'max:2000']],

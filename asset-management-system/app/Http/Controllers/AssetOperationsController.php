@@ -56,7 +56,7 @@ class AssetOperationsController extends Controller
             'requests' => $this->requestsData($request),
             'history' => $this->historyData($request),
             'people' => [
-                'employees' => Employee::query()->with(['user', 'department', 'assets.category', 'assets.location'])
+                'employees' => Employee::query()->with(['user', 'department', 'jobTitle', 'assets.category', 'assets.location'])
                     ->when($this->isManager($request->user()), fn (Builder $query) => $query->where('department_id', $this->departmentId($request->user())))
                     ->orderBy('first_name')->orderBy('last_name')->paginate(20),
             ],
@@ -219,20 +219,20 @@ class AssetOperationsController extends Controller
                 'asset', 'employee.user', 'location', 'assignedBy', 'previousAssignment.employee.user', 'previousAssignment.location', 'nextAssignments', 'assetReturn',
             ])
                 ->when($this->isManager($request->user()), fn (Builder $query) => $query->forDepartment($this->departmentId($request->user())))
-                ->when($request->user()->role?->slug === User::ROLE_IT_TECHNICIAN, fn (Builder $query) => $query->whereHas('asset', fn (Builder $asset) => $asset->itAssets()))
+                ->when($request->user()->role?->slug === User::ROLE_IT_TECHNICIAN, fn (Builder $query) => $query->whereHas('asset', fn (Builder $asset) => $asset->maintainable()))
                 ->when($request->integer('asset_id'), fn (Builder $query, int $assetId) => $query->where('asset_id', $assetId))
                 ->latest('assigned_at')->latest('id')->paginate(20, ['*'], 'assignment_history_page')->withQueryString(),
             'assets' => $this->departmentAssetQuery($request->user())
-                ->when($request->user()->role?->slug === User::ROLE_IT_TECHNICIAN, fn (Builder $query) => $query->itAssets())
+                ->when($request->user()->role?->slug === User::ROLE_IT_TECHNICIAN, fn (Builder $query) => $query->maintainable())
                 ->orderBy('asset_code')->get(['id', 'asset_code', 'catalog_item_id']),
             'activities' => AssetActivity::query()->with(['asset', 'user'])
                 ->when($this->isManager($request->user()), fn (Builder $query) => $query->whereIn('asset_id', $this->departmentAssetIds($request->user())))
-                ->when($request->user()->role?->slug === User::ROLE_IT_TECHNICIAN, fn (Builder $query) => $query->whereHas('asset', fn (Builder $asset) => $asset->itAssets()))
+                ->when($request->user()->role?->slug === User::ROLE_IT_TECHNICIAN, fn (Builder $query) => $query->whereHas('asset', fn (Builder $asset) => $asset->maintainable()))
                 ->when($request->integer('asset_id'), fn (Builder $query, int $assetId) => $query->where('asset_id', $assetId))
                 ->latest('occurred_at')->latest('id')->paginate(20, ['*'], 'activities_page')->withQueryString(),
             'statusHistories' => AssetStatusHistory::query()->with(['asset', 'changedBy'])
                 ->when($this->isManager($request->user()), fn (Builder $query) => $query->whereIn('asset_id', $this->departmentAssetIds($request->user())))
-                ->when($request->user()->role?->slug === User::ROLE_IT_TECHNICIAN, fn (Builder $query) => $query->whereHas('asset', fn (Builder $asset) => $asset->itAssets()))
+                ->when($request->user()->role?->slug === User::ROLE_IT_TECHNICIAN, fn (Builder $query) => $query->whereHas('asset', fn (Builder $asset) => $asset->maintainable()))
                 ->when($request->integer('asset_id'), fn (Builder $query, int $assetId) => $query->where('asset_id', $assetId))
                 ->latest('changed_at')->latest('id')->paginate(20, ['*'], 'status_history_page')->withQueryString(),
         ];

@@ -5,82 +5,66 @@ namespace App\Policies;
 use App\Models\Asset;
 use App\Models\User;
 
+/**
+ * Authorizes asset viewing and technical inspection using dynamic RBAC permissions.
+ */
 class AssetPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $this->hasAnyRole($user, [
-            User::ROLE_ADMIN,
-            User::ROLE_MANAGER,
-            User::ROLE_ASSET_CONTROLLER,
-            User::ROLE_MANAGEMENT_VIEWER,
-            User::ROLE_IT_TECHNICIAN,
-        ]);
+        return $user->hasAnyPermission(['assets.view', 'assets.manage', 'maintenance.inspect']);
     }
 
     public function view(User $user, Asset $asset): bool
     {
-        return $this->viewAny($user) && $this->isVisibleToTechnician($user, $asset);
+        return $this->viewAny($user) && $this->isVisibleToInspector($user, $asset);
     }
 
     public function viewStatistics(User $user): bool
     {
-        return $this->hasAnyRole($user, [
-            User::ROLE_ADMIN,
-            User::ROLE_MANAGER,
-            User::ROLE_ASSET_CONTROLLER,
-            User::ROLE_MANAGEMENT_VIEWER,
-            User::ROLE_IT_TECHNICIAN,
-        ]);
+        return $user->hasAnyPermission(['assets.view', 'assets.manage', 'reports.view', 'maintenance.inspect']);
     }
 
     public function viewSensitiveDetails(User $user, Asset $asset): bool
     {
-        return $this->hasAnyRole($user, [
-            User::ROLE_ADMIN,
-            User::ROLE_MANAGER,
-            User::ROLE_ASSET_CONTROLLER,
-            User::ROLE_IT_TECHNICIAN,
-            User::ROLE_MANAGEMENT_VIEWER,
-        ]) && $this->isVisibleToTechnician($user, $asset);
+        return $this->view($user, $asset);
     }
 
     public function viewCurrentHolder(User $user, Asset $asset): bool
     {
-        return $this->hasAnyRole($user, [
-            User::ROLE_ADMIN,
-            User::ROLE_MANAGER,
-            User::ROLE_ASSET_CONTROLLER,
-            User::ROLE_IT_TECHNICIAN,
-        ]) && $this->isVisibleToTechnician($user, $asset);
+        return $user->hasAnyPermission(['assets.manage', 'assignments.view', 'maintenance.inspect', 'people.view'])
+            && $this->isVisibleToInspector($user, $asset);
     }
 
     public function viewHistory(User $user, Asset $asset): bool
     {
-        if ($user->role?->slug === User::ROLE_EMPLOYEE) {
+        if ($user->dataScope() === \App\Models\Role::SCOPE_OWN && ! $this->viewAny($user)) {
             return $asset->currentEmployee?->user_id === $user->id;
         }
-        return $this->hasAnyRole($user, [
-            User::ROLE_ADMIN,
-            User::ROLE_MANAGER,
-            User::ROLE_ASSET_CONTROLLER,
-            User::ROLE_IT_TECHNICIAN,
-            User::ROLE_MANAGEMENT_VIEWER,
-        ]) && $this->isVisibleToTechnician($user, $asset);
+
+        return ($this->viewAny($user) || $user->hasPermission('reports.view'))
+            && $this->isVisibleToInspector($user, $asset);
     }
 
     public function inspectCondition(User $user, Asset $asset): bool
     {
-        return $user->role?->slug === User::ROLE_IT_TECHNICIAN && $asset->isItAsset();
+        return $user->hasPermission('maintenance.inspect') && $asset->isMaintainable();
     }
 
-    private function hasAnyRole(User $user, array $roles): bool
+    /**
+     * Users whose only asset access is `maintenance.inspect` (without `assets.manage` or `reports.view`)
+     * are scoped to maintainable assets only.
+     */
+    private function isVisibleToInspector(User $user, Asset $asset): bool
     {
-        return in_array($user->role?->slug, $roles, true);
-    }
+        if ($user->hasAnyPermission(['assets.manage', 'reports.view', 'assignments.view'])) {
+            return true;
+        }
 
-    private function isVisibleToTechnician(User $user, Asset $asset): bool
-    {
-        return $user->role?->slug !== User::ROLE_IT_TECHNICIAN || $asset->isItAsset();
+        if ($user->hasPermission('maintenance.inspect')) {
+            return $asset->isMaintainable();
+        }
+
+        return true;
     }
 }

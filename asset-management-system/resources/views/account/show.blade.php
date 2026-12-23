@@ -8,7 +8,11 @@
                 <div class="account-identity-copy">
                     <h1>{{ $user->name }}</h1>
                     <p>
-                        {{ $user->employee?->job_title ?: ($user->role?->name ?? 'User') }}
+                        @if ($user->employee?->job_title_label)
+                            {{ $user->employee->job_title_label }}
+                        @else
+                            {{ $user->role?->name ?? 'User' }}
+                        @endif
                         @if ($user->employee?->employee_code)
                             · <span class="ui-code">{{ $user->employee->employee_code }}</span>
                         @endif
@@ -36,8 +40,12 @@
                         <dd>{{ $user->phone ?: 'Not added' }}</dd>
                     </div>
                     <div>
-                        <dt>Role</dt>
+                        <dt>Role permission</dt>
                         <dd>{{ $user->role?->name ?? 'Not assigned' }}</dd>
+                    </div>
+                    <div>
+                        <dt>Job title</dt>
+                        <dd>{{ $user->employee?->job_title_label ?? 'Not assigned' }}</dd>
                     </div>
                     <div>
                         <dt>Department</dt>

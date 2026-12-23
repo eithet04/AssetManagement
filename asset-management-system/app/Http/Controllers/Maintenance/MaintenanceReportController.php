@@ -8,6 +8,7 @@ use App\Http\Controllers\Operations\Concerns\InteractsWithAssetOperations;
 use App\Models\Asset;
 use App\Models\AssetActivity;
 use App\Models\Employee;
+use App\Models\MaintenanceProblemType;
 use App\Models\MaintenanceRecord;
 use App\Models\User;
 use App\Notifications\AssetOperationNotification;
@@ -42,8 +43,9 @@ class MaintenanceReportController extends Controller
             'reportType' => 'assets',
             'maintenanceStatus' => null,
             'reportableAssets' => $this->reportableAssets($request->user())->get(),
+            'problemTypes' => MaintenanceProblemType::activeOptions(),
             'maintenanceRecords' => MaintenanceRecord::query()
-                ->with(['asset.category', 'assignedTo', 'sentBy', 'receivedBy', 'history.performedBy'])
+                ->with(['asset.category', 'problemTypeMaster', 'approvedBy', 'assignedTo', 'sentBy', 'receivedBy', 'history.performedBy'])
                 ->where('created_by_user_id', $request->user()->id)
                 ->latest('reported_at')
                 ->paginate(20),
@@ -52,16 +54,15 @@ class MaintenanceReportController extends Controller
 
     public function show(Request $request, MaintenanceRecord $maintenanceRecord): View
     {
-        $role = $request->user()->role?->slug;
-        $canManage = in_array($role, self::REVIEWERS, true);
+        $canManage = $request->user()->hasPermission('maintenance.manage');
         $canView = $canManage
             || $maintenanceRecord->created_by_user_id === $request->user()->id
-            || ($role === User::ROLE_IT_TECHNICIAN && $maintenanceRecord->assigned_to_user_id === $request->user()->id);
+            || ($request->user()->hasPermission('maintenance.inspect') && $maintenanceRecord->assigned_to_user_id === $request->user()->id);
         abort_unless($canView, 403);
 
         return view('operations.maintenance-details', [
             'maintenanceRecord' => $maintenanceRecord->load([
-                'asset.category', 'createdBy.role', 'createdBy.employee.department',
+                'asset.category', 'problemTypeMaster', 'createdBy.role', 'createdBy.employee.department', 'createdBy.employee.jobTitle',
                 'assignedTo', 'sentBy', 'approvedBy', 'receivedBy', 'history.performedBy',
             ]),
             'canManage' => $canManage,
@@ -71,15 +72,15 @@ class MaintenanceReportController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $user = $request->user();
-        abort_unless(in_array($user->role?->slug, self::REQUESTERS, true), 403);
+        abort_unless($user->hasPermission('maintenance.report'), 403);
 
         $employee = Employee::query()->where('user_id', $user->id)->first();
         abort_unless($employee, 403, 'Your account needs an employee profile before reporting an asset problem.');
 
         $validated = $request->validate([
             'asset_id' => ['required', 'integer', 'exists:assets,id'],
-            'description' => ['required', 'string', 'min:5', 'max:5000'],
-            'problem_type' => ['nullable', Rule::in(array_keys(MaintenanceRecord::PROBLEM_TYPES))],
+            'description' => ['required', 'string', 'min:5', 'max:'.\App\Support\TextLimits::NOTE_MAX],
+            'problem_type' => ['nullable', Rule::exists('maintenance_problem_types', 'code')->where('is_active', true)],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ]);
 

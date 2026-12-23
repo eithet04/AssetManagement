@@ -68,8 +68,11 @@ function openDialog(dialog) {
  */
 function fillDialog(dialog, opener) {
     if (!dialog) return;
-    Array.from(opener.attributes).forEach(({ name, value }) => {
-        if (!name.startsWith('data-fill-')) return;
+    const fillAttrs = Array.from(opener.attributes).filter(({ name }) => name.startsWith('data-fill-'));
+    if (fillAttrs.length > 0) {
+        dialog.querySelectorAll('[data-dialog-alert]').forEach((alert) => alert.remove());
+    }
+    fillAttrs.forEach(({ name, value }) => {
         const key = name.slice('data-fill-'.length);
         if (key.startsWith('text-')) {
             dialog.querySelectorAll(`[data-fill-text="${key.slice(5)}"]`).forEach((el) => { el.textContent = value; });
@@ -109,7 +112,13 @@ document.querySelectorAll('dialog.ui-dialog').forEach((dialog) => {
     });
 });
 
-document.querySelectorAll('dialog[data-open-on-load]').forEach(openDialog);
+document.querySelectorAll('dialog[data-open-on-load]').forEach((dialog) => {
+    openDialog(dialog);
+    const body = dialog.querySelector('.ui-dialog-body');
+    if (body && dialog.querySelector('[data-dialog-alert]')) {
+        body.scrollTop = 0;
+    }
+});
 
 // A link to #some-dialog-id (e.g. "Register asset" from another page) opens that dialog.
 function openDialogFromHash() {

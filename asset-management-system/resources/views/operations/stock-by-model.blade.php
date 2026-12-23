@@ -14,39 +14,41 @@
 
         <x-flash-messages />
 
-        <x-filter-bar :action="route('operations.stock-by-model')" :clear="$hasFilters ? route('operations.stock-by-model') : null">
-            <label class="ui-field">
-                <span class="ui-label">Search</span>
-                <input class="ui-control" type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Model, brand or item">
-            </label>
-            <label class="ui-field">
-                <span class="ui-label">Item</span>
-                <select class="ui-control" name="category_id">
-                    <option value="">All items</option>
-                    @foreach ($categories as $category)
-                        <option value="{{ $category->id }}" @selected(($filters['category_id'] ?? '') == $category->id)>{{ $category->name }}</option>
-                    @endforeach
-                </select>
-            </label>
-            <label class="ui-field">
-                <span class="ui-label">Status</span>
-                <select class="ui-control" name="status">
-                    <option value="">All statuses</option>
-                    @foreach (['available' => 'Available', 'assigned' => 'Assigned', 'damaged' => 'Damaged', 'under_maintenance' => 'Under maintenance', 'disposed' => 'Disposed'] as $value => $label)
-                        <option value="{{ $value }}" @selected(($filters['status'] ?? '') === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </label>
-            <label class="ui-field">
-                <span class="ui-label">Condition</span>
-                <select class="ui-control" name="condition">
-                    <option value="">All conditions</option>
-                    @foreach (['good' => 'Good', 'fair' => 'Fair', 'damaged' => 'Damaged', 'under_maintenance' => 'Under maintenance'] as $value => $label)
-                        <option value="{{ $value }}" @selected(($filters['condition'] ?? '') === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </label>
-        </x-filter-bar>
+        <section class="ui-card stock-filter-card" aria-label="Filter stock by model">
+            <x-filter-bar :action="route('operations.stock-by-model')" :active="$hasFilters">
+                <label class="ui-field">
+                    <span class="ui-label">Search</span>
+                    <input class="ui-control" type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Model, brand or item">
+                </label>
+                <label class="ui-field">
+                    <span class="ui-label">Item</span>
+                    <select class="ui-control" name="category_id">
+                        <option value="">All items</option>
+                        @foreach ($categories as $category)
+                            <option value="{{ $category->id }}" @selected(($filters['category_id'] ?? '') == $category->id)>{{ $category->name }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="ui-field">
+                    <span class="ui-label">Status</span>
+                    <select class="ui-control" name="status">
+                        <option value="">All statuses</option>
+                        @foreach (['available' => 'Available', 'assigned' => 'Assigned', 'damaged' => 'Damaged', 'under_maintenance' => 'Under maintenance', 'disposed' => 'Disposed'] as $value => $label)
+                            <option value="{{ $value }}" @selected(($filters['status'] ?? '') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="ui-field">
+                    <span class="ui-label">Condition</span>
+                    <select class="ui-control" name="condition">
+                        <option value="">All conditions</option>
+                        @foreach (['good' => 'Good', 'fair' => 'Fair', 'damaged' => 'Damaged', 'under_maintenance' => 'Under maintenance'] as $value => $label)
+                            <option value="{{ $value }}" @selected(($filters['condition'] ?? '') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            </x-filter-bar>
+        </section>
 
         @if ($stockSummary->isNotEmpty() || $consumableStock->isEmpty())
             <div class="stock-section-head" id="stock">

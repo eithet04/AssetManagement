@@ -113,7 +113,7 @@ class PurchaseController extends Controller
                 'purchase_order_reference' => ['nullable', 'string', 'max:255'],
                 'payment_method' => ['nullable', Rule::in(['cash', 'bank_transfer', 'card', 'cheque', 'other'])],
                 'discount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
-                'notes' => ['nullable', 'string', 'max:5000'],
+                'notes' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
                 'items' => ['nullable', 'array', 'max:100'],
                 'invoice' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
             ]);
@@ -168,7 +168,7 @@ class PurchaseController extends Controller
             'purchase_order_reference' => ['nullable', 'string', 'max:255'],
             'payment_method' => ['nullable', Rule::in(['cash', 'bank_transfer', 'card', 'cheque', 'other'])],
             'discount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
-            'notes' => ['nullable', 'string', 'max:5000'],
+            'notes' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
             'received_at' => ['required', 'date', 'before_or_equal:today'],
             'items' => ['required', 'array', 'min:1', 'max:100'],
             'items.*.category_id' => ['required', Rule::exists('items', 'id')->where('is_active', true)],
@@ -179,7 +179,7 @@ class PurchaseController extends Controller
             'items.*.model' => ['nullable', 'string', 'max:255'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:1000'],
             'items.*.purchase_cost' => ['required', 'numeric', 'decimal:0,2', $request->boolean('master_only') ? 'gt:0' : 'min:0', 'max:9999999999.99'],
-            'items.*.description' => ['nullable', 'string', 'max:5000'],
+            'items.*.description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
             'invoice' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ]);
 

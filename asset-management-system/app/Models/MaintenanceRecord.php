@@ -51,7 +51,7 @@ class MaintenanceRecord extends Model
     public const STATUSES = [
         'reported' => 'Pending review',
         'approved' => 'Approved',
-        'requested' => 'Sent to IT',
+        'requested' => 'Sent for maintenance',
         'in_progress' => 'In repair',
         'awaiting_receipt' => 'Awaiting receipt',
         'completed' => 'Completed',
@@ -94,6 +94,27 @@ class MaintenanceRecord extends Model
     public function statusLabel(): string
     {
         return self::STATUSES[$this->status] ?? ucfirst(str_replace('_', ' ', $this->status));
+    }
+
+    /**
+     * Resolve the human-friendly label for this record's problem_type from master data.
+     */
+    public function problemTypeLabel(): ?string
+    {
+        if ($this->problem_type === null || trim($this->problem_type) === '') {
+            return null;
+        }
+
+        if ($this->relationLoaded('problemTypeMaster') && $this->problemTypeMaster) {
+            return $this->problemTypeMaster->name;
+        }
+
+        return MaintenanceProblemType::labelFor($this->problem_type);
+    }
+
+    public function problemTypeMaster(): BelongsTo
+    {
+        return $this->belongsTo(MaintenanceProblemType::class, 'problem_type', 'code');
     }
 
     protected function casts(): array

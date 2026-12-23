@@ -37,7 +37,7 @@ class AssignUserRole extends Command
             User::ROLE_EMPLOYEE => 'Employee',
             User::ROLE_ASSET_CONTROLLER => 'Asset Controller',
             User::ROLE_HR_ADMIN_STAFF => 'HR / Admin Staff',
-            User::ROLE_IT_TECHNICIAN => 'IT Staff / Technician',
+            User::ROLE_IT_TECHNICIAN => 'Maintenance Technician',
             User::ROLE_MANAGEMENT_VIEWER => 'Management / Viewer',
             User::ROLE_FINANCE_OFFICER => 'Finance Officer',
         };

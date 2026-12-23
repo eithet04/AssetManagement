@@ -21,15 +21,44 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 trait InteractsWithAssetOperations
 {
     /**
-     * Pages that only some roles may open, whatever their other rights.
+     * Permissions required to open each Operations workspace section (OR logic).
      *
      * @var array<string, list<string>>
      */
-    private const RESTRICTED_SECTIONS = [
-        'transfers' => [User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER],
-        'disposals' => [User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER],
-        'verification' => [User::ROLE_ASSET_CONTROLLER],
-        'maintenance' => [User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER, User::ROLE_IT_TECHNICIAN],
+    private const SECTION_VIEW_PERMISSIONS = [
+        'assets' => ['assets.manage'],
+        'categories' => ['assets.manage'],
+        'assignments' => ['assignments.view', 'assignments.manage'],
+        'returns' => ['assignments.view', 'returns.manage'],
+        'transfers' => ['transfers.manage'],
+        'requests' => ['requests.review'],
+        'my-requests' => ['requests.own'],
+        'status' => ['assets.status', 'assets.manage'],
+        'history' => ['reports.view', 'assets.manage'],
+        'reports' => ['reports.view'],
+        'people' => ['people.view'],
+        'purchases' => ['purchases.manage'],
+        'verification' => ['verification.manage'],
+        'disposals' => ['disposals.manage'],
+        'maintenance' => ['maintenance.view', 'maintenance.manage', 'maintenance.inspect'],
+        'my-maintenance' => ['maintenance.report', 'maintenance.manage'],
+    ];
+
+    /**
+     * Permissions required to mutate records in each Operations section (OR logic).
+     *
+     * @var array<string, list<string>>
+     */
+    private const SECTION_MUTATION_PERMISSIONS = [
+        'assignments' => ['assignments.manage'],
+        'returns' => ['returns.manage'],
+        'transfers' => ['transfers.manage'],
+        'requests' => ['requests.review'],
+        'status' => ['assets.status', 'assets.manage'],
+        'purchases' => ['purchases.manage'],
+        'verification' => ['verification.manage'],
+        'disposals' => ['disposals.manage'],
+        'maintenance' => ['maintenance.manage'],
     ];
 
     protected function canOpenSection(User $user, string $section): bool
@@ -45,66 +74,41 @@ trait InteractsWithAssetOperations
 
     protected function authorizeSection(User $user, string $section): void
     {
-        $role = $user->role?->slug;
+        if ($section === 'notifications') {
+            abort_unless($user->is_active && $user->role !== null, 403);
+
+            return;
+        }
+
         if ($section === 'my-requests') {
-            abort_unless(in_array($role, [User::ROLE_EMPLOYEE, User::ROLE_MANAGER], true), 403);
-        }
-        if (isset(self::RESTRICTED_SECTIONS[$section])) {
-            abort_unless(in_array($role, self::RESTRICTED_SECTIONS[$section], true), 403);
+            abort_unless($user->hasPermission('requests.own') && ! $user->isAdmin(), 403);
 
             return;
         }
-        if ($role === User::ROLE_ADMIN) {
-            return;
-        }
 
-        $allowedSections = match ($role) {
-            User::ROLE_ASSET_CONTROLLER => ['assignments', 'returns', 'transfers', 'status', 'history', 'reports', 'notifications', 'assets', 'categories', 'requests'],
-            User::ROLE_EMPLOYEE => ['my-requests', 'my-maintenance', 'notifications'],
-            User::ROLE_MANAGER => ['assignments', 'returns', 'status', 'history', 'reports', 'my-requests', 'my-maintenance', 'people', 'notifications'],
-            User::ROLE_IT_TECHNICIAN => ['maintenance', 'notifications'],
-            User::ROLE_HR_ADMIN_STAFF => ['people', 'my-maintenance', 'notifications'],
-            User::ROLE_MANAGEMENT_VIEWER => ['reports', 'notifications'],
-            User::ROLE_FINANCE_OFFICER => ['purchases', 'reports', 'my-maintenance', 'notifications'],
-            default => [],
-        };
-        abort_unless(in_array($section, $allowedSections, true), 403);
-        if ($role === User::ROLE_MANAGER) {
+        $requiredPermissions = self::SECTION_VIEW_PERMISSIONS[$section] ?? null;
+        abort_unless($requiredPermissions !== null && $user->hasAnyPermission($requiredPermissions), 403);
+
+        if ($user->isDepartmentScoped()) {
             $this->departmentId($user);
         }
     }
 
     protected function authorizeMutation(User $user, string $section): void
     {
-        $role = $user->role?->slug;
-        $restricted = [
-            'assignments' => [User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER],
-            'returns' => [User::ROLE_ADMIN],
-            'transfers' => [User::ROLE_ADMIN],
-            'verification' => [User::ROLE_ASSET_CONTROLLER],
-        ];
-        if (isset($restricted[$section])) {
-            abort_unless(in_array($role, $restricted[$section], true), 403);
+        if ($section === 'notifications') {
+            abort_unless($user->is_active && $user->role !== null, 403);
 
             return;
         }
-        if ($role === User::ROLE_ADMIN) {
-            return;
-        }
 
-        $allowedSections = match ($role) {
-            User::ROLE_ASSET_CONTROLLER => ['status', 'notifications', 'maintenance'],
-            User::ROLE_MANAGER => ['requests'],
-            User::ROLE_FINANCE_OFFICER => ['purchases'],
-            User::ROLE_IT_TECHNICIAN => [],
-            default => [],
-        };
-        abort_unless(in_array($section, $allowedSections, true), 403);
+        $requiredPermissions = self::SECTION_MUTATION_PERMISSIONS[$section] ?? null;
+        abort_unless($requiredPermissions !== null && $user->hasAnyPermission($requiredPermissions), 403);
     }
 
     protected function isManager(User $user): bool
     {
-        return $user->role?->slug === User::ROLE_MANAGER;
+        return $user->isDepartmentScoped();
     }
 
     protected function departmentId(User $user): int

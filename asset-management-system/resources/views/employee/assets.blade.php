@@ -49,7 +49,7 @@
                             <x-badge :status="$asset->display_status" />
                             <span class="ui-cell-sub">{{ ucfirst(str_replace('_', ' ', $asset->condition)) }}</span>
                             @if ($openRepair = $asset->maintenanceRecords->first())
-                                <x-badge tone="warning">{{ $openRepair->status === 'reported' ? 'Problem reported' : 'With IT' }}</x-badge>
+                                <x-badge tone="warning">{{ $openRepair->status === 'reported' ? 'Problem reported' : 'Under maintenance' }}</x-badge>
                             @endif
                         </td>
                         <td class="emp-col-actions">

@@ -1,0 +1,299 @@
+/*
+ * Axora Procurement, Consumables & Disposal (Step 4 — Compact Enterprise Density).
+ *
+ * Eliminates overly wide gaps, double vertical margins, and nested card padding
+ * across Purchases, Purchase Voucher Details, Purchase/Consumable Imports,
+ * Consumable Inventory, Consumable Details, Consumable Reports, Consumables
+ * Received, and Disposals.
+ */
+
+/* ==========================================================================
+   Purchases List — Flush Drafts Card & Crisp Table Actions
+   ========================================================================== */
+
+html[data-look='enterprise'] .purchase-drafts {
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+    border-top: 3px solid var(--color-warning);
+}
+
+html[data-look='enterprise'] .purchase-drafts-head {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-warning-soft) 35%, var(--color-surface));
+}
+
+html[data-look='enterprise'] .purchase-drafts-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+}
+
+html[data-look='enterprise'] .purchase-drafts-icon .icon {
+    width: 15px;
+    height: 15px;
+}
+
+html[data-look='enterprise'] .purchase-drafts-list {
+    gap: 0;
+}
+
+html[data-look='enterprise'] .purchase-draft-row {
+    padding: 10px 16px;
+    border: 0;
+    border-bottom: 1px solid var(--color-border);
+    border-radius: 0;
+    background: var(--color-surface);
+    box-shadow: none;
+}
+
+html[data-look='enterprise'] .purchase-draft-row:last-child {
+    border-bottom: 0;
+}
+
+html[data-look='enterprise'] .purchase-draft-row:hover {
+    background: color-mix(in srgb, var(--color-primary-soft) 35%, var(--color-surface));
+    box-shadow: none;
+}
+
+html[data-look='enterprise'] .purchase-vouchers-table .purchase-action-icon,
+html[data-look='enterprise'] .purchase-voucher-items-table .purchase-action-icon {
+    width: 30px;
+    min-width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 8px;
+}
+
+/* ==========================================================================
+   Purchase Voucher Details (/operations/purchases/{id})
+   ========================================================================== */
+
+html[data-look='enterprise'] .purchase-show-page {
+    gap: 14px;
+}
+
+html[data-look='enterprise'] .purchase-voucher-card {
+    border-radius: var(--radius-lg);
+}
+
+html[data-look='enterprise'] .purchase-voucher-top {
+    padding: 18px 22px;
+    gap: 16px;
+    background: radial-gradient(28rem 14rem at 100% 0%, color-mix(in srgb, var(--color-primary) 9%, transparent), transparent 68%);
+}
+
+html[data-look='enterprise'] .purchase-voucher-supplier {
+    font-size: clamp(1.25rem, 1.8vw, 1.5rem);
+    font-weight: 700;
+}
+
+html[data-look='enterprise'] .purchase-voucher-rail {
+    padding: 12px 22px;
+}
+
+html[data-look='enterprise'] .purchase-show-items-card {
+    border-radius: var(--radius-lg);
+}
+
+html[data-look='enterprise'] .purchase-show-items-head {
+    padding: 12px 18px;
+}
+
+html[data-look='enterprise'] .purchase-voucher-items-table th,
+html[data-look='enterprise'] .purchase-voucher-items-table td {
+    padding: 10px 14px;
+}
+
+html[data-look='enterprise'] .purchase-show-ledger-foot {
+    padding: 14px 20px;
+    gap: 16px;
+}
+
+/* ==========================================================================
+   Excel / CSV Import Pages (Purchases & Consumables)
+   ========================================================================== */
+
+html[data-look='enterprise'] .purchase-import-card {
+    padding: 16px 20px;
+    border-radius: var(--radius-lg);
+}
+
+html[data-look='enterprise'] .purchase-import-upload-card {
+    max-width: 720px;
+}
+
+html[data-look='enterprise'] .purchase-import-body,
+html[data-look='enterprise'] .purchase-import-form {
+    gap: 14px;
+    margin-top: 14px;
+}
+
+html[data-look='enterprise'] .purchase-import-dropzone {
+    padding: 28px 20px;
+    gap: 6px;
+    border-radius: var(--radius-md);
+}
+
+html[data-look='enterprise'] .purchase-import-actions {
+    gap: 8px;
+}
+
+/* ==========================================================================
+   Consumables Inventory — Compact Toolbar, Grid & Recent Activity
+   ========================================================================== */
+
+html[data-look='enterprise'] .consumables-filter-card {
+    padding: 12px 16px;
+}
+
+html[data-look='enterprise'] .consumables-list-heading {
+    margin: 2px 0 0;
+}
+
+html[data-look='enterprise'] .consumables-table .ui-table th,
+html[data-look='enterprise'] .consumables-table .ui-table td {
+    padding: 10px 13px;
+}
+
+html[data-look='enterprise'] .consumables-icon-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+}
+
+html[data-look='enterprise'] .consumables-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 4px;
+}
+
+html[data-look='enterprise'] .consumables-section-head {
+    margin-bottom: 0;
+}
+
+html[data-look='enterprise'] .consumables-summary .ui-stat-grid {
+    gap: 12px;
+    margin-bottom: 0;
+}
+
+html[data-look='enterprise'] .consumables-overview-grid {
+    gap: 12px;
+    margin-bottom: 0;
+}
+
+html[data-look='enterprise'] .consumables-overview-grid .ui-card,
+html[data-look='enterprise'] .consumables-movement {
+    padding: 16px 18px;
+    border-radius: var(--radius-lg);
+}
+
+html[data-look='enterprise'] .consumables-recent {
+    margin-top: 0;
+    border-radius: var(--radius-lg);
+}
+
+html[data-look='enterprise'] .consumables-recent-head {
+    padding: 12px 18px;
+}
+
+html[data-look='enterprise'] .consumables-activity-row {
+    padding: 10px 18px;
+    gap: 12px;
+}
+
+/* ==========================================================================
+   Consumable Details & Consumables Received
+   ========================================================================== */
+
+html[data-look='enterprise'] .consumable-show-page .ui-page-header {
+    margin-bottom: 0;
+}
+
+html[data-look='enterprise'] .consumable-hero-card {
+    padding: 18px 22px;
+    margin-bottom: 0;
+    gap: 18px;
+    border-radius: var(--radius-lg);
+}
+
+html[data-look='enterprise'] .consumable-history-head {
+    margin: 2px 0 0;
+}
+
+html[data-look='enterprise'] .my-consumables-page .ui-page-header {
+    margin-bottom: 0;
+}
+
+html[data-look='enterprise'] .my-cons-head {
+    margin: 2px 0 0;
+}
+
+html[data-look='enterprise'] .my-cons-table .ui-table th,
+html[data-look='enterprise'] .my-cons-table .ui-table td {
+    padding: 10px 13px;
+}
+
+/* ==========================================================================
+   Consumable Reports — Unified Header & Compact Filter Card
+   ========================================================================== */
+
+html[data-look='enterprise'] .consumable-report-page {
+    gap: 14px;
+}
+
+html[data-look='enterprise'] .consumable-report-filters {
+    padding: 16px 18px;
+    margin-bottom: 0;
+    border-radius: var(--radius-lg);
+}
+
+html[data-look='enterprise'] .consumable-report-filter-grid {
+    margin-top: 12px;
+    gap: 10px;
+}
+
+html[data-look='enterprise'] .consumable-report-filter-hint {
+    margin: 8px 0 0;
+}
+
+html[data-look='enterprise'] .consumable-report-result {
+    border-radius: var(--radius-lg);
+}
+
+html[data-look='enterprise'] .consumable-report-result-head {
+    padding: 14px 18px;
+}
+
+html[data-look='enterprise'] .consumable-report-table th {
+    padding: 10px 14px;
+    background: var(--color-surface-muted);
+    font-size: 0.6875rem;
+    letter-spacing: 0.055em;
+    text-transform: uppercase;
+}
+
+html[data-look='enterprise'] .consumable-report-table td {
+    padding: 10px 14px;
+}
+
+html[data-look='enterprise'] .consumable-report-foot {
+    padding: 10px 18px;
+}
+
+/* ==========================================================================
+   Disposals — Consistent Left-Aligned Action Icons
+   ========================================================================== */
+
+html[data-look='enterprise'] .disposal-table .ui-col-actions {
+    width: 1%;
+    text-align: left;
+    white-space: nowrap;
+}
+
+html[data-look='enterprise'] .disposal-actions {
+    justify-content: flex-start;
+    gap: 6px;
+}

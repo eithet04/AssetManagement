@@ -6,8 +6,13 @@
         $knownValue = $stockReport ? $rows->sum(fn ($row) => (float) ($row[9] ?? 0)) : null;
     @endphp
     <div class="ui-page consumable-report-page">
-        <x-page-header title="Consumable reports" description="Clear stock balances, movement, usage, and inventory value in one place." />
-        <a class="consumable-report-back" href="{{ route('operations.consumables.index') }}">← Back to inventory</a>
+        <x-page-header title="Consumable reports">
+            <x-slot:actions>
+                <a class="ui-btn ui-btn-secondary" href="{{ route('operations.consumables.index') }}">
+                    <x-icon name="chevron-left" /> Back to inventory
+                </a>
+            </x-slot:actions>
+        </x-page-header>
 
         <form method="GET" action="{{ route('operations.consumables.reports') }}" class="ui-card consumable-report-filters">
             <div class="consumable-report-filter-heading"><div><span class="consumable-report-eyebrow">Report builder</span><h2>Choose what to review</h2></div><p>Filter activity by date or export the current report.</p></div>

@@ -1,0 +1,301 @@
+/*
+ * Axora Assets & Daily Operations (Step 3 — Compact Enterprise Density).
+ *
+ * Eliminates overly wide gaps, double vertical margins, and stranded filter buttons
+ * across Asset Register, Register Asset, Stock by Model, Asset Lifecycle, Assignments,
+ * Returns, Transfers, Requests, Status & Condition, Maintenance, and Asset History.
+ */
+
+/* ==========================================================================
+   Asset Register & Waiting-for-Registration Card
+   ========================================================================== */
+
+html[data-look='enterprise'] .pending-reg-card {
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+    border-top: 3px solid var(--color-warning);
+}
+
+html[data-look='enterprise'] .pending-reg-head {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-warning-soft) 35%, var(--color-surface));
+}
+
+html[data-look='enterprise'] .pending-reg-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+}
+
+html[data-look='enterprise'] .pending-reg-icon .icon {
+    width: 15px;
+    height: 15px;
+}
+
+html[data-look='enterprise'] .pending-reg-table.ui-table-card {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+html[data-look='enterprise'] .pending-reg-table .ui-table th,
+html[data-look='enterprise'] .pending-reg-table .ui-table td {
+    padding: 9px 12px;
+}
+
+html[data-look='enterprise'] .pending-reg-table .ui-table th:first-child,
+html[data-look='enterprise'] .pending-reg-table .ui-table td:first-child {
+    padding-left: 16px;
+}
+
+html[data-look='enterprise'] .asset-category-pill,
+html[data-look='enterprise'] .stock-cat-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface-muted);
+    color: var(--color-ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+html[data-look='enterprise'] .asset-register-table .ui-actions {
+    gap: 5px;
+}
+
+html[data-look='enterprise'] .asset-register-table .asset-action-icon {
+    width: 30px;
+    min-width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 8px;
+}
+
+html[data-look='enterprise'] .asset-register-table .asset-action-divider {
+    height: 18px;
+    margin: 0 2px;
+}
+
+/* ==========================================================================
+   Register Asset & Entry Pages — Compact Card & Form Rhythm
+   ========================================================================== */
+
+html[data-look='enterprise'] .purchase-entry-page {
+    gap: 14px;
+    padding: 18px 22px 32px;
+}
+
+html[data-look='enterprise'] .purchase-entry-form,
+html[data-look='enterprise'] .purchase-entry-main {
+    gap: 14px;
+}
+
+html[data-look='enterprise'] .purchase-entry-card,
+html[data-look='enterprise'] .purchase-entry-summary {
+    padding: 16px 20px;
+}
+
+html[data-look='enterprise'] .purchase-entry-heading {
+    padding-bottom: 12px;
+}
+
+html[data-look='enterprise'] .purchase-entry-details,
+html[data-look='enterprise'] .purchase-entry-additional {
+    margin-top: 14px;
+    gap: 14px;
+}
+
+html[data-look='enterprise'] .purchase-entry-bottom {
+    gap: 14px;
+}
+
+html[data-look='enterprise'] .purchase-entry-footer {
+    padding: 12px 18px;
+    border-radius: var(--radius-lg);
+}
+
+/* ==========================================================================
+   Stock by Model — Unified Toolbar & Zero Double Margins
+   ========================================================================== */
+
+html[data-look='enterprise'] .stock-model-page .ui-page-header {
+    margin-bottom: 0;
+}
+
+html[data-look='enterprise'] .stock-filter-card {
+    padding: 12px 16px;
+}
+
+html[data-look='enterprise'] .stock-section-head {
+    margin: 4px 0 0;
+}
+
+/* ==========================================================================
+   Daily Operations (Assignments, Returns, Transfers, Requests)
+   ========================================================================== */
+
+html[data-look='enterprise'] .ops-tab-panel {
+    margin-top: 0;
+}
+
+html[data-look='enterprise'] .ops-filters {
+    justify-content: flex-start;
+    gap: 10px 12px;
+}
+
+html[data-look='enterprise'] .ops-filter-grid {
+    gap: 10px;
+}
+
+html[data-look='enterprise'] .ops-filter-bar-actions {
+    gap: 8px;
+    margin-left: 0;
+}
+
+html[data-look='enterprise'] .ops-filter-count {
+    margin-left: auto;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-muted);
+}
+
+html[data-look='enterprise'] .ops-table .ui-table th,
+html[data-look='enterprise'] .ops-table .ui-table td {
+    padding: 10px 13px;
+}
+
+/* ==========================================================================
+   Maintenance List & Maintenance Details — Compact & Balanced
+   ========================================================================== */
+
+html[data-look='enterprise'] .maint-section-head {
+    margin: 4px 0 0;
+}
+
+html[data-look='enterprise'] .maint-table {
+    margin-bottom: 0;
+}
+
+html[data-look='enterprise'] .maint-pending-empty {
+    margin-bottom: 0;
+    padding: 11px 16px;
+    gap: 10px;
+}
+
+html[data-look='enterprise'] .maint-pending-empty-text {
+    margin-left: 4px;
+    color: var(--color-subtle);
+}
+
+html[data-look='enterprise'] .maint-form-row-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+@media (max-width: 780px) {
+    html[data-look='enterprise'] .maint-form-row-3 {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ==========================================================================
+   Asset History — Compact Unified Filter + Tabs Strip (No Empty Card Gulf)
+   ========================================================================== */
+
+html[data-look='enterprise'] .history-page {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+html[data-look='enterprise'] .history-control-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    padding: 10px 14px;
+}
+
+html[data-look='enterprise'] .history-filter-form {
+    display: flex;
+    flex: 1 1 280px;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    max-width: 380px;
+    margin: 0;
+}
+
+html[data-look='enterprise'] .history-filter-select {
+    flex: 1 1 auto;
+    min-width: 180px;
+}
+
+html[data-look='enterprise'] .history-filter-select .ui-label-row {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+}
+
+html[data-look='enterprise'] .history-filter-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+}
+
+html[data-look='enterprise'] .history-tabs {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 0;
+    gap: 6px;
+}
+
+html[data-look='enterprise'] .history-tab {
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    white-space: nowrap;
+}
+
+html[data-look='enterprise'] .history-tab-count {
+    padding: 1px 7px;
+    font-size: 0.7rem;
+}
+
+/* ==========================================================================
+   Asset Lifecycle & Request Details — Tight, Clean Detail Views
+   ========================================================================== */
+
+html[data-look='enterprise'] .lifecycle-identity,
+html[data-look='enterprise'] .req-hero-top,
+html[data-look='enterprise'] .maint-hero-top {
+    padding: 14px 18px;
+}
+
+html[data-look='enterprise'] .lifecycle-filters {
+    padding: 12px 16px;
+}
+
+html[data-look='enterprise'] .lifecycle-filter-grid {
+    gap: 10px;
+}
+
+html[data-look='enterprise'] .lifecycle-panel {
+    padding: 16px 18px;
+}
+
+html[data-look='enterprise'] .req-tabs {
+    gap: 6px;
+}

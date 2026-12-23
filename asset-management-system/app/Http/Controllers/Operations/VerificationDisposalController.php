@@ -63,7 +63,7 @@ class VerificationDisposalController extends Controller
             'asset_id' => ['nullable', 'exists:assets,id', 'required_unless:finding,unregistered'],
             'observed_asset_code' => ['nullable', 'string', 'max:255'],
             'finding' => ['required', Rule::in(['verified', 'missing', 'mismatch', 'unregistered'])],
-            'notes' => ['nullable', 'string', 'max:5000'],
+            'notes' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
             'verified_at' => ['required', 'date'],
         ]);
 

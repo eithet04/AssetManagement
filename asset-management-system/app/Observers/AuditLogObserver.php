@@ -10,6 +10,7 @@ use App\Models\AssetRequest;
 use App\Models\AssetReturn;
 use App\Models\AuditLog;
 use App\Models\Employee;
+use App\Models\JobTitle;
 use App\Models\MaintenanceRecord;
 use App\Models\Role;
 use App\Models\User;
@@ -104,9 +105,9 @@ class AuditLogObserver
             $action = $changes['status']['new'] === 'completed' ? 'completed' : 'status_changed';
             $verb = $action === 'completed' ? 'completed maintenance for' : 'updated maintenance for';
             $description = "{$actorName} {$verb} asset {$model->asset?->asset_code}.";
-        } elseif ($model instanceof User && isset($changes['role_id'])) {
+        } elseif ($model instanceof User && isset($changes['Role'])) {
             $action = 'role_changed';
-            $description = "{$actorName} changed the role of {$model->name} from {$changes['role_id']['old']} to {$changes['role_id']['new']}.";
+            $description = "{$actorName} changed the role permission of {$model->name} from {$changes['Role']['old']} to {$changes['Role']['new']}.";
         } elseif ($model instanceof User) {
             $description = "{$actorName} updated the user account for {$model->name}.";
         } elseif ($model instanceof AssetPurchaseRecord) {
@@ -158,6 +159,10 @@ class AuditLogObserver
             if ($model instanceof User && $field === 'role_id') {
                 $oldValue = Role::query()->whereKey($oldValue)->value('name') ?? 'None';
                 $newValue = Role::query()->whereKey($newValue)->value('name') ?? 'None';
+            }
+            if ($model instanceof Employee && $field === 'job_title_id') {
+                $oldValue = $oldValue ? (JobTitle::query()->whereKey($oldValue)->value('name') ?? 'None') : 'None';
+                $newValue = $newValue ? (JobTitle::query()->whereKey($newValue)->value('name') ?? 'None') : 'None';
             }
             $changes[Str::headline(str_replace('_id', '', $field))] = [
                 'old' => $this->displayValue($oldValue),

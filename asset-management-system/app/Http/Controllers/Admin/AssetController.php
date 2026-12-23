@@ -9,8 +9,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Asset;
 use App\Models\AssetActivity;
 use App\Models\AssetStatusHistory;
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Location;
+use App\Support\XlsxTemplateBuilder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -75,7 +77,7 @@ class AssetController extends Controller
             'location_id' => ['nullable', Rule::exists('locations', 'id')->where('is_active', true)],
             'serial_number' => ['nullable', 'string', 'max:255', 'unique:assets,serial_number'],
             'purchase_date' => ['nullable', 'date'],
-            'purchase_cost' => ['nullable', 'numeric', 'min:0'],
+            'purchase_cost' => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
             'condition' => ['required', Rule::in(Asset::CONDITIONS)],
             // New assets start Available; maintenance is represented by their condition. Repairs and disposal have their own steps.
             'status' => ['required', Rule::in(['available'])],
@@ -92,12 +94,51 @@ class AssetController extends Controller
     public function import(Request $request, ImportAssetsFromCsv $importAssets): RedirectResponse
     {
         $validated = $request->validateWithBag('import', [
-            'csv_file' => ['required', 'file', 'mimes:csv,txt', 'extensions:csv', 'max:10240'],
+            'csv_file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'extensions:csv,xlsx', 'max:10240'],
         ]);
         $importedCount = $importAssets->handle($validated['csv_file'], $request->user()->id);
 
         return to_route('operations.assets')
-            ->with('status', "Imported {$importedCount} assets from CSV.");
+            ->with('status', "Imported {$importedCount} assets.");
+    }
+
+    public function importTemplate(): StreamedResponse
+    {
+        $items = Category::query()->where('is_active', true)->orderBy('name')->pluck('name')->all();
+        $brands = Brand::query()->where('is_active', true)->orderBy('name')->pluck('name')->all();
+        $locations = Location::query()->where('is_active', true)->orderBy('name')->pluck('name')->all();
+
+        $sampleItem = $items[0] ?? 'Laptop';
+        $sampleBrand = $brands[0] ?? '';
+        $sampleLocation = $locations[0] ?? '';
+
+        return XlsxTemplateBuilder::download(
+            filename: 'asset-import-template.xlsx',
+            dataSheetName: 'Assets',
+            headers: ['Asset', 'Asset code', 'Item', 'Serial number', 'Location', 'Purchase Date', 'Purchase Cost', 'Condition', 'Status', 'Brand', 'Model'],
+            sampleRows: [
+                ['Dell Latitude 5440', 'AST-9001', $sampleItem, 'SN-9001', $sampleLocation, now()->subMonth()->toDateString(), '1250.00', 'Good', 'Available', $sampleBrand, 'Latitude 5440'],
+            ],
+            guideTitle: 'Asset Import — Format Guide & Validation Rules',
+            columnGuide: [
+                ['column' => 'Asset', 'required' => 'Required', 'format' => 'Asset name, max 255 chars. Cannot start with = or @.', 'example' => 'Dell Latitude 5440'],
+                ['column' => 'Asset code', 'required' => 'Required', 'format' => 'Unique asset code across the system, max 255 chars.', 'example' => 'AST-9001'],
+                ['column' => 'Item', 'required' => 'Required', 'format' => 'Case-sensitive! Must match exact capitalization of an active Item listed below.', 'example' => $sampleItem],
+                ['column' => 'Serial number', 'required' => 'Optional', 'format' => 'Unique serial number if provided, max 255 chars.', 'example' => 'SN-9001'],
+                ['column' => 'Location', 'required' => 'Optional', 'format' => 'Case-sensitive! Must match exact capitalization of an active Location listed below, or leave blank.', 'example' => $sampleLocation ?: 'Main Store'],
+                ['column' => 'Purchase Date', 'required' => 'Optional', 'format' => 'Valid date in YYYY-MM-DD format, cannot be in the future.', 'example' => now()->subMonth()->toDateString()],
+                ['column' => 'Purchase Cost', 'required' => 'Optional', 'format' => 'Non-negative number with up to 2 decimal places (no currency symbols).', 'example' => '1250.00'],
+                ['column' => 'Condition', 'required' => 'Required', 'format' => 'Case-sensitive! Must be one of: Good, Fair, Damaged, Under maintenance.', 'example' => 'Good'],
+                ['column' => 'Status', 'required' => 'Required', 'format' => 'Case-sensitive! Must be Available or Disposed. (Assigned assets must use Assignment workflow.)', 'example' => 'Available'],
+                ['column' => 'Brand', 'required' => 'Optional', 'format' => 'Case-sensitive for existing active brands listed below; new names are created automatically.', 'example' => $sampleBrand ?: 'Dell'],
+                ['column' => 'Model', 'required' => 'Optional', 'format' => 'Model name/number, max 255 chars.', 'example' => 'Latitude 5440'],
+            ],
+            referenceLists: [
+                'Active Items' => $items,
+                'Active Locations' => $locations,
+                'Active Brands' => $brands,
+            ],
+        );
     }
 
     public function export(Request $request): StreamedResponse
@@ -191,7 +232,7 @@ class AssetController extends Controller
             'asset_code' => ['required', 'string', 'max:255', Rule::unique('assets', 'asset_code')->ignore($asset->id)],
             'serial_number' => ['nullable', 'string', 'max:255', Rule::unique('assets', 'serial_number')->ignore($asset->id)],
             'purchase_date' => ['nullable', 'date'],
-            'purchase_cost' => ['nullable', 'numeric', 'min:0'],
+            'purchase_cost' => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
             'condition' => ['required', Rule::in(Asset::CONDITIONS)],
         ]);
 

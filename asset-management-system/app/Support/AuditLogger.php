@@ -8,6 +8,7 @@ use App\Models\AssetDisposal;
 use App\Models\AssetPurchaseRecord;
 use App\Models\AssetRequest;
 use App\Models\AuditLog;
+use App\Models\Category;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\MaintenanceRecord;
@@ -144,6 +145,7 @@ class AuditLogger
             $subject instanceof AssetAssignment => 'Assignment for '.$subject->asset?->asset_code,
             $subject instanceof AssetDisposal => 'Disposal for '.$subject->asset?->asset_code,
             $subject instanceof Employee => trim($subject->first_name.' '.$subject->last_name).' ('.$subject->employee_code.')',
+            $subject instanceof Category => 'Item · '.$subject->name,
             $subject instanceof User, $subject instanceof Department => $subject->name,
             default => Str::headline(class_basename($subject)).' #'.$subject->getKey(),
         };

@@ -1,6 +1,6 @@
 @php
-    $isTechnician = $role === \App\Models\User::ROLE_IT_TECHNICIAN;
-    $canReview = in_array($role, [\App\Models\User::ROLE_ADMIN, \App\Models\User::ROLE_ASSET_CONTROLLER], true);
+    $isTechnician = ! auth()->user()->hasPermission('maintenance.manage') && auth()->user()->hasPermission('maintenance.inspect');
+    $canReview = auth()->user()->hasPermission('maintenance.manage');
     $statusOptions = \App\Models\MaintenanceRecord::STATUSES;
     $hasFilters = collect($maintenanceFilters ?? [])->filter(fn ($value) => filled($value))->isNotEmpty();
 @endphp

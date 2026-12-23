@@ -6,116 +6,111 @@ use App\Models\Asset;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Location;
+use App\Support\SpreadsheetReader;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class ImportAssetsFromCsv
 {
     private const MAX_ROWS = 5000;
 
-    public function __construct(private RegisterAsset $registerAsset) {}
+    public function __construct(
+        private RegisterAsset $registerAsset,
+        private SpreadsheetReader $spreadsheet,
+    ) {}
 
     public function handle(UploadedFile $file, int $userId): int
     {
-        $stream = fopen($file->getPathname(), 'rb');
+        $extension = strtolower($file->getClientOriginalExtension() ?: 'csv');
 
-        if ($stream === false) {
-            $this->fail(['The CSV file could not be read.']);
+        try {
+            $rawRows = $this->spreadsheet->read($file->getPathname(), $extension);
+        } catch (RuntimeException $exception) {
+            $this->fail([$exception->getMessage()]);
+        }
+
+        if ($rawRows === []) {
+            $this->fail(['The import file must include a header row and at least one asset row.']);
+        }
+
+        $headerEntry = array_shift($rawRows);
+        $headers = $headerEntry['cells'];
+        $headerNames = array_map(
+            static fn (string $header): string => SpreadsheetReader::exactHeader($header),
+            $headers,
+        );
+        $expectedColumns = [
+            'Asset' => 'name',
+            'Asset code' => 'asset_code',
+            'Item' => 'category',
+            'Serial number' => 'serial_number',
+            'Location' => 'location',
+            'Purchase Date' => 'purchase_date',
+            'Purchase Cost' => 'purchase_cost',
+            'Condition' => 'condition',
+            'Status' => 'status',
+        ];
+        $optionalColumns = [
+            'Brand' => 'brand',
+            'Model' => 'model',
+        ];
+        $knownColumns = [...$expectedColumns, ...$optionalColumns];
+
+        if (
+            array_diff(array_keys($expectedColumns), $headerNames) !== []
+            || array_diff($headerNames, array_keys($knownColumns)) !== []
+            || count(array_unique($headerNames)) !== count($headerNames)
+        ) {
+            $this->fail([
+                'Headers must match exact capitalization (case-sensitive): Asset, Asset code, Item, Serial number, Location, Purchase Date, Purchase Cost, Condition, and Status. Brand and Model are optional.',
+            ]);
+        }
+
+        $columnIndexes = [];
+        foreach ($knownColumns as $header => $field) {
+            $columnIndex = array_search($header, $headerNames, true);
+            if ($columnIndex !== false) {
+                $columnIndexes[$field] = $columnIndex;
+            }
         }
 
         $rows = [];
         $errors = [];
+        $headerCount = count($headers);
 
-        try {
-            $headers = fgetcsv($stream, null, ',', '"', '');
+        foreach ($rawRows as $entry) {
+            $lineNumber = $entry['row'];
+            $cells = $entry['cells'];
 
-            if ($headers === false) {
-                $this->fail(['The CSV file must include a header row.']);
+            if ($extension !== 'xlsx' && count($cells) !== $headerCount) {
+                $errors[] = "Row {$lineNumber} must contain exactly {$headerCount} columns, the same as the header row.";
+
+                continue;
+            }
+            if ($extension === 'xlsx' && count($cells) > $headerCount) {
+                $errors[] = "Row {$lineNumber} contains extra columns beyond the header row.";
+
+                continue;
             }
 
-            $headers[0] = ltrim((string) ($headers[0] ?? ''), "\xEF\xBB\xBF");
-            $headerNames = array_map(
-                static fn ($header): string => mb_strtolower(trim((string) $header)),
-                $headers,
-            );
-            $expectedColumns = [
-                'asset' => 'name',
-                'asset code' => 'asset_code',
-                'item' => 'category',
-                'serial number' => 'serial_number',
-                'location' => 'location',
-                'purchase date' => 'purchase_date',
-                'purchase cost' => 'purchase_cost',
-                'condition' => 'condition',
-                'status' => 'status',
-            ];
-            $optionalColumns = [
-                'brand' => 'brand',
-                'model' => 'model',
-            ];
-            $knownColumns = [...$expectedColumns, ...$optionalColumns];
+            if (count($rows) === self::MAX_ROWS) {
+                $errors[] = 'Import files may contain no more than 5,000 asset rows.';
 
-            if (
-                array_diff(array_keys($expectedColumns), $headerNames) !== []
-                || array_diff($headerNames, array_keys($knownColumns)) !== []
-                || count(array_unique($headerNames)) !== count($headerNames)
-            ) {
-                $this->fail([
-                    'CSV headers must be Asset, Asset code, Item, Serial number, Location, Purchase Date, Purchase Cost, Condition, and Status. Brand and Model columns are optional.',
-                ]);
+                break;
             }
 
-            $columnIndexes = [];
-
-            foreach ($knownColumns as $header => $field) {
-                $columnIndex = array_search($header, $headerNames, true);
-
-                if ($columnIndex !== false) {
-                    $columnIndexes[$field] = $columnIndex;
-                }
+            $data = [];
+            foreach ($columnIndexes as $field => $columnIndex) {
+                $value = trim((string) ($cells[$columnIndex] ?? ''));
+                $data[$field] = $value === '' ? null : $value;
             }
 
-            $lineNumber = 1;
-
-            while (($csvRow = fgetcsv($stream, null, ',', '"', '')) !== false) {
-                $lineNumber++;
-
-                if (array_filter($csvRow, static fn ($value): bool => trim((string) $value) !== '') === []) {
-                    continue;
-                }
-
-                if (count($csvRow) !== count($headers)) {
-                    $errors[] = "Row {$lineNumber} must contain exactly ".count($headers).' columns, the same as the header row.';
-
-                    continue;
-                }
-
-                if (count($rows) === self::MAX_ROWS) {
-                    $errors[] = 'CSV files may contain no more than 5,000 asset rows.';
-
-                    break;
-                }
-
-                $data = [];
-
-                foreach ($columnIndexes as $field => $columnIndex) {
-                    $value = trim((string) ($csvRow[$columnIndex] ?? ''));
-
-                    if ($field === 'condition' && $value !== '') {
-                        $value = preg_replace('/[\s-]+/u', '_', mb_strtolower($value)) ?? $value;
-                    }
-
-                    $data[$field] = $value === '' ? null : $value;
-                }
-
-                $rows[] = ['line' => $lineNumber, 'data' => $data];
-            }
-        } finally {
-            fclose($stream);
+            $rows[] = ['line' => $lineNumber, 'data' => $data];
         }
 
         if ($errors !== []) {
@@ -123,10 +118,28 @@ class ImportAssetsFromCsv
         }
 
         if ($rows === []) {
-            $this->fail(['The CSV file must contain at least one asset row.']);
+            $this->fail(['The import file must contain at least one asset row.']);
         }
 
-        foreach ($rows as $row) {
+        $conditionMap = [
+            'Good' => 'good',
+            'Fair' => 'fair',
+            'Damaged' => 'damaged',
+            'Under maintenance' => 'under_maintenance',
+        ];
+        $conditionLower = [
+            'good' => 'Good',
+            'fair' => 'Fair',
+            'damaged' => 'Damaged',
+            'under maintenance' => 'Under maintenance',
+            'under_maintenance' => 'Under maintenance',
+        ];
+        $statusMap = [
+            'Available' => 'available',
+            'Disposed' => 'disposed',
+        ];
+
+        foreach ($rows as &$row) {
             $validator = Validator::make($row['data'], [
                 'name' => ['required', 'string', 'max:255'],
                 'asset_code' => ['required', 'string', 'max:255'],
@@ -135,7 +148,7 @@ class ImportAssetsFromCsv
                 'location' => ['nullable', 'string', 'max:255'],
                 'purchase_date' => ['nullable', 'date', 'before_or_equal:today'],
                 'purchase_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99', 'regex:/^\d{1,10}(?:\.\d{1,2})?$/'],
-                'condition' => ['required', Rule::in(Asset::CONDITIONS)],
+                'condition' => ['required', 'string', 'max:255'],
                 'status' => ['required', 'string', 'max:255'],
                 'brand' => ['nullable', 'string', 'max:255'],
                 'model' => ['nullable', 'string', 'max:255'],
@@ -157,19 +170,25 @@ class ImportAssetsFromCsv
                 $errors[] = "Row {$row['line']}: {$message}";
             }
         }
+        unset($row);
 
         if ($errors !== []) {
             $this->fail($errors);
         }
 
-        $categoriesByName = Category::query()
+        $activeCategories = Category::query()->where('is_active', true)->get(['id', 'name']);
+        $categoriesExact = $activeCategories->keyBy(static fn (Category $category): string => trim($category->name));
+        $categoriesLower = $activeCategories->mapWithKeys(static fn (Category $category): array => [mb_strtolower(trim($category->name)) => trim($category->name)]);
+
+        $activeLocations = Location::query()->where('is_active', true)->get(['id', 'name']);
+        $locationsExact = $activeLocations->groupBy(static fn (Location $location): string => trim($location->name));
+        $locationsLower = $activeLocations->mapWithKeys(static fn (Location $location): array => [mb_strtolower(trim($location->name)) => trim($location->name)]);
+
+        $activeBrandsByNormalized = Brand::query()
             ->where('is_active', true)
-            ->get(['id', 'name'])
-            ->keyBy(static fn (Category $category): string => mb_strtolower($category->name));
-        $locationsByName = Location::query()
-            ->where('is_active', true)
-            ->get(['id', 'name'])
-            ->groupBy(static fn (Location $location): string => mb_strtolower($location->name));
+            ->get(['name', 'normalized_name'])
+            ->mapWithKeys(static fn (Brand $brand): array => [$brand->normalized_name => trim($brand->name)])
+            ->all();
         $inactiveBrands = Brand::query()
             ->where('is_active', false)
             ->pluck('normalized_name')
@@ -187,21 +206,44 @@ class ImportAssetsFromCsv
                     $errors[] = "Row {$row['line']}: {$label} cannot start with '=' or '@'.";
                 }
             }
-            if (($data['brand'] ?? null) !== null && isset($inactiveBrands[Brand::normalize($data['brand'])])) {
-                $errors[] = "Row {$row['line']}: Brand '{$data['brand']}' is inactive.";
-            }
-            $data['status'] = preg_replace('/[\s-]+/u', '_', mb_strtolower($data['status'])) ?? $data['status'];
-
-            if (! in_array($data['status'], ['available', 'disposed'], true)) {
-                $errors[] = $data['status'] === 'assigned'
-                    ? "Row {$row['line']}: Assigned assets must be registered through the assignment workflow."
-                    : "Row {$row['line']}: Status must be Available or Disposed. Under maintenance is a condition.";
+            if (($data['brand'] ?? null) !== null) {
+                $brandNormalized = Brand::normalize($data['brand']);
+                if (isset($inactiveBrands[$brandNormalized])) {
+                    $errors[] = "Row {$row['line']}: Brand '{$data['brand']}' is inactive.";
+                } elseif (isset($activeBrandsByNormalized[$brandNormalized]) && $activeBrandsByNormalized[$brandNormalized] !== $data['brand']) {
+                    $errors[] = "Row {$row['line']}: Brand '{$data['brand']}' has wrong capitalization (case-sensitive). Use '{$activeBrandsByNormalized[$brandNormalized]}'.";
+                }
             }
 
-            $category = $categoriesByName->get(mb_strtolower($data['category']));
+            $rawCondition = (string) ($data['condition'] ?? '');
+            if (isset($conditionMap[$rawCondition])) {
+                $data['condition'] = $conditionMap[$rawCondition];
+            } else {
+                $suggestion = $conditionLower[mb_strtolower($rawCondition)] ?? null;
+                $errors[] = $suggestion
+                    ? "Row {$row['line']}: Condition '{$rawCondition}' has wrong capitalization (case-sensitive). Use '{$suggestion}'."
+                    : "Row {$row['line']}: Condition must be Good, Fair, Damaged, or Under maintenance (case-sensitive).";
+            }
+
+            $rawStatus = (string) $data['status'];
+            if (isset($statusMap[$rawStatus])) {
+                $data['status'] = $statusMap[$rawStatus];
+            } elseif (mb_strtolower($rawStatus) === 'assigned') {
+                $errors[] = "Row {$row['line']}: Assigned assets must be registered through the assignment workflow.";
+            } elseif (in_array(mb_strtolower($rawStatus), ['available', 'disposed'], true)) {
+                $expectedStatus = ucfirst(mb_strtolower($rawStatus));
+                $errors[] = "Row {$row['line']}: Status '{$rawStatus}' has wrong capitalization (case-sensitive). Use '{$expectedStatus}'.";
+            } else {
+                $errors[] = "Row {$row['line']}: Status must be Available or Disposed (case-sensitive). Under maintenance is a condition.";
+            }
+
+            $category = $categoriesExact->get($data['category']);
 
             if ($category === null) {
-                $errors[] = "Row {$row['line']}: Item '{$data['category']}' was not found or is inactive.";
+                $suggestion = $categoriesLower->get(mb_strtolower($data['category']));
+                $errors[] = $suggestion
+                    ? "Row {$row['line']}: Item '{$data['category']}' has wrong capitalization (case-sensitive). Use '{$suggestion}'."
+                    : "Row {$row['line']}: Item '{$data['category']}' was not found or is inactive.";
             } else {
                 $row['category_id'] = $category->id;
             }
@@ -209,10 +251,13 @@ class ImportAssetsFromCsv
             $locationId = null;
 
             if ($data['location'] !== null) {
-                $locations = $locationsByName->get(mb_strtolower($data['location']));
+                $locations = $locationsExact->get($data['location']);
 
                 if ($locations === null || $locations->count() !== 1) {
-                    $errors[] = "Row {$row['line']}: Location '{$data['location']}' was not found, is inactive, or is ambiguous.";
+                    $suggestion = $locationsLower->get(mb_strtolower($data['location']));
+                    $errors[] = $suggestion && $suggestion !== $data['location']
+                        ? "Row {$row['line']}: Location '{$data['location']}' has wrong capitalization (case-sensitive). Use '{$suggestion}'."
+                        : "Row {$row['line']}: Location '{$data['location']}' was not found, is inactive, or is ambiguous.";
                 } else {
                     $locationId = $locations->first()->id;
                 }
@@ -249,25 +294,40 @@ class ImportAssetsFromCsv
         }
         unset($row);
 
-        $existingAssetCodes = array_fill_keys(
-            Asset::query()->whereIn('asset_code', $assetCodes)->pluck('asset_code')->all(),
-            true,
-        );
-        $existingSerialNumbers = array_fill_keys(
-            Asset::query()->whereIn('serial_number', $serialNumbers)->pluck('serial_number')->all(),
-            true,
-        );
+        $lowerAssetCodes = array_values(array_unique(array_map('mb_strtolower', $assetCodes)));
+        $lowerSerialNumbers = array_values(array_unique(array_map('mb_strtolower', $serialNumbers)));
+
+        $existingAssetCodes = $lowerAssetCodes === []
+            ? []
+            : array_fill_keys(
+                Asset::query()
+                    ->whereIn(DB::raw('LOWER(asset_code)'), $lowerAssetCodes)
+                    ->pluck('asset_code')
+                    ->map(static fn (string $code): string => mb_strtolower($code))
+                    ->all(),
+                true,
+            );
+        $existingSerialNumbers = $lowerSerialNumbers === []
+            ? []
+            : array_fill_keys(
+                Asset::query()
+                    ->whereIn(DB::raw('LOWER(serial_number)'), $lowerSerialNumbers)
+                    ->pluck('serial_number')
+                    ->map(static fn (string $serial): string => mb_strtolower($serial))
+                    ->all(),
+                true,
+            );
 
         foreach ($rows as $row) {
             $assetCode = $row['data']['asset_code'];
 
-            if (isset($existingAssetCodes[$assetCode])) {
+            if (isset($existingAssetCodes[mb_strtolower($assetCode)])) {
                 $errors[] = "Row {$row['line']}: Asset code '{$assetCode}' already exists.";
             }
 
             $serialNumber = $row['data']['serial_number'];
 
-            if ($serialNumber !== null && isset($existingSerialNumbers[$serialNumber])) {
+            if ($serialNumber !== null && isset($existingSerialNumbers[mb_strtolower($serialNumber)])) {
                 $errors[] = "Row {$row['line']}: Serial number '{$serialNumber}' already exists.";
             }
         }

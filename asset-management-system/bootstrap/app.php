@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AuditAccessMiddleware;
 use App\Http\Middleware\EnsurePasswordChanged;
+use App\Http\Middleware\EnsureUserHasPermission;
 use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -18,36 +19,37 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
+            'permission' => EnsureUserHasPermission::class,
         ]);
 
-        // Consolidated role-access middleware groups to avoid repeating auth + role lists across route files.
+        // Dynamic RBAC permission middleware groups (supports both built-in and custom roles).
         $middleware->group('auth.admin', [
             'auth',
-            'role:admin',
+            'permission:admin.manage',
         ]);
         $middleware->group('auth.asset_managers', [
             'auth',
-            'role:admin,asset_controller',
+            'permission:assets.manage',
         ]);
         $middleware->group('auth.consumables_view', [
             'auth',
-            'role:admin,asset_controller,finance_officer',
+            'permission:consumables.view,consumables.manage',
         ]);
         $middleware->group('auth.operations', [
             'auth',
-            'role:admin,manager,asset_controller,it_technician,hr_admin_staff,management_viewer,finance_officer',
+            'permission:assets.view,assets.manage,assets.status,assignments.view,assignments.manage,returns.manage,transfers.manage,requests.review,requests.own,maintenance.view,maintenance.manage,maintenance.report,purchases.manage,verification.manage,disposals.manage,people.view,reports.view,admin.manage',
         ]);
         $middleware->group('auth.staff_workspace', [
             'auth',
-            'role:manager,employee,it_technician,hr_admin_staff,management_viewer,finance_officer',
+            'permission',
         ]);
         $middleware->group('auth.audit_viewers', [
             'auth',
-            'role:admin,asset_controller,manager,it_technician,hr_admin_staff,finance_officer,employee',
+            'permission:audit.view',
         ]);
         $middleware->group('auth.all_roles', [
             'auth',
-            'role:admin,manager,asset_controller,it_technician,hr_admin_staff,management_viewer,finance_officer,employee',
+            'permission',
         ]);
 
         $middleware->web(append: [

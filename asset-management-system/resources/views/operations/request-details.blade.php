@@ -51,7 +51,11 @@
                 <div class="req-meta-item">
                     <span>Requester</span>
                     <strong>{{ $requester?->name ?? 'Former user' }}</strong>
-                    <small>{{ $roleLabel }}@if ($requester?->employee?->employee_code) · {{ $requester->employee->employee_code }}@endif</small>
+                    <small>
+                        {{ $requester?->employee?->job_title_label ?? $roleLabel }}
+                        @if ($requester?->employee?->job_title_label) · {{ $roleLabel }} @endif
+                        @if ($requester?->employee?->employee_code) · {{ $requester->employee->employee_code }} @endif
+                    </small>
                 </div>
 
                 <div class="req-meta-item">

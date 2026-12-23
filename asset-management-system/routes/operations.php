@@ -4,6 +4,7 @@ use App\Http\Controllers\AssetOperationsController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\DisposalMethodController;
 use App\Http\Controllers\Maintenance\MaintenanceCompletionController;
+use App\Http\Controllers\Maintenance\MaintenanceProblemTypeController;
 use App\Http\Controllers\Maintenance\MaintenanceReportController;
 use App\Http\Controllers\Maintenance\MaintenanceReviewController;
 use App\Http\Controllers\Operations\AssetRegistryController;
@@ -30,7 +31,8 @@ Route::middleware('auth.asset_managers')->prefix('operations')->name('operations
     Route::get('/assignments/available-assets', [AssignmentController::class, 'availableAssetsJson'])->name('assignments.available-assets');
     Route::post('/assets', [AssetRegistryController::class, 'store'])->name('assets.store');
     Route::put('/assets/{asset}', [AssetRegistryController::class, 'update'])->name('assets.update');
-    Route::get('/categories', [AssetRegistryController::class, 'categories'])->name('categories');
+    Route::get('/items', [AssetRegistryController::class, 'categories'])->name('categories');
+    Route::get('/categories', fn (): RedirectResponse => to_route('operations.categories'));
 
     // Master data: Brands, Suppliers, Disposal Methods
     Route::get('/brands', [BrandController::class, 'index'])->name('brands');
@@ -47,6 +49,11 @@ Route::middleware('auth.asset_managers')->prefix('operations')->name('operations
     Route::post('/disposal-methods', [DisposalMethodController::class, 'store'])->name('disposal-methods.store');
     Route::put('/disposal-methods/{disposalMethod}', [DisposalMethodController::class, 'update'])->name('disposal-methods.update');
     Route::patch('/disposal-methods/{disposalMethod}/status', [DisposalMethodController::class, 'toggle'])->name('disposal-methods.toggle');
+
+    Route::get('/problem-types', [MaintenanceProblemTypeController::class, 'index'])->name('problem-types');
+    Route::post('/problem-types', [MaintenanceProblemTypeController::class, 'store'])->name('problem-types.store');
+    Route::put('/problem-types/{problemType}', [MaintenanceProblemTypeController::class, 'update'])->name('problem-types.update');
+    Route::patch('/problem-types/{problemType}/status', [MaintenanceProblemTypeController::class, 'toggle'])->name('problem-types.toggle');
 
     // Purchase CSV import
     Route::get('/purchases/import', [PurchaseCsvImportController::class, 'index'])->name('purchases.import');
