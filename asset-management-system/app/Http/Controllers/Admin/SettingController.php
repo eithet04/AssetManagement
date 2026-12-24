@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\UpdateSettingRequest;
 use App\Models\CompanySetting;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class SettingController extends Controller
@@ -19,17 +19,9 @@ class SettingController extends Controller
         ]);
     }
 
-    public function update(Request $request): RedirectResponse
+    public function update(UpdateSettingRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'company_name' => ['required', 'string', 'max:255'],
-            'contact_email' => ['nullable', 'email', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:50'],
-            'timezone' => ['sometimes', 'timezone'],
-            'currency' => ['required', 'string', 'size:3', 'alpha'],
-        ]);
-
-        CompanySetting::query()->updateOrCreate(['id' => 1], $validated);
+        CompanySetting::query()->updateOrCreate(['id' => 1], $request->validated());
 
         return to_route('admin.settings')->with('status', 'Company settings saved.');
     }

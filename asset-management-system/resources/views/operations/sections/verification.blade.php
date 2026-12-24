@@ -28,8 +28,8 @@
                     <td class="ui-col-actions">
                         <div class="ui-actions">
                             @if ($canVerify)
-                            <button class="ui-btn ui-btn-secondary ui-btn-sm" type="button" data-dialog-open="edit-check-{{ $item->id }}">Edit</button>
-                            <x-delete-button :action="route('operations.records.destroy', ['type' => 'verification', 'record' => $item->id])" confirm="Permanently delete this verification finding?" />
+                            <button class="ui-btn ui-btn-ghost ui-btn-sm ui-icon-btn" type="button" data-dialog-open="edit-check-{{ $item->id }}" aria-label="Edit"><x-icon name="edit" /></button>
+                            <x-delete-button :action="route('operations.records.destroy', ['type' => 'verification', 'record' => $item->id])" confirm="Permanently delete this verification finding?" icon="trash" class="ui-icon-btn is-danger" aria-label="Delete" />
                             @endif
                         </div>
                     </td>

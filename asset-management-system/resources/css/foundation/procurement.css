@@ -152,15 +152,24 @@ html[data-look='enterprise'] .consumables-list-heading {
     margin: 2px 0 0;
 }
 
+html[data-look='enterprise'] .consumables-table .ui-table {
+    width: 100%;
+    min-width: 0;
+}
+
 html[data-look='enterprise'] .consumables-table .ui-table th,
 html[data-look='enterprise'] .consumables-table .ui-table td {
-    padding: 10px 13px;
+    padding: 10px 11px;
+}
+
+html[data-look='enterprise'] .consumables-table .ui-col-num {
+    white-space: nowrap;
 }
 
 html[data-look='enterprise'] .consumables-icon-btn {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
 }
 
 html[data-look='enterprise'] .consumables-summary {

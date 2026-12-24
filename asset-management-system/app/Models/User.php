@@ -78,14 +78,20 @@ class User extends Authenticatable
         return false;
     }
 
-    public function dataScope(): string
+    public function dataScope(?string $module = null): string
     {
-        return $this->role?->effectiveDataScope() ?? Role::SCOPE_OWN;
+        if (! $this->role) {
+            return Role::SCOPE_OWN;
+        }
+
+        return $module !== null
+            ? $this->role->effectiveScopeForModule($module)
+            : $this->role->effectiveDataScope();
     }
 
-    public function isDepartmentScoped(): bool
+    public function isDepartmentScoped(?string $module = null): bool
     {
-        return $this->dataScope() === Role::SCOPE_DEPARTMENT;
+        return $this->dataScope($module) === Role::SCOPE_DEPARTMENT;
     }
 
     public function dashboardRoute(): ?string

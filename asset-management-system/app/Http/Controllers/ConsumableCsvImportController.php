@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Consumables\ConsumableCsvImport;
+use App\Actions\Consumables\LinkConsumablePurchase;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\ConsumableItem;
 use App\Models\ConsumableTransaction;
 use App\Models\Location;
 use App\Models\Supplier;
+use App\Support\TextLimits;
 use App\Support\XlsxTemplateBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,6 +33,7 @@ class ConsumableCsvImportController extends Controller
             abort_unless($staged && Storage::disk('local')->exists($staged['path']), 404);
             $preview = $importer->parse(Storage::disk('local')->path($staged['path']));
         }
+
         return view('operations.consumables.import', compact('preview', 'token'));
     }
 
@@ -56,15 +59,15 @@ class ConsumableCsvImportController extends Controller
             guideTitle: 'Consumable Import — Format Guide & Validation Rules',
             columnGuide: [
                 ['column' => 'Item Name', 'required' => 'Required', 'format' => 'Unique consumable name within its Item Type, max 255 chars.', 'example' => 'USB mouse'],
-                ['column' => 'Item Type', 'required' => 'Required', 'format' => 'Case-sensitive! Must match exact capitalization of an active Item listed below.', 'example' => $sampleItem],
-                ['column' => 'Brand', 'required' => 'Optional', 'format' => 'Case-sensitive! Must match exact capitalization of an active Brand listed below, or leave blank.', 'example' => $sampleBrand ?: 'Logitech'],
-                ['column' => 'Description', 'required' => 'Optional', 'format' => 'Optional description, max '.\App\Support\TextLimits::NOTE_MAX.' chars.', 'example' => 'Wired USB mouse'],
+                ['column' => 'Item Type', 'required' => 'Required', 'format' => 'Matched case-insensitively against active Items listed below.', 'example' => $sampleItem],
+                ['column' => 'Brand', 'required' => 'Optional', 'format' => 'Matched case-insensitively against active Brands listed below, or leave blank.', 'example' => $sampleBrand ?: 'Logitech'],
+                ['column' => 'Description', 'required' => 'Optional', 'format' => 'Optional description, max '.TextLimits::NOTE_MAX.' chars.', 'example' => 'Wired USB mouse'],
                 ['column' => 'Unit', 'required' => 'Required', 'format' => 'Unit of measure (e.g. piece, box, pack, cartridge), max 40 chars.', 'example' => 'piece'],
                 ['column' => 'Minimum Stock', 'required' => 'Required', 'format' => 'Whole number 0 to 100,000,000 (triggers low-stock alert).', 'example' => '5'],
                 ['column' => 'Opening Quantity', 'required' => 'Required', 'format' => 'Whole number 0 to 100,000,000. If > 0, Unit Cost, Supplier & Received Date are required.', 'example' => '20'],
                 ['column' => 'Unit Cost', 'required' => 'Conditional', 'format' => 'Required if Opening Quantity > 0. Non-negative number with up to 2 decimals.', 'example' => '8.50'],
-                ['column' => 'Storage Location', 'required' => 'Optional', 'format' => 'Case-sensitive! Must match exact capitalization of an active Location listed below, or leave blank.', 'example' => $sampleLocation ?: 'Main Store'],
-                ['column' => 'Supplier', 'required' => 'Conditional', 'format' => 'Required if Opening Quantity > 0. Case-sensitive for existing active Suppliers (cannot be inactive).', 'example' => $sampleSupplier],
+                ['column' => 'Storage Location', 'required' => 'Optional', 'format' => 'Matched case-insensitively against active Locations listed below, or leave blank.', 'example' => $sampleLocation ?: 'Main Store'],
+                ['column' => 'Supplier', 'required' => 'Conditional', 'format' => 'Required if Opening Quantity > 0. Matched case-insensitively against active Suppliers (inactive suppliers are rejected).', 'example' => $sampleSupplier],
                 ['column' => 'Purchase Reference', 'required' => 'Optional', 'format' => 'Optional voucher / PO reference, max 255 chars.', 'example' => 'CONS-2026-001'],
                 ['column' => 'Received Date', 'required' => 'Conditional', 'format' => 'Required if Opening Quantity > 0. Valid YYYY-MM-DD date; cannot be in the future.', 'example' => today()->toDateString()],
             ],
@@ -110,7 +113,7 @@ class ConsumableCsvImportController extends Controller
                     'unit_cost' => $data['unit_cost'], 'storage_location_id' => $data['storage_location_id'], 'is_active' => true,
                 ]);
                 if ((int) $data['opening_quantity'] > 0) {
-                    $purchase = app(\App\Actions\Consumables\LinkConsumablePurchase::class)->handle($item, [
+                    $purchase = app(LinkConsumablePurchase::class)->handle($item, [
                         'quantity' => $data['opening_quantity'], 'unit_cost' => $data['unit_cost'],
                         'supplier' => $data['supplier'], 'reference' => $data['reference'], 'occurred_at' => $data['received_at'],
                     ], $request->user()->id);
@@ -128,12 +131,14 @@ class ConsumableCsvImportController extends Controller
         });
         Storage::disk('local')->delete($staged['path']);
         $request->session()->forget('consumable_csv_imports.'.$data['token']);
+
         return to_route('operations.consumables.index')->with('status', count($parsed['rows']).' consumable items imported. Opening quantities were recorded as Stock In transactions.');
     }
 
     private function staged(Request $request, string $token): ?array
     {
         $staged = $request->session()->get('consumable_csv_imports.'.$token);
+
         return is_array($staged) && ($staged['user_id'] ?? null) === $request->user()->id ? $staged : null;
     }
 }

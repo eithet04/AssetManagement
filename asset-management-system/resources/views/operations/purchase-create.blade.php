@@ -93,7 +93,7 @@
                                                 <td class="purchase-entry-num-cell"><x-form.field scope="purchase-create" :name="'items['.$index.'][quantity]'" label="Quantity" type="text" inputmode="numeric" pattern="[1-9][0-9]*" autocomplete="off" data-positive-int data-max="1000" :value="$item['quantity'] ?? 1" required data-field="quantity" /></td>
                                                 <td class="purchase-entry-num-cell"><x-form.field scope="purchase-create" :name="'items['.$index.'][purchase_cost]'" label="Unit price" type="text" inputmode="decimal" autocomplete="off" data-positive-decimal data-max="9999999999.99" :value="$item['purchase_cost'] ?? ''" placeholder="Enter price" required data-field="purchase_cost" /></td>
                                                 <td class="purchase-entry-line-total"><output data-item-subtotal>0</output></td>
-                                                <td class="purchase-entry-action-cell"><button class="ui-btn ui-btn-ghost ui-btn-sm purchase-entry-remove" type="button" data-purchase-remove aria-label="Remove item {{ $loop->iteration }}" title="Remove item"><x-icon name="disposals" /></button></td>
+                                                <td class="purchase-entry-action-cell"><button class="ui-btn ui-btn-ghost ui-btn-sm purchase-entry-remove" type="button" data-purchase-remove aria-label="Remove item {{ $loop->iteration }}" title="Remove item"><x-icon name="trash" /></button></td>
                                             </tr>
                                         @endforeach
                                     </tbody>
@@ -200,7 +200,7 @@
         <td class="purchase-entry-num-cell"><div class="ui-field"><label class="ui-label">Quantity <span class="ui-required">*</span></label><input class="ui-control" type="text" inputmode="numeric" pattern="[1-9][0-9]*" autocomplete="off" data-positive-int data-field="quantity" data-max="1000" value="1" required></div></td>
         <td class="purchase-entry-num-cell"><div class="ui-field"><label class="ui-label">Unit price <span class="ui-required">*</span></label><input class="ui-control" type="text" inputmode="decimal" autocomplete="off" data-positive-decimal data-field="purchase_cost" data-max="9999999999.99" placeholder="Enter price" required></div></td>
         <td class="purchase-entry-line-total"><output data-item-subtotal>0</output></td>
-        <td class="purchase-entry-action-cell"><button class="ui-btn ui-btn-ghost ui-btn-sm purchase-entry-remove" type="button" data-purchase-remove aria-label="Remove item" title="Remove item"><x-icon name="disposals" /></button></td>
+        <td class="purchase-entry-action-cell"><button class="ui-btn ui-btn-ghost ui-btn-sm purchase-entry-remove" type="button" data-purchase-remove aria-label="Remove item" title="Remove item"><x-icon name="trash" /></button></td>
     </tr>
 </template>
 

@@ -59,9 +59,9 @@ class PolishTest extends TestCase
             ->assertSeeText('Go to my dashboard');
     }
 
-    public function test_department_manager_without_a_department_can_open_manager_dashboard(): void
+    public function test_manager_without_a_department_can_open_manager_dashboard(): void
     {
-        $manager = $this->createUserWithRole(User::ROLE_DEPARTMENT_MANAGER);
+        $manager = $this->createUserWithRole(User::ROLE_MANAGER);
 
         $this->actingAs($manager)->get(route('manager.dashboard'))
             ->assertOk()
@@ -115,7 +115,7 @@ class PolishTest extends TestCase
         ]));
 
         $this->actingAs($admin)->post(route('admin.assets.import'), ['csv_file' => $file])
-            ->assertSessionHas('status', 'Imported 2 assets from CSV.');
+            ->assertSessionHas('status', 'Imported 2 assets.');
 
         $this->assertSame(['brand' => 'Lenovo', 'model' => 'ThinkPad E14'], Asset::query()->where('asset_code', 'AST-BM-1')->firstOrFail()->only('brand', 'model'));
         $this->assertSame(['brand' => null, 'model' => null], Asset::query()->where('asset_code', 'AST-BM-2')->firstOrFail()->only('brand', 'model'));

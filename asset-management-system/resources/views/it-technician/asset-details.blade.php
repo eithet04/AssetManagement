@@ -30,7 +30,7 @@
             <dl class="ui-details">
                 <div><dt>Current condition</dt><dd><x-badge :status="$asset->condition" /></dd></div>
                 <div><dt>Current status</dt><dd><x-badge :status="$asset->display_status" /></dd></div>
-                <div><dt>Last inspection</dt><dd>{{ $lastInspection?->occurred_at?->format('M j, Y H:i') ?? 'No inspection recorded' }}</dd></div>
+                <div><dt>Last inspection</dt><dd>{{ $lastInspection?->occurred_at?->format('M j, Y') ?? 'No inspection recorded' }}</dd></div>
                 <div><dt>Last technical note</dt><dd>{{ $lastInspection?->details['technical_notes'] ?? '—' }}</dd></div>
             </dl>
         </x-card>
@@ -56,7 +56,7 @@
                 <tbody>
                     @forelse ($historyRows as $history)
                         <tr>
-                            <td>{{ $history['date']?->format('M j, Y H:i') }}</td>
+                            <td>{{ $history['date']?->format('M j, Y') }}</td>
                             <td>{{ ucwords($history['event']) }}</td>
                             <td>{{ is_array($history['details']) ? implode(' · ', $history['details']) : $history['details'] }}</td>
                             <td>{{ $history['user'] ?? '—' }}</td>

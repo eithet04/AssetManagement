@@ -5,8 +5,8 @@ namespace Tests\Feature;
 use App\Models\Asset;
 use App\Models\Category;
 use App\Models\CompanySetting;
+use App\Models\Department;
 use App\Models\Employee;
-use App\Models\Location;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\ActivityText;
@@ -29,7 +29,7 @@ class UiRefreshTest extends TestCase
             'operations.assignments' => 'Asset operations',
             'operations.purchases' => 'Purchases',
             'operations.reports' => 'Reports',
-            'admin.users' => 'Users',
+            'admin.users' => 'Employees',
         ] as $route => $title) {
             $this->actingAs($admin)->get(route($route))
                 ->assertOk()
@@ -113,25 +113,24 @@ class UiRefreshTest extends TestCase
             $html = $this->actingAs($user)->get(route('operations.'.$section))->assertOk()->getContent();
             $this->assertSame(2, substr_count($html, 'data-dialog-open="'.$dialog.'"'), "The empty {$section} list should repeat its main button.");
         }
-        // Transfers is a tab now: page button, tab button and the empty-list button.
+        // Transfers tab button and empty-list action button.
         $html = $this->actingAs($admin)->get(route('operations.assignments'))->assertOk()->getContent();
-        $this->assertSame(3, substr_count($html, 'data-dialog-open="transfer-asset"'));
+        $this->assertSame(2, substr_count($html, 'data-dialog-open="transfer-asset"'));
     }
 
     public function test_employee_request_and_return_forms_open_in_dialogs(): void
     {
         $employee = $this->createUserWithRole(User::ROLE_EMPLOYEE);
 
-        $this->actingAs($employee)->get(route('employee.dashboard'))
+        $this->actingAs($employee)->get(route('employee.requests'))
             ->assertOk()
             ->assertSee('<dialog class="ui-dialog', false)
-            ->assertSee('id="asset-request"', false)
-            ->assertSee('id="employee-return"', false)
-            ->assertSee('data-dialog-open="asset-request"', false);
+            ->assertSee('id="new-request"', false)
+            ->assertSee('data-dialog-open="new-request"', false);
 
         $this->actingAs($employee)->followingRedirects()
-            ->from(route('employee.dashboard'))
-            ->post(route('employee.requests.store'), ['_dialog' => 'asset-request', 'requested_asset' => '', 'business_reason' => 'short'])
+            ->from(route('employee.requests'))
+            ->post(route('employee.requests.store'), ['_dialog' => 'new-request', 'requested_asset' => '', 'business_reason' => 'short'])
             ->assertOk()
             ->assertSee('data-open-on-load', false);
     }
@@ -142,29 +141,28 @@ class UiRefreshTest extends TestCase
             $user = $this->createUserWithRole($role);
 
             $page = $this->actingAs($user)->get(route('account'))->assertOk()
-                ->assertSee('<h1 class="ui-page-title">My profile</h1>', false)
+                ->assertSee('<title>My profile · Axora</title>', false)
                 ->assertSee('data-user-menu', false)
                 ->assertSee('Sign out')
                 ->assertDontSee('app-sidebar-foot', false);
 
             in_array($role, [User::ROLE_IT_TECHNICIAN, User::ROLE_MANAGEMENT_VIEWER, User::ROLE_ASSET_CONTROLLER], true)
                 ? $page->assertSee('Save profile')
-                : $page->assertDontSee('Save profile')->assertSee('An administrator manages your account.');
+                : $page->assertDontSee('Save profile')->assertSeeText('Personal information');
         }
     }
 
-    public function test_read_only_profile_shows_the_users_assigned_location(): void
+    public function test_read_only_profile_shows_the_users_account_details(): void
     {
         $user = $this->createUserWithRole(User::ROLE_EMPLOYEE);
-        $location = Location::query()->create(['name' => 'Main office']);
-        Employee::createForUser($user)->update(['location_id' => $location->id]);
+        $department = Department::query()->create(['code' => 'OPS', 'name' => 'Operations']);
+        Employee::createForUser($user)->update(['department_id' => $department->id]);
 
         $this->actingAs($user)->get(route('account'))
             ->assertOk()
             ->assertSeeText('Personal information')
-            ->assertSeeText('Location')
-            ->assertSeeText('Main office')
-            ->assertDontSee('<dt>Department</dt>', false);
+            ->assertSeeText('Department')
+            ->assertSeeText('Operations');
     }
 
     public function test_the_bell_shows_unread_notifications(): void

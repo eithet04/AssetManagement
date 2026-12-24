@@ -99,7 +99,7 @@
                             <span class="sr-only">Edit</span>
                         </button>
                         @if ($user->is_active && $user->isNot(auth()->user()))
-                            <x-delete-button :action="route('admin.users.destroy', $user)" label="Deactivate" title="Deactivate this employee?" icon="close" aria-label="Deactivate employee" class="users-action-icon is-danger"
+                            <x-delete-button :action="route('admin.users.destroy', $user)" label="Deactivate" title="Deactivate this employee?" icon="ban" aria-label="Deactivate employee" class="users-action-icon is-danger"
                                 :confirm="'Deactivate '.$user->name.'? They will no longer be able to sign in. Their records are kept, and you can reactivate them later with Edit.'" />
                         @endif
                     </div>
@@ -112,7 +112,7 @@
 </x-table>
 
 <x-dialog id="import-employees" title="Import employees" size="md" :open="$reopenImport">
-    <form method="POST" action="{{ route('admin.users.import') }}" enctype="multipart/form-data" class="users-import-form">
+    <form method="POST" action="{{ route('admin.users.import.preview') }}" enctype="multipart/form-data" class="users-import-form">
         @csrf
         <input type="hidden" name="_dialog" value="import-employees">
         <input type="hidden" name="_form_modal" value="1">
@@ -149,7 +149,7 @@
         <div class="ui-form-actions">
             <a class="ui-btn ui-btn-ghost" href="{{ route('admin.users.import-template') }}"><x-icon name="download" /> Template</a>
             <button class="ui-btn ui-btn-secondary" type="button" data-dialog-close>Cancel</button>
-            <button class="ui-btn ui-btn-primary" type="submit">Import employees</button>
+            <button class="ui-btn ui-btn-primary" type="submit">Preview import</button>
         </div>
     </form>
 </x-dialog>

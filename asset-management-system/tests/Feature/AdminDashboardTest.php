@@ -43,7 +43,7 @@ class AdminDashboardTest extends TestCase
             ->assertDontSeeText('Warranty expiry')
             ->assertSeeText('Condition')
             ->assertSeeText('Export PDF')
-            ->assertSeeText('Import CSV');
+            ->assertSeeText('Import');
     }
 
     public function test_dashboard_greeting_uses_yangon_local_time(): void
@@ -100,7 +100,7 @@ class AdminDashboardTest extends TestCase
 
         $response->assertOk()
             ->assertSeeText('Total assets')
-            ->assertSeeText('Open asset register')
+            ->assertSeeText('Asset register')
             ->assertSeeText('Available')
             ->assertSeeText('Assigned')
             ->assertSeeText('Under maintenance')
@@ -299,13 +299,13 @@ class AdminDashboardTest extends TestCase
         $file = UploadedFile::fake()->createWithContent('assets.csv', implode("\r\n", [
             'Asset,Asset code,Item,Serial number,Location,Purchase Date,Purchase Cost,Condition,Status',
             'Lenovo IDEAPAD Slim 1,AST-1001,Laptop,SN-111111,Head Office,2025-03-05,500.50,Good,Available',
-            'Office laptop,AST-1002,LAPTOP,,,,650,Under maintenance,Available',
+            'Office laptop,AST-1002,Laptop,,,,650,Under maintenance,Available',
         ]));
 
         $response = $this->actingAs($admin)->post(route('admin.assets.import'), ['csv_file' => $file]);
 
         $response->assertRedirect(route('operations.assets'))
-            ->assertSessionHas('status', 'Imported 2 assets from CSV.');
+            ->assertSessionHas('status', 'Imported 2 assets.');
         $this->assertDatabaseHas('assets', [
             'asset_code' => 'AST-1001',
             'category_id' => $category->id,
@@ -395,9 +395,20 @@ class AdminDashboardTest extends TestCase
 
         $response->assertOk()
             ->assertSeeText('Row 2: The Purchase date field must be a valid date.')
-            ->assertSeeText('Row 2: The Purchase cost field must be at least 0.')
-            ->assertSeeText('Row 2: The selected Condition is invalid.');
+            ->assertSeeText('Row 2: The Purchase cost field must be greater than 0.');
         $this->assertDatabaseMissing('assets', ['asset_code' => 'AST-BAD-DATA']);
+
+        $conditionFile = UploadedFile::fake()->createWithContent('assets-bad-condition.csv', implode("\r\n", [
+            'Asset,Asset code,Item,Serial number,Location,Purchase Date,Purchase Cost,Condition,Status',
+            'Faulty laptop,AST-BAD-COND,Laptop,SN-BAD-COND,,2025-03-05,200,Excellent,Available',
+        ]));
+        $this->followingRedirects()
+            ->actingAs($admin)
+            ->from(route('operations.assets'))
+            ->post(route('admin.assets.import'), ['csv_file' => $conditionFile])
+            ->assertOk()
+            ->assertSeeText('Row 2: Condition must be Good, Fair, Damaged, or Under maintenance.');
+        $this->assertDatabaseMissing('assets', ['asset_code' => 'AST-BAD-COND']);
         $this->assertDatabaseCount('asset_activities', 0);
     }
 

@@ -1,12 +1,14 @@
 @php
     $canDispose = in_array($role, ['admin', 'asset_controller'], true);
     $activeDisposalMethodOptions = ($disposalMethods ?? collect())->where('is_active', true)->pluck('name', 'id')->all();
+    $activeDisposalReasonOptions = ($disposalReasons ?? collect())->where('is_active', true)->pluck('name', 'id')->all();
 @endphp
 
 <x-page-header :title="$pageTitle">
     @if ($canDispose)
         <x-slot:actions>
-            <a class="ui-btn ui-btn-secondary" href="{{ route('operations.disposal-methods') }}"><x-icon name="settings" /> Disposal methods</a>
+            <a class="ui-btn ui-btn-secondary" href="{{ route('operations.disposal-reasons') }}"><x-icon name="file-text" /> Disposal reasons</a>
+            <a class="ui-btn ui-btn-secondary" href="{{ route('operations.disposal-methods') }}"><x-icon name="sliders" /> Disposal methods</a>
             <button class="ui-btn ui-btn-primary" type="button" data-dialog-open="record-disposal"><x-icon name="plus" /> Record disposal</button>
         </x-slot:actions>
     @endif
@@ -34,7 +36,12 @@
                     <span class="ui-cell-main">{{ $disposal->asset?->name }}</span>
                     <span class="ui-cell-sub ui-code">{{ $disposal->asset?->asset_code }}</span>
                 </td>
-                <td>{{ $disposal->reason }}</td>
+                <td>
+                    <span class="ui-cell-main">{{ $disposal->reason_label }}</span>
+                    @if ($disposal->remarks)
+                        <span class="ui-cell-sub">{{ $disposal->remarks }}</span>
+                    @endif
+                </td>
                 <td>{{ $disposal->method_label }}</td>
                 <td>{{ $disposal->disposed_at?->format('M j, Y') ?? '—' }}</td>
                 <td>{{ $disposal->performedBy?->name ?? $disposal->reviewedBy?->name ?? '—' }}</td>
@@ -54,7 +61,7 @@
                                 label="Delete"
                                 title="Soft-delete this disposal?"
                                 confirm="The disposal is removed from current totals, but its original record remains in audit history."
-                                icon="disposals"
+                                icon="trash"
                                 class="ui-icon-btn is-danger"
                                 aria-label="Delete"
                             />
@@ -84,10 +91,12 @@
                     <strong>{{ $disposal->asset?->asset_code }} · {{ $disposal->asset?->name }}</strong>
                 </div>
             </div>
+            @php($editReasonOptions = $activeDisposalReasonOptions + ($disposal->disposalReason ? [$disposal->disposal_reason_id => $disposal->disposalReason->name] : []))
             @php($editMethodOptions = $activeDisposalMethodOptions + ($disposal->disposalMethod ? [$disposal->disposal_method_id => $disposal->disposalMethod->name] : []))
+            <x-form.field :scope="$scope" name="disposal_reason_id" label="Disposal reason" type="select" :options="$editReasonOptions" :value="$disposal->disposal_reason_id" placeholder="Select reason" required />
             <x-form.field :scope="$scope" name="disposal_method_id" label="Disposal method" type="select" :options="$editMethodOptions" :value="$disposal->disposal_method_id" required />
-            <x-form.field :scope="$scope" name="disposed_at" label="Disposal date" type="date" :value="$disposal->disposed_at?->format('Y-m-d')" required />
-            <x-form.field :scope="$scope" name="reason" label="Disposal reason" type="textarea" rows="2" placeholder="Enter reason for disposal" :value="$disposal->reason" required maxlength="5000" :wide="true" />
+            <x-form.field :scope="$scope" name="disposed_at" label="Disposal date" type="date" :value="$disposal->disposed_at?->format('Y-m-d')" required :wide="true" />
+            <x-form.field :scope="$scope" name="remarks" label="Remarks" type="textarea" rows="2" placeholder="Optional details about this disposal" :value="$disposal->remarks ?? ($disposal->disposal_reason_id ? null : $disposal->reason)" :wide="true" />
         </x-dialog-form>
     @endforeach
 
@@ -103,9 +112,10 @@
             :wide="true"
             data-searchable
         />
+        <x-form.field scope="record-disposal" name="disposal_reason_id" label="Disposal reason" type="select" :options="$activeDisposalReasonOptions" placeholder="Select reason" required />
         <x-form.field scope="record-disposal" name="disposal_method_id" label="Disposal method" type="select" :options="$activeDisposalMethodOptions" placeholder="Select method" required />
-        <x-form.field scope="record-disposal" name="disposed_at" label="Disposal date" type="date" :value="now()->toDateString()" required />
-        <x-form.field scope="record-disposal" name="reason" label="Disposal reason" type="textarea" rows="2" placeholder="Enter reason for disposal" required maxlength="5000" :wide="true" />
+        <x-form.field scope="record-disposal" name="disposed_at" label="Disposal date" type="date" :value="now()->toDateString()" required :wide="true" />
+        <x-form.field scope="record-disposal" name="remarks" label="Remarks" type="textarea" rows="2" placeholder="Optional details about this disposal" :wide="true" />
         <label class="disposal-confirm-check ui-field-full">
             <input type="checkbox" name="confirm" value="1" required>
             <span>I confirm this asset is being permanently disposed of.</span>

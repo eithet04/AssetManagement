@@ -169,7 +169,7 @@ class TwoFactorLoginTest extends TestCase
     private function sentCode(User $user, bool $last = false): string
     {
         $sent = Notification::sent($user, LoginCodeNotification::class);
-        $this->assertNotEmpty($sent, "No email sign-in code was sent.");
+        $this->assertNotEmpty($sent, 'No email sign-in code was sent.');
 
         return ($last ? $sent->last() : $sent->first())->code;
     }

@@ -61,13 +61,6 @@
                             >
                                 <x-icon name="edit" />
                             </button>
-                            <x-delete-button
-                                :action="route('admin.categories.destroy', $category)"
-                                confirm="Delete this item from active use? Existing asset records will be retained."
-                                icon="disposals"
-                                class="ui-icon-btn is-danger"
-                                aria-label="Delete"
-                            />
                         </div>
                     </td>
                 </tr>

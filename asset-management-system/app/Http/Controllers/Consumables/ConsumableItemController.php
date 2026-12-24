@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Consumables;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Consumables\SaveConsumableItemRequest;
 use App\Models\AssetPurchaseRecord;
 use App\Models\Brand;
 use App\Models\Category;
@@ -12,15 +13,17 @@ use App\Models\ConsumableTransaction;
 use App\Models\Employee;
 use App\Models\Location;
 use App\Models\User;
+use App\Services\Consumables\ConsumableInventoryService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ConsumableItemController extends Controller
 {
+    public function __construct(private readonly ConsumableInventoryService $inventory) {}
+
     public function index(Request $request): View
     {
         abort_unless($request->user()->hasAnyPermission(['consumables.view', 'consumables.manage']), 403);
@@ -113,28 +116,17 @@ class ConsumableItemController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(SaveConsumableItemRequest $request): RedirectResponse
     {
-        abort_unless($request->user()->hasPermission('consumables.manage'), 403);
-        $data = $this->validateItemData($request);
-        $item = ConsumableItem::query()->create([...$data, 'current_stock' => 0, 'is_active' => true]);
+        $item = $this->inventory->createItem($request->validated());
 
         return to_route('operations.consumables.index', ['q' => $item->name, 'purchase' => $request->input('purchase')])
             ->with('status', 'Item created. Use Stock in on its row to record the first delivery.');
     }
 
-    public function update(Request $request, ConsumableItem $consumable): RedirectResponse
+    public function update(SaveConsumableItemRequest $request, ConsumableItem $consumable): RedirectResponse
     {
-        abort_unless($request->user()->hasPermission('consumables.manage'), 403);
-        $data = $this->validateItemData($request);
-        if ($consumable->transactions()->exists()) {
-            foreach (['item_id', 'brand_id', 'unit_of_measure'] as $field) {
-                if (array_key_exists($field, $data) && (string) ($data[$field] ?? '') !== (string) ($consumable->{$field} ?? '')) {
-                    throw ValidationException::withMessages([$field => 'An item with stock history must retain its Item, brand, and unit. Create another inventory entry.']);
-                }
-            }
-        }
-        $consumable->update($data);
+        $this->inventory->updateItem($consumable, $request->validated());
 
         return back()->with('status', 'Consumable item updated.');
     }
@@ -142,23 +134,8 @@ class ConsumableItemController extends Controller
     public function status(Request $request, ConsumableItem $consumable): RedirectResponse
     {
         abort_unless($request->user()->hasPermission('consumables.manage'), 403);
-        $consumable->update(['is_active' => ! $consumable->is_active]);
+        $isActive = $this->inventory->toggleStatus($consumable);
 
-        return back()->with('status', $consumable->is_active ? 'Item activated.' : 'Item deactivated.');
-    }
-
-    private function validateItemData(Request $request): array
-    {
-        return $request->validate([
-            'item_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('is_active', true)],
-            'name' => [Rule::requiredIf(! $request->filled('item_id')), 'string', 'max:255'],
-            'category_id' => [Rule::requiredIf(! $request->filled('item_id')), 'nullable', 'integer', 'exists:items,id'],
-            'brand_id' => ['nullable', 'integer', 'exists:brands,id'],
-            'description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
-            'unit_of_measure' => ['required', 'string', 'max:40'],
-            'minimum_stock' => ['required', 'integer', 'min:0', 'max:100000000'],
-            'unit_cost' => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
-            'storage_location_id' => ['nullable', 'integer', 'exists:locations,id'],
-        ]);
+        return back()->with('status', $isActive ? 'Item activated.' : 'Item deactivated.');
     }
 }

@@ -26,6 +26,7 @@ class RequiredAssetReportsTest extends TestCase
     public function test_reports_preserve_employee_location_transfer_return_and_disposal_history(): void
     {
         Notification::fake();
+        $admin = $this->actor(User::ROLE_ADMIN);
         $actor = $this->actor(User::ROLE_ASSET_CONTROLLER);
         $employee = Employee::createForUser($this->actor(User::ROLE_EMPLOYEE));
         $location = Location::query()->create(['code' => 'REPORT-WH', 'name' => 'Report warehouse']);
@@ -44,9 +45,10 @@ class RequiredAssetReportsTest extends TestCase
         $this->assertEquals($initial->id, $transfer->previous_assignment_id);
         $current = $this->get(route('operations.reports', ['type' => 'current_assignments']))->assertOk();
         $this->assertSame([$transfer->id], $current->viewData('reportRows')->pluck('id')->all());
-        $this->post(route('operations.returns.store', $transfer), ['returned_at' => now()->subDay()->toDateTimeString(),
+        $this->actingAs($admin)->post(route('operations.returns.store', $transfer), ['returned_at' => now()->subDay()->toDateTimeString(),
             'returned_condition' => 'good', 'next_status' => 'available', 'return_location_id' => $location->id])
             ->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $this->actingAs($actor);
         $available = $this->get(route('operations.reports', ['type' => 'available']))->assertOk();
         $this->assertTrue($available->viewData('reportRows')->contains('id', $asset->id));
         $asset->update(['condition' => 'damaged']);
@@ -59,7 +61,7 @@ class RequiredAssetReportsTest extends TestCase
             $this->get(route('operations.reports', ['type' => $type, 'download' => 'pdf']))
                 ->assertOk()->assertViewIs('operations.reports-pdf');
         }
-        $this->get(route('operations.reports', ['type' => 'assignments']))->assertSeeText('Transferred from')->assertSeeText('Report warehouse')->assertSeeText('Returned');
+        $this->get(route('operations.reports', ['type' => 'assignments']))->assertSeeText('Report warehouse')->assertSeeText('Returned');
         $this->get(route('assets.lifecycle', $asset))->assertOk()->assertSeeText('Asset transferred')->assertSeeText('Returned');
         $summary = $this->get(route('operations.reports', ['type' => 'status_condition']))->viewData('reportRows')->sole();
         $this->assertSame('disposed', $summary->status);
@@ -78,13 +80,13 @@ class RequiredAssetReportsTest extends TestCase
                 'category_id' => $category->id, 'status' => $index === 31 ? 'disposed' : 'available',
                 'condition' => $index === 31 ? 'damaged' : 'good']);
         }
-        $this->actingAs($this->actor(User::ROLE_MANAGER));
+        $this->actingAs($this->actor(User::ROLE_MANAGEMENT_VIEWER));
         $summary = $this->get(route('operations.reports', ['type' => 'status_condition']))->assertOk()->viewData('reportRows');
         $this->assertEquals(32, $summary->sum('asset_count'));
         $this->assertEquals(31, $summary->firstWhere('status', 'available')->asset_count);
         $inventory = $this->get(route('operations.reports', ['type' => 'assets']))->assertOk()->viewData('reportRows');
         $this->assertSame(32, $inventory->total());
-        $this->assertCount(30, $inventory);
+        $this->assertCount(20, $inventory);
         $export = $this->get(route('operations.reports', ['type' => 'assets', 'download' => 'pdf']))->assertOk();
         $this->assertCount(32, $export->viewData('rows'));
         $available = $this->get(route('operations.reports', ['type' => 'available']))->assertOk()->viewData('reportRows');

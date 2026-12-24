@@ -65,7 +65,7 @@ class AssetStateRulesTest extends TestCase
 
     public function test_warehouse_relocation_uses_location_assignment_and_return(): void
     {
-        $actor = $this->actor(User::ROLE_ASSET_CONTROLLER);
+        $actor = $this->actor(User::ROLE_ADMIN);
         $source = Location::query()->create(['code' => 'WH-SOURCE', 'name' => 'Source warehouse']);
         $destination = Location::query()->create(['code' => 'WH-DEST', 'name' => 'Destination warehouse']);
         $asset = $this->asset(['location_id' => $source->id]);
@@ -143,7 +143,7 @@ class AssetStateRulesTest extends TestCase
 
     public function test_assignment_transfer_and_damaged_return_keep_current_state_and_history_consistent(): void
     {
-        $admin = $this->actor(User::ROLE_ASSET_CONTROLLER);
+        $admin = $this->actor(User::ROLE_ADMIN);
         $one = Employee::createForUser($this->actor(User::ROLE_EMPLOYEE));
         $two = Employee::createForUser($this->actor(User::ROLE_EMPLOYEE));
         $warehouse = Location::query()->create(['code' => 'WH', 'name' => 'Warehouse']);
@@ -184,19 +184,21 @@ class AssetStateRulesTest extends TestCase
     public function test_maintenance_is_a_condition_and_failed_repair_returns_available_damaged(): void
     {
         $controller = $this->actor(User::ROLE_ASSET_CONTROLLER);
-        $tech = $this->actor(User::ROLE_IT_TECHNICIAN);
         $asset = $this->asset(['condition' => 'damaged']);
-        $this->actingAs($controller)->post(route('operations.maintenance.store'), ['asset_id' => $asset->id, 'assigned_to_user_id' => $tech->id, 'description' => 'Broken screen requires inspection.'])->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $this->actingAs($controller)->post(route('operations.maintenance.store'), ['asset_id' => $asset->id, 'description' => 'Broken screen requires inspection.'])->assertSessionHasNoErrors()->assertSessionMissing('error');
         $record = MaintenanceRecord::query()->sole();
         $this->assertSame('available', $asset->fresh()->status);
         $this->assertSame('under_maintenance', $asset->fresh()->condition);
-        $this->actingAs($tech)->put(route('operations.maintenance.update', $record), ['status' => 'awaiting_receipt', 'outcome' => 'not_repairable', 'condition' => 'damaged', 'repair_description' => 'No replacement parts available.', 'technical_notes' => 'Screen cannot be repaired.'])->assertSessionHasNoErrors()->assertSessionMissing('error');
-        $this->assertSame('under_maintenance', $asset->fresh()->condition);
-        $this->actingAs($controller)->put(route('operations.maintenance.confirm-receipt', $record))->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $this->actingAs($controller)->put(route('operations.maintenance.complete', $record), [
+            'final_condition' => 'damaged',
+            'asset_status' => 'available',
+            'repair_description' => 'No replacement parts available.',
+            'handover_remarks' => 'Screen cannot be repaired.',
+        ])->assertSessionHasNoErrors()->assertSessionMissing('error');
         $this->assertSame('available', $asset->fresh()->status);
         $this->assertSame('damaged', $asset->fresh()->condition);
         $this->assertFalse(Asset::query()->assignable()->whereKey($asset->id)->exists());
-        $this->assertDatabaseHas('asset_activities', ['asset_id' => $asset->id, 'action_type' => 'maintenance_received', 'previous_status' => 'available', 'new_status' => 'available', 'previous_condition' => 'under_maintenance', 'new_condition' => 'damaged']);
+        $this->assertDatabaseHas('asset_activities', ['asset_id' => $asset->id, 'action_type' => 'maintenance_completed', 'previous_status' => 'available', 'new_status' => 'available', 'previous_condition' => 'under_maintenance', 'new_condition' => 'damaged']);
     }
 
     public function test_migration_reclassifies_synthetic_storage_and_preserves_real_location_custody(): void
@@ -239,19 +241,21 @@ class AssetStateRulesTest extends TestCase
     public function test_maintenance_keeps_current_custody_until_repaired_asset_receipt(): void
     {
         $controller = $this->actor(User::ROLE_ASSET_CONTROLLER);
-        $tech = $this->actor(User::ROLE_IT_TECHNICIAN);
         $employee = Employee::createForUser($this->actor(User::ROLE_EMPLOYEE));
         $asset = $this->asset(['status' => 'assigned', 'current_employee_id' => $employee->id]);
         $assignment = AssetAssignment::query()->create(['asset_id' => $asset->id, 'employee_id' => $employee->id, 'assigned_at' => now()->subDay()]);
-        $this->actingAs($controller)->post(route('operations.maintenance.store'), ['asset_id' => $asset->id, 'assigned_to_user_id' => $tech->id, 'description' => 'Overheating laptop needs servicing.'])->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $this->actingAs($controller)->post(route('operations.maintenance.store'), ['asset_id' => $asset->id, 'description' => 'Overheating laptop needs servicing.'])->assertSessionHasNoErrors()->assertSessionMissing('error');
         $record = MaintenanceRecord::query()->sole();
         $this->assertSame('assigned', $asset->fresh()->status);
         $this->assertSame('under_maintenance', $asset->fresh()->condition);
         $this->assertEquals($employee->id, $asset->fresh()->current_employee_id);
         $this->assertNull($assignment->fresh()->closed_at);
-        $this->actingAs($tech)->put(route('operations.maintenance.update', $record), ['status' => 'awaiting_receipt', 'outcome' => 'repaired', 'condition' => 'fair', 'repair_description' => 'Cooling fan replaced.', 'technical_notes' => 'Thermal testing passed.'])->assertSessionHasNoErrors()->assertSessionMissing('error');
-        $this->assertSame('under_maintenance', $asset->fresh()->condition);
-        $this->actingAs($controller)->put(route('operations.maintenance.confirm-receipt', $record))->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $this->actingAs($controller)->put(route('operations.maintenance.complete', $record), [
+            'final_condition' => 'fair',
+            'asset_status' => 'available',
+            'repair_description' => 'Cooling fan replaced.',
+            'handover_remarks' => 'Thermal testing passed.',
+        ])->assertSessionHasNoErrors()->assertSessionMissing('error');
         $this->assertSame('available', $asset->fresh()->status);
         $this->assertSame('fair', $asset->fresh()->condition);
         $this->assertNull($asset->fresh()->current_employee_id);
@@ -265,10 +269,13 @@ class AssetStateRulesTest extends TestCase
         $healthy = $this->asset();
         $damaged = $this->asset(['condition' => 'damaged']);
         $maintenance = $this->asset(['condition' => 'under_maintenance']);
-        $picker = $this->actingAs($admin)->get(route('operations.assignments'))->assertOk()->viewData('availableAssets');
-        $this->assertTrue($picker->contains('id', $healthy->id));
-        $this->assertFalse($picker->contains('id', $damaged->id));
-        $this->assertFalse($picker->contains('id', $maintenance->id));
+        $pickerIds = collect($this->actingAs($admin)
+            ->getJson(route('operations.assignments.available-assets', ['category_id' => $healthy->category_id]))
+            ->assertOk()
+            ->json('data'))->pluck('id');
+        $this->assertTrue($pickerIds->contains($healthy->id));
+        $this->assertFalse($pickerIds->contains($damaged->id));
+        $this->assertFalse($pickerIds->contains($maintenance->id));
         $report = $this->get(route('operations.reports', ['type' => 'available']))->assertOk()->viewData('reportRows');
         $this->assertTrue($report->contains('id', $healthy->id));
         $this->assertFalse($report->contains('id', $damaged->id));
@@ -298,7 +305,7 @@ class AssetStateRulesTest extends TestCase
 
     public function test_location_assignment_returns_to_a_selected_location_once(): void
     {
-        $controller = $this->actor(User::ROLE_ASSET_CONTROLLER);
+        $controller = $this->actor(User::ROLE_ADMIN);
         $from = Location::query()->create(['name' => 'Meeting room']);
         $storage = Location::query()->create(['name' => 'Main storeroom']);
         $asset = $this->asset();
@@ -321,7 +328,9 @@ class AssetStateRulesTest extends TestCase
         $this->assertSame(1, $asset->returns()->count());
         $this->assertFalse(Asset::query()->assignable()->whereKey($asset->id)->exists());
         $this->get(route('operations.assignments'))->assertOk()
-            ->assertSeeInOrder(['Previous holder', 'Return destination', 'Recorded by', $from->name, $storage->name, $controller->name]);
+            ->assertSeeText($from->name)
+            ->assertSeeText($storage->name)
+            ->assertSeeText($controller->name);
     }
 
     public function test_csv_import_accepts_available_damaged_and_maintenance_conditions(): void

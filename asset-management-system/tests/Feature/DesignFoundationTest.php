@@ -147,7 +147,7 @@ class DesignFoundationTest extends TestCase
         $role = Role::query()->firstOrCreate(['slug' => $slug], ['name' => ucfirst(str_replace('_', ' ', $slug))]);
         $user = User::factory()->create(['role_id' => $role->id, 'is_active' => true]);
 
-        if (in_array($slug, [User::ROLE_DEPARTMENT_MANAGER, User::ROLE_EMPLOYEE], true)) {
+        if (in_array($slug, [User::ROLE_MANAGER, User::ROLE_EMPLOYEE], true)) {
             $department = Department::query()->firstOrCreate(['code' => 'IT'], ['name' => 'IT']);
             Employee::query()->create([
                 'user_id' => $user->id,

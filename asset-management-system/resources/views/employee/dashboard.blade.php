@@ -52,7 +52,7 @@
             <a href="{{ route('operations.my-consumables') }}" class="dash-kpi ui-tone-info">
                 <div class="dash-kpi-top">
                     <span class="dash-kpi-label">Consumables received</span>
-                    <span class="dash-kpi-icon" aria-hidden="true"><x-icon name="categories" /></span>
+                    <span class="dash-kpi-icon" aria-hidden="true"><x-icon name="box" /></span>
                 </div>
                 <div class="dash-kpi-bottom">
                     <strong class="dash-kpi-value">{{ number_format($consumableHandoutCount) }}</strong>
@@ -129,7 +129,7 @@
                         <x-icon name="chevron-right" class="dash-quick-arrow" />
                     </a>
                     <a href="{{ route('operations.my-consumables') }}" class="dash-quick-item">
-                        <span class="dash-quick-icon ui-tone-info"><x-icon name="categories" /></span>
+                        <span class="dash-quick-icon ui-tone-info"><x-icon name="box" /></span>
                         <span class="dash-quick-label">Consumables received</span>
                         <span class="dash-quick-count">{{ number_format($consumableHandoutCount) }}</span>
                         <x-icon name="chevron-right" class="dash-quick-arrow" />

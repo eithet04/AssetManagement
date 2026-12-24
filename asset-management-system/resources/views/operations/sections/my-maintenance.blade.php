@@ -48,7 +48,6 @@
                     <td>{{ $record->approvedBy?->name ?? $record->receivedBy?->name ?? 'Pending review' }}</td>
                     <td class="my-maint-date">
                         <span class="ui-cell-main">{{ $record->reported_at?->format('M j, Y') }}</span>
-                        <span class="ui-cell-sub">{{ $record->reported_at?->format('H:i') }}</span>
                     </td>
                     <td><x-badge :status="$record->status">{{ $record->statusLabel() }}</x-badge></td>
                     <td class="my-maint-col-actions">

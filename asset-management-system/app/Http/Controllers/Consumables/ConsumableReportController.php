@@ -4,15 +4,15 @@ namespace App\Http\Controllers\Consumables;
 
 use App\Http\Controllers\Controller;
 use App\Models\CompanySetting;
-use App\Models\ConsumableItem;
-use App\Models\ConsumableTransaction;
-use App\Models\User;
+use App\Services\Consumables\ConsumableReportService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ConsumableReportController extends Controller
 {
+    public function __construct(private readonly ConsumableReportService $reports) {}
+
     public function __invoke(Request $request): View
     {
         abort_unless($request->user()->hasAnyPermission(['consumables.view', 'consumables.manage']), 403);
@@ -24,40 +24,7 @@ class ConsumableReportController extends Controller
             'export' => ['nullable', Rule::in(['pdf'])],
         ]);
         $report = $filters['report'] ?? 'stock';
-
-        if (in_array($report, ['stock', 'low', 'value'], true)) {
-            $query = ConsumableItem::query()->with(['masterItem', 'category', 'brand', 'storageLocation'])->orderBy('name');
-            if ($report === 'low') {
-                $query->whereColumn('current_stock', '<=', 'minimum_stock');
-            }
-            $rows = $query->get()->map(fn (ConsumableItem $item) => [
-                $item->name, $item->category?->name, $item->brand?->name, $item->current_stock,
-                $item->minimum_stock, $item->stockStatus(), $item->unit_of_measure,
-                $item->storageLocation?->name, $item->unit_cost,
-                $item->unit_cost === null ? null : $item->current_stock * (float) $item->unit_cost,
-            ]);
-            $headers = ['Consumable', 'Item', 'Brand', 'Stock', 'Minimum', 'Status', 'Unit', 'Storage location', 'Unit cost', 'Known stock value'];
-        } else {
-            $query = ConsumableTransaction::query()
-                ->with(['item', 'recordedBy', 'recipientEmployee', 'recipientLocation', 'recipientManager'])
-                ->orderByDesc('occurred_at');
-            $query->where('type', $report === 'usage' ? 'out' : $report);
-            if (filled($filters['from'] ?? null)) {
-                $query->whereDate('occurred_at', '>=', $filters['from']);
-            }
-            if (filled($filters['to'] ?? null)) {
-                $query->whereDate('occurred_at', '<=', $filters['to']);
-            }
-            $rows = $query->get()->map(fn (ConsumableTransaction $tx) => [
-                $tx->occurred_at->format('Y-m-d H:i'), $tx->item?->name, $tx->type,
-                $tx->quantity_change, $tx->previous_stock, $tx->new_stock, $tx->unit_cost,
-                $tx->supplier, $tx->reference,
-                $tx->recipientEmployee ? trim($tx->recipientEmployee->first_name.' '.$tx->recipientEmployee->last_name) : $tx->recipientLocation?->name,
-                $tx->purpose, $tx->reason, $tx->recordedBy?->name, $tx->recipientManager?->name,
-            ]);
-            $headers = ['Date', 'Item', 'Type', 'Change', 'Previous', 'New', 'Unit cost', 'Supplier', 'Reference', 'Recipient', 'Purpose', 'Reason', 'Recorded by', 'Notified manager'];
-        }
-
+        ['headers' => $headers, 'rows' => $rows] = $this->reports->build($report, $filters);
         $currency = CompanySetting::query()->value('currency') ?: 'USD';
 
         return view(

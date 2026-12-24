@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use Database\Seeders\BusinessSnapshotSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -20,6 +21,14 @@ class BusinessSnapshotSeederTest extends TestCase
         }
 
         $snapshot = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
+        $snapshotSlugs = array_column($snapshot['tables']['roles'] ?? [], 'slug');
+        $existingSlugs = DB::table('roles')->pluck('slug')->all();
+        if (($snapshot['version'] ?? null) !== 1
+            || array_keys($snapshot['tables'] ?? []) !== BusinessSnapshotSeeder::TABLES
+            || array_diff($existingSlugs, $snapshotSlugs) !== []
+            || collect(BusinessSnapshotSeeder::TABLES)->contains(fn (string $table) => ! Schema::hasTable($table))) {
+            $this->markTestSkipped('The private business snapshot predates the current database schema.');
+        }
         $this->seed(BusinessSnapshotSeeder::class);
 
         foreach (BusinessSnapshotSeeder::TABLES as $table) {

@@ -6,9 +6,11 @@ use App\Models\Asset;
 use App\Models\AssetPurchaseRecord;
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\PurchaseMaster;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
@@ -111,13 +113,13 @@ class SpecAlignmentTest extends TestCase
         ])->assertRedirect(route('operations.purchases'));
 
         $this->assertDatabaseCount('purchase_masters', 1);
-        $master = \App\Models\PurchaseMaster::query()->with('items')->sole();
+        $master = PurchaseMaster::query()->with('items')->sole();
         $this->assertSame('One Supplier', $master->supplier);
         $this->assertSame('VOUCHER-MULTI-1', $master->purchase_order_reference);
         $this->assertCount(2, $master->items);
         $this->assertEquals(351.65, $master->total());
         $this->assertEqualsCanonicalizing(['Laptop X', 'Monitor Y'], $master->items->map->item_name->all());
-        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('asset_purchase_records', 'asset_id'));
+        $this->assertFalse(Schema::hasColumn('asset_purchase_records', 'asset_id'));
         $this->actingAs($finance)->get(route('operations.purchases'))->assertOk()->assertSeeText('351.65');
 
         $this->actingAs($finance)->get(route('operations.purchases.create'))->assertOk()

@@ -128,7 +128,7 @@ final class SpreadsheetReader
             throw new RuntimeException('Excel (.xlsx) import requires the PHP zip extension. Save the file as CSV instead.');
         }
 
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         if ($zip->open($path) !== true) {
             throw new RuntimeException('The uploaded Excel file could not be opened. Ensure it is a valid, unencrypted .xlsx workbook.');
         }

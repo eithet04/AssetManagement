@@ -20,7 +20,7 @@
             <tbody>
                 @forelse ($received as $tx)
                     <tr>
-                        <td class="my-cons-date">{{ $tx->occurred_at->format('M j, Y · g:i A') }}</td>
+                        <td class="my-cons-date">{{ $tx->occurred_at->format('M j, Y') }}</td>
                         <td><span class="ui-cell-main">{{ $tx->item?->name ?? 'Former item' }}</span></td>
                         <td><span class="my-cons-qty">{{ number_format(abs($tx->quantity_change)) }} {{ $tx->item?->unit_of_measure }}</span></td>
                         <td>{{ $tx->purpose ?: '—' }}</td>
@@ -53,7 +53,7 @@
                 <tbody>
                     @foreach ($locations as $tx)
                         <tr>
-                            <td class="my-cons-date">{{ $tx->occurred_at->format('M j, Y · g:i A') }}</td>
+                            <td class="my-cons-date">{{ $tx->occurred_at->format('M j, Y') }}</td>
                             <td><span class="my-cons-loc">{{ $tx->recipientLocation?->name ?? 'Former location' }}</span></td>
                             <td><span class="ui-cell-main">{{ $tx->item?->name ?? 'Former item' }}</span></td>
                             <td><span class="my-cons-qty">{{ number_format(abs($tx->quantity_change)) }} {{ $tx->item?->unit_of_measure }}</span></td>

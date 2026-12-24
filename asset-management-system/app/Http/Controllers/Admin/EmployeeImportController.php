@@ -15,13 +15,109 @@ use App\Support\MyanmarPhoneNumber;
 use App\Support\XlsxTemplateBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * Bulk employee import with upload preview, row-level validation, auto-normalization,
+ * and duplicate detection (employee_code, email, phone).
+ *
+ * Policy: PARTIAL IMPORT — valid rows are created and invalid/duplicate rows are skipped
+ * with a per-row error report.
+ */
 class EmployeeImportController extends Controller
 {
+    private const DIRECTORY = 'employee-imports';
+
+    public function index(Request $request, EmployeeSpreadsheetReader $reader): View
+    {
+        $token = $request->query('token');
+        $preview = null;
+
+        if (is_string($token) && Str::isUuid($token)) {
+            $staged = $this->staged($request, $token);
+            if ($staged && Storage::disk('local')->exists($staged['path'])) {
+                try {
+                    $file = new UploadedFile(
+                        Storage::disk('local')->path($staged['path']),
+                        $staged['original_name'] ?? basename($staged['path']),
+                        null,
+                        null,
+                        true,
+                    );
+                    $rows = $reader->rows($file);
+                    $preview = $this->parseRows($rows);
+                } catch (RuntimeException $exception) {
+                    $preview = ['rows' => [], 'fileErrors' => [$exception->getMessage()]];
+                }
+            }
+        }
+
+        return view('admin.employees-import', compact('preview', 'token'));
+    }
+
+    public function preview(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'employee_file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'extensions:csv,xlsx', 'max:10240'],
+        ]);
+
+        $token = (string) Str::uuid();
+        $extension = strtolower($validated['employee_file']->getClientOriginalExtension() ?: 'csv');
+        $path = Storage::disk('local')->putFileAs(self::DIRECTORY, $validated['employee_file'], $token.'.'.$extension);
+        abort_unless(is_string($path), 500, 'The file could not be stored for preview.');
+
+        $request->session()->put('employee_csv_imports.'.$token, [
+            'path' => $path,
+            'original_name' => $validated['employee_file']->getClientOriginalName(),
+            'user_id' => $request->user()->id,
+        ]);
+
+        return to_route('admin.users.import.index', ['token' => $token]);
+    }
+
+    public function confirm(Request $request, EmployeeSpreadsheetReader $reader): RedirectResponse
+    {
+        $validated = $request->validate(['token' => ['required', 'uuid']]);
+        $token = $validated['token'];
+        $staged = $this->staged($request, $token);
+        abort_unless($staged && Storage::disk('local')->exists($staged['path']), 404);
+
+        try {
+            $file = new UploadedFile(
+                Storage::disk('local')->path($staged['path']),
+                $staged['original_name'] ?? basename($staged['path']),
+                null,
+                null,
+                true,
+            );
+            $rows = $reader->rows($file);
+        } catch (RuntimeException $exception) {
+            return to_route('admin.users.import.index', ['token' => $token])
+                ->withErrors(['employee_file' => $exception->getMessage()]);
+        }
+
+        $parsed = $this->parseRows($rows);
+        if ($parsed['fileErrors'] !== []) {
+            return to_route('admin.users.import.index', ['token' => $token])
+                ->withErrors(['employee_file' => implode(' ', $parsed['fileErrors'])]);
+        }
+
+        $result = $this->persistValidRows($parsed);
+        Storage::disk('local')->delete($staged['path']);
+        $request->session()->forget('employee_csv_imports.'.$token);
+
+        return to_route('admin.users')
+            ->with('status', "Import finished: {$result['total']} employees processed, {$result['created']} accounts created, {$result['failed']} failed.")
+            ->with('import_failures', $result['errors']);
+    }
+
     public function import(Request $request, EmployeeSpreadsheetReader $reader): RedirectResponse
     {
         $validated = $request->validate([
@@ -36,62 +132,125 @@ class EmployeeImportController extends Controller
                 ->withErrors(['employee_file' => $exception->getMessage()]);
         }
 
-        $employeeRole = Role::query()->where('slug', User::ROLE_EMPLOYEE)->first();
-        if (! $employeeRole) {
+        $parsed = $this->parseRows($rows);
+        if ($parsed['fileErrors'] !== []) {
             return back()
                 ->withInput(['_dialog' => 'import-employees', '_form_modal' => '1'])
-                ->withErrors(['employee_file' => 'The Employee role is missing. Run the role seeder before importing.']);
+                ->withErrors(['employee_file' => implode(' ', $parsed['fileErrors'])]);
+        }
+
+        $result = $this->persistValidRows($parsed);
+
+        return to_route('admin.users')
+            ->with('status', "Import finished: {$result['total']} employees processed, {$result['created']} accounts created, {$result['failed']} failed.")
+            ->with('import_failures', $result['errors']);
+    }
+
+    public function template(): StreamedResponse
+    {
+        $departments = Department::query()->where('is_active', true)->orderBy('name')->pluck('name')->all();
+        $jobTitles = JobTitle::query()->where('is_active', true)->orderBy('name')->pluck('name')->all();
+        $roles = Role::query()->orderBy('name')->get(['name', 'slug']);
+
+        $sampleDepartment = $departments[0] ?? '';
+        $sampleJobTitle = $jobTitles[0] ?? '';
+
+        return XlsxTemplateBuilder::download(
+            filename: 'employee-import-template.xlsx',
+            dataSheetName: 'Employees',
+            headers: ['employee_code', 'full_name', 'email', 'phone', 'department', 'job_title', 'role'],
+            sampleRows: [
+                ['EMP-0001', 'Aye Min', 'aye.min@gmail.com', '+959785671086', $sampleDepartment, $sampleJobTitle, 'Employee'],
+            ],
+            guideTitle: 'Employee Import — Format Guide & Validation Rules',
+            columnGuide: [
+                ['column' => 'employee_code', 'required' => 'Required', 'format' => 'Auto-trimmed & converted to UPPERCASE. Unique, 2–50 chars (A–Z, 0–9, -, _).', 'example' => 'EMP-0001'],
+                ['column' => 'full_name', 'required' => 'Required', 'format' => 'Employee full name (matches Add Employee form). Letters required, max 255 chars. Cannot start with = or @.', 'example' => 'Aye Min'],
+                ['column' => 'email', 'required' => 'Required', 'format' => 'Auto-trimmed & converted to lowercase valid Gmail address (@gmail.com). Used for login & credentials email.', 'example' => 'aye.min@gmail.com'],
+                ['column' => 'phone', 'required' => 'Optional', 'format' => 'Unique Myanmar mobile number (09... or +959..., 9–11 digits). Keep cell as Text.', 'example' => '+959785671086'],
+                ['column' => 'department', 'required' => 'Optional', 'format' => 'Matched case-insensitively against active Departments listed below.', 'example' => $sampleDepartment ?: 'Finance'],
+                ['column' => 'job_title', 'required' => 'Optional', 'format' => 'Matched case-insensitively against active Job Titles listed below.', 'example' => $sampleJobTitle ?: 'Accountant'],
+                ['column' => 'role', 'required' => 'Optional', 'format' => 'Matched case-insensitively by Role name or slug listed below. Defaults to Employee if left blank.', 'example' => 'Employee'],
+            ],
+            referenceLists: [
+                'Active Departments' => $departments,
+                'Active Job Titles' => $jobTitles,
+                'Available Roles (Name / slug)' => $roles->map(fn (Role $r) => "{$r->name} ({$r->slug})")->all(),
+            ],
+        );
+    }
+
+    /**
+     * Validate and auto-normalize parsed employee rows for preview or import.
+     *
+     * @param  list<array<string, string|int>>  $rows
+     * @return array{
+     *     rows: list<array{
+     *         number: int,
+     *         values: array<string, mixed>,
+     *         prepared: ?array<string, mixed>,
+     *         errors: list<string>,
+     *         duplicate: bool
+     *     }>,
+     *     fileErrors: list<string>
+     * }
+     */
+    private function parseRows(array $rows): array
+    {
+        $employeeRole = Role::query()->where('slug', User::ROLE_EMPLOYEE)->first();
+        if (! $employeeRole) {
+            return ['rows' => [], 'fileErrors' => ['The Employee role is missing. Run the role seeder before importing.']];
         }
 
         $allRoles = Role::query()->get();
-        $rolesExact = [];
-        $rolesLower = [];
+        $rolesByLower = [];
         foreach ($allRoles as $role) {
-            $rolesExact[$role->slug] = $role;
-            $rolesExact[trim($role->name)] = $role;
-            $rolesLower[mb_strtolower($role->slug)] = $role->name;
-            $rolesLower[mb_strtolower(trim($role->name))] = $role->name;
+            $rolesByLower[mb_strtolower($role->slug)] = $role;
+            $rolesByLower[mb_strtolower(trim($role->name))] = $role;
         }
 
-        $activeDepartments = Department::query()->where('is_active', true)->get();
-        $departmentsExact = $activeDepartments->keyBy(fn (Department $d) => trim($d->name));
-        $departmentsLower = $activeDepartments->mapWithKeys(fn (Department $d) => [mb_strtolower(trim($d->name)) => trim($d->name)]);
+        $departmentsByLower = Department::query()
+            ->where('is_active', true)
+            ->get()
+            ->keyBy(fn (Department $department) => mb_strtolower(trim($department->name)));
 
-        $activeJobTitles = JobTitle::query()->where('is_active', true)->get();
-        $jobTitlesExact = $activeJobTitles->keyBy(fn (JobTitle $t) => trim($t->name));
-        $jobTitlesLower = $activeJobTitles->mapWithKeys(fn (JobTitle $t) => [$t->normalized_name => trim($t->name)]);
+        $jobTitlesByNormalized = JobTitle::query()
+            ->where('is_active', true)
+            ->get()
+            ->keyBy(fn (JobTitle $jobTitle) => $jobTitle->normalized_name);
 
-        $errors = [];
         $seenCodes = [];
         $seenEmails = [];
         $seenPhones = [];
-        $prepared = [];
+        $parsedRows = [];
 
         foreach ($rows as $index => $row) {
             $line = (int) ($row['_row_number'] ?? ($index + 2));
-            $errorsBeforeRow = count($errors);
-            $code = trim((string) ($row['employee_code'] ?? ''));
+            $rowErrors = [];
+            $isDuplicate = false;
+
+            $code = mb_strtoupper(trim((string) ($row['employee_code'] ?? '')));
             $usingFullName = array_key_exists('full_name', $row) || array_key_exists('name', $row);
             $fullName = trim(preg_replace('/\s+/u', ' ', (string) ($row['full_name'] ?? $row['name'] ?? '')) ?? '');
             $firstName = trim(preg_replace('/\s+/u', ' ', (string) ($row['first_name'] ?? '')) ?? '');
             $lastName = trim(preg_replace('/\s+/u', ' ', (string) ($row['last_name'] ?? '')) ?? '');
-            $email = trim((string) ($row['email'] ?? ''));
+            $email = mb_strtolower(trim((string) ($row['email'] ?? '')));
             $phoneInput = trim((string) ($row['phone'] ?? ''));
             $phone = $phoneInput === '' ? null : (MyanmarPhoneNumber::normalize($phoneInput) ?? $phoneInput);
-            $departmentRaw = trim((string) ($row['department'] ?? ''));
-            $department = $departmentRaw === '' ? null : $departmentsExact->get($departmentRaw);
+            $departmentRaw = trim(preg_replace('/\s+/u', ' ', (string) ($row['department'] ?? '')) ?? '');
+            $department = $departmentRaw === '' ? null : $departmentsByLower->get(mb_strtolower($departmentRaw));
             $jobTitleRaw = trim(preg_replace('/\s+/u', ' ', (string) ($row['job_title'] ?? '')) ?? '');
-            $jobTitle = $jobTitleRaw === '' ? null : $jobTitlesExact->get($jobTitleRaw);
-            $roleRaw = trim((string) ($row['role'] ?? ''));
-            $assignedRole = $roleRaw === '' ? $employeeRole : ($rolesExact[$roleRaw] ?? null);
+            $jobTitle = $jobTitleRaw === '' ? null : $jobTitlesByNormalized->get(JobTitle::normalize($jobTitleRaw));
+            $roleRaw = trim(preg_replace('/\s+/u', ' ', (string) ($row['role'] ?? '')) ?? '');
+            $assignedRole = $roleRaw === '' ? $employeeRole : ($rolesByLower[mb_strtolower($roleRaw)] ?? null);
 
             if ($code === '' || mb_strlen($code) > 50 || ! preg_match('/^[A-Z0-9][A-Z0-9_-]{1,49}$/', $code)) {
-                $errors[] = "Row {$line}: employee_code must be 2–50 characters using UPPERCASE letters, numbers, hyphens, or underscores (e.g. EMP-0001).";
+                $rowErrors[] = 'employee_code must be 2–50 characters using letters, numbers, hyphens, or underscores (e.g. EMP-0001).';
             }
 
             if ($usingFullName) {
                 if ($fullName === '' || mb_strlen($fullName) > 255 || ! preg_match('/\p{L}/u', $fullName) || preg_match('/^[=@]/', $fullName)) {
-                    $errors[] = "Row {$line}: full_name is required, must include letters, and cannot start with '=' or '@'.";
+                    $rowErrors[] = "full_name is required, must include letters, and cannot start with '=' or '@'.";
                 } else {
                     $nameParts = preg_split('/\s+/u', $fullName, 2) ?: [];
                     $firstName = $nameParts[0] ?? $fullName;
@@ -99,66 +258,94 @@ class EmployeeImportController extends Controller
                 }
             } else {
                 if ($firstName === '' || mb_strlen($firstName) > 255 || ! preg_match('/\p{L}/u', $firstName) || preg_match('/^[=@]/', $firstName)) {
-                    $errors[] = "Row {$line}: first_name is required, must include letters, and cannot start with '=' or '@'.";
+                    $rowErrors[] = "first_name is required, must include letters, and cannot start with '=' or '@'.";
                 }
                 if ($lastName === '' || mb_strlen($lastName) > 255 || ! preg_match('/\p{L}/u', $lastName) || preg_match('/^[=@]/', $lastName)) {
-                    $errors[] = "Row {$line}: last_name is required, must include letters, and cannot start with '=' or '@'.";
+                    $rowErrors[] = "last_name is required, must include letters, and cannot start with '=' or '@'.";
                 }
                 if (mb_strlen(trim($firstName.' '.$lastName)) > 255) {
-                    $errors[] = "Row {$line}: first_name and last_name together must be under 256 characters.";
+                    $rowErrors[] = 'first_name and last_name together must be under 256 characters.';
                 }
             }
 
             if ($jobTitleRaw !== '' && ! $jobTitle) {
-                $suggestion = $jobTitlesLower->get(JobTitle::normalize($jobTitleRaw));
-                $errors[] = $suggestion
-                    ? "Row {$line}: job_title '{$jobTitleRaw}' has wrong capitalization (case-sensitive). Use '{$suggestion}'."
-                    : "Row {$line}: job_title '{$jobTitleRaw}' was not found in active Job Titles master data.";
+                $rowErrors[] = "job_title '{$jobTitleRaw}' was not found in active Job Titles master data.";
             }
             if ($roleRaw !== '' && ! $assignedRole) {
-                $suggestion = $rolesLower[mb_strtolower($roleRaw)] ?? null;
-                $errors[] = $suggestion
-                    ? "Row {$line}: role '{$roleRaw}' has wrong capitalization (case-sensitive). Use '{$suggestion}'."
-                    : "Row {$line}: role '{$roleRaw}' is not a valid user role permission.";
+                $rowErrors[] = "role '{$roleRaw}' is not a valid user role permission.";
             }
-            if ($email !== mb_strtolower($email)) {
-                $errors[] = "Row {$line}: email '{$email}' must use lowercase letters only (e.g. ".mb_strtolower($email).').';
-            } elseif (! filter_var($email, FILTER_VALIDATE_EMAIL) || ! str_ends_with($email, '@gmail.com')) {
-                $errors[] = "Row {$line}: email must be a valid lowercase Gmail address.";
+            if (! filter_var($email, FILTER_VALIDATE_EMAIL) || ! str_ends_with($email, '@gmail.com')) {
+                $rowErrors[] = 'email must be a valid Gmail address.';
             }
             if ($phone !== null && ! preg_match('/^\+959[2-9]\d{6,8}$/', $phone)) {
-                $errors[] = "Row {$line}: phone must be a valid Myanmar mobile number.";
+                $rowErrors[] = 'phone must be a valid Myanmar mobile number.';
             }
             if ($departmentRaw !== '' && ! $department) {
-                $suggestion = $departmentsLower->get(mb_strtolower($departmentRaw));
-                $errors[] = $suggestion
-                    ? "Row {$line}: department '{$departmentRaw}' has wrong capitalization (case-sensitive). Use '{$suggestion}'."
-                    : "Row {$line}: department '{$departmentRaw}' was not found or is inactive.";
+                $rowErrors[] = "department '{$departmentRaw}' was not found or is inactive.";
             }
 
             if ($code !== '') {
                 $codeKey = mb_strtolower($code);
                 if (isset($seenCodes[$codeKey]) || Employee::query()->whereRaw('LOWER(employee_code) = ?', [$codeKey])->exists()) {
-                    $errors[] = "Row {$line}: employee_code '{$code}' already exists.";
+                    $rowErrors[] = "employee_code '{$code}' already exists.";
+                    $isDuplicate = true;
                 }
                 $seenCodes[$codeKey] = true;
             }
             if ($email !== '') {
                 $emailKey = mb_strtolower($email);
                 if (isset($seenEmails[$emailKey]) || User::query()->whereRaw('LOWER(email) = ?', [$emailKey])->exists() || Employee::query()->whereRaw('LOWER(email) = ?', [$emailKey])->exists()) {
-                    $errors[] = "Row {$line}: email '{$email}' already exists.";
+                    $rowErrors[] = "email '{$email}' already exists.";
+                    $isDuplicate = true;
                 }
                 $seenEmails[$emailKey] = true;
             }
             if ($phone !== null) {
                 if (isset($seenPhones[$phone]) || User::query()->where('phone', $phone)->exists() || Employee::query()->where('phone', $phone)->exists()) {
-                    $errors[] = "Row {$line}: phone '{$phone}' already exists.";
+                    $rowErrors[] = "phone '{$phone}' already exists.";
+                    $isDuplicate = true;
                 }
                 $seenPhones[$phone] = true;
             }
 
-            if (count($errors) === $errorsBeforeRow) {
-                $prepared[] = compact('line', 'code', 'firstName', 'lastName', 'email', 'phone', 'department', 'jobTitle', 'assignedRole');
+            $displayName = trim($firstName.' '.$lastName);
+            $parsedRows[] = [
+                'number' => $line,
+                'values' => [
+                    'employee_code' => $code ?: '—',
+                    'full_name' => $displayName ?: ($fullName ?: '—'),
+                    'email' => $email ?: '—',
+                    'phone' => $phone ?? '—',
+                    'department' => $department?->name ?? ($departmentRaw ?: '—'),
+                    'job_title' => $jobTitle?->name ?? ($jobTitleRaw ?: '—'),
+                    'role' => $assignedRole?->name ?? ($roleRaw ?: 'Employee'),
+                ],
+                'prepared' => $rowErrors === []
+                    ? compact('line', 'code', 'firstName', 'lastName', 'email', 'phone', 'department', 'jobTitle', 'assignedRole')
+                    : null,
+                'errors' => $rowErrors,
+                'duplicate' => $isDuplicate,
+            ];
+        }
+
+        return ['rows' => $parsedRows, 'fileErrors' => []];
+    }
+
+    /**
+     * @param  array{rows: list<array<string, mixed>>, fileErrors: list<string>}  $parsed
+     * @return array{total: int, created: int, failed: int, errors: list<string>}
+     */
+    private function persistValidRows(array $parsed): array
+    {
+        $errors = [];
+        $prepared = [];
+
+        foreach ($parsed['rows'] as $row) {
+            foreach ($row['errors'] as $message) {
+                $errors[] = "Row {$row['number']}: {$message}";
+            }
+            if ($row['prepared'] !== null) {
+                $prepared[] = $row['prepared'];
             }
         }
 
@@ -211,46 +398,22 @@ class EmployeeImportController extends Controller
             }
         }
 
-        $total = count($rows);
-        $failed = $total - $created;
+        $total = count($parsed['rows']);
 
-        return to_route('admin.users')
-            ->with('status', "Import finished: {$total} employees processed, {$created} accounts created, {$failed} failed.")
-            ->with('import_failures', $errors);
+        return [
+            'total' => $total,
+            'created' => $created,
+            'failed' => $total - $created,
+            'errors' => $errors,
+        ];
     }
 
-    public function template(): StreamedResponse
+    /** @return array{path: string, original_name?: string, user_id: int}|null */
+    private function staged(Request $request, string $token): ?array
     {
-        $departments = Department::query()->where('is_active', true)->orderBy('name')->pluck('name')->all();
-        $jobTitles = JobTitle::query()->where('is_active', true)->orderBy('name')->pluck('name')->all();
-        $roles = Role::query()->orderBy('name')->get(['name', 'slug']);
+        $staged = $request->session()->get('employee_csv_imports.'.$token);
 
-        $sampleDepartment = $departments[0] ?? '';
-        $sampleJobTitle = $jobTitles[0] ?? '';
-
-        return XlsxTemplateBuilder::download(
-            filename: 'employee-import-template.xlsx',
-            dataSheetName: 'Employees',
-            headers: ['employee_code', 'full_name', 'email', 'phone', 'department', 'job_title', 'role'],
-            sampleRows: [
-                ['EMP-0001', 'Aye Min', 'aye.min@gmail.com', '+959785671086', $sampleDepartment, $sampleJobTitle, 'Employee'],
-            ],
-            guideTitle: 'Employee Import — Format Guide & Validation Rules',
-            columnGuide: [
-                ['column' => 'employee_code', 'required' => 'Required', 'format' => 'Case-sensitive UPPERCASE. Unique, 2–50 chars (A–Z, 0–9, -, _).', 'example' => 'EMP-0001'],
-                ['column' => 'full_name', 'required' => 'Required', 'format' => 'Employee full name (matches Add Employee form). Letters required, max 255 chars. Cannot start with = or @.', 'example' => 'Aye Min'],
-                ['column' => 'email', 'required' => 'Required', 'format' => 'Case-sensitive lowercase valid Gmail address (@gmail.com). Used for login & credentials email.', 'example' => 'aye.min@gmail.com'],
-                ['column' => 'phone', 'required' => 'Optional', 'format' => 'Unique Myanmar mobile number (09... or +959..., 9–11 digits). Keep cell as Text.', 'example' => '+959785671086'],
-                ['column' => 'department', 'required' => 'Optional', 'format' => 'Case-sensitive! Must match exact capitalization of an active Department listed below.', 'example' => $sampleDepartment ?: 'Finance'],
-                ['column' => 'job_title', 'required' => 'Optional', 'format' => 'Case-sensitive! Must match exact capitalization of an active Job Title listed below.', 'example' => $sampleJobTitle ?: 'Accountant'],
-                ['column' => 'role', 'required' => 'Optional', 'format' => 'Case-sensitive! Exact Role name or slug listed below. Defaults to Employee if left blank.', 'example' => 'Employee'],
-            ],
-            referenceLists: [
-                'Active Departments' => $departments,
-                'Active Job Titles' => $jobTitles,
-                'Available Roles (Name / slug)' => $roles->map(fn (Role $r) => "{$r->name} ({$r->slug})")->all(),
-            ],
-        );
+        return is_array($staged) && (int) ($staged['user_id'] ?? 0) === $request->user()->id ? $staged : null;
     }
 
     private function canEmailInitialCredentials(string $mailer, array $visited = []): bool

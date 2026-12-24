@@ -33,8 +33,8 @@
                             </span>
                         </div>
                         <div class="support-inbox-right">
-                            <time class="support-inbox-time" datetime="{{ $conversation->updated_at?->toIso8601String() }}">
-                                {{ $conversation->updated_at?->diffForHumans() }}
+                            <time class="support-inbox-time" datetime="{{ $conversation->updated_at?->toDateString() }}">
+                                {{ $conversation->updated_at?->format('M j, Y') }}
                             </time>
                             <x-badge :status="$conversation->status" />
                             <x-icon name="chevron-right" class="support-inbox-arrow" />
@@ -191,7 +191,7 @@
                         <a class="support-message-link" href="{{ route('support.show', $conversation) }}">
                             <span>
                                 <strong>{{ $conversation->subject }}</strong>
-                                <span class="ui-cell-sub">{{ $conversation->name }} · {{ $conversation->updated_at->diffForHumans() }}</span>
+                                <span class="ui-cell-sub">{{ $conversation->name }} · {{ $conversation->updated_at->format('M j, Y') }}</span>
                             </span>
                             <x-badge :status="$conversation->status" style="width: fit-content; flex: none" />
                         </a>

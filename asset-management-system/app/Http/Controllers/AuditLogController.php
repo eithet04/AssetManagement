@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Asset;
 use App\Models\AuditLog;
+use App\Models\Role;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -105,7 +106,7 @@ class AuditLogController extends Controller
         if ($user->isAdmin()) {
             return $query;
         }
-        if ($user->dataScope() === \App\Models\Role::SCOPE_OWN) {
+        if ($user->dataScope() === Role::SCOPE_OWN) {
             return $query->where('actor_user_id', $user->id);
         }
         if ($user->isDepartmentScoped()) {

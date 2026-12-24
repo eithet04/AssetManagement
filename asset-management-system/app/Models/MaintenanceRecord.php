@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
@@ -170,7 +171,7 @@ class MaintenanceRecord extends Model
         return $this->belongsTo(User::class, 'received_by_user_id');
     }
 
-    public function history(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function history(): HasMany
     {
         return $this->hasMany(MaintenanceHistory::class)->orderBy('occurred_at')->orderBy('id');
     }

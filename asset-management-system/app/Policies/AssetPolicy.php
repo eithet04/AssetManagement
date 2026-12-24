@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Asset;
+use App\Models\Role;
 use App\Models\User;
 
 /**
@@ -38,7 +39,7 @@ class AssetPolicy
 
     public function viewHistory(User $user, Asset $asset): bool
     {
-        if ($user->dataScope() === \App\Models\Role::SCOPE_OWN && ! $this->viewAny($user)) {
+        if ($user->dataScope() === Role::SCOPE_OWN && ! $this->viewAny($user)) {
             return $asset->currentEmployee?->user_id === $user->id;
         }
 

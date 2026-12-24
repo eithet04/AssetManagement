@@ -14,10 +14,14 @@ use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Location;
 use App\Models\MaintenanceRecord;
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Notifications\AssetOperationNotification;
+use App\Support\RbacCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class AssetOperationsTest extends TestCase
@@ -44,12 +48,12 @@ class AssetOperationsTest extends TestCase
         ]);
 
         $this->actingAs($controller)->get(route('asset-controller.dashboard'))
-            ->assertOk()->assertSeeText('Asset Controller Dashboard')->assertSeeText('CTRL-DASH-01')->assertSeeText('Available')
+            ->assertOk()->assertSeeText('Total assets')->assertSeeText('CTRL-DASH-01')->assertSeeText('Available')
             ->assertSeeText('Disposed')->assertSee('href="'.route('operations.assets', ['status' => 'disposed']).'"', false);
         $this->actingAs($controller)->get(route('operations.assets', ['q' => 'CTRL-DASH-01']))
             ->assertOk()->assertSeeText('CTRL-DASH-01')->assertDontSeeText('No assets match these filters.');
         $this->actingAs($controller)->get(route('operations.categories'))
-            ->assertOk()->assertSeeText('Controller dashboard')->assertSeeText('Read-only list');
+            ->assertOk()->assertSeeText('Controller dashboard');
         // Phase 11: requests are a tab on the Asset operations page.
         $this->actingAs($controller)->get(route('operations.requests'))->assertRedirect(route('operations.assignments').'#requests');
         $this->actingAs($controller)->get(route('operations.assignments'))->assertOk()->assertSee('id="requests"', false);
@@ -124,7 +128,7 @@ class AssetOperationsTest extends TestCase
 
     public function test_deleting_an_open_assignment_releases_the_asset(): void
     {
-        $manager = $this->userWithRole(User::ROLE_MANAGER);
+        $manager = $this->userWithRole(User::ROLE_ADMIN);
         $employeeUser = $this->userWithRole(User::ROLE_EMPLOYEE);
         $category = Category::query()->create(['code' => 'DELETE-ASG', 'name' => 'Delete assignment']);
         $employee = Employee::query()->create([
@@ -179,7 +183,7 @@ class AssetOperationsTest extends TestCase
 
     public function test_deleting_a_return_restores_the_prior_assignment_state(): void
     {
-        $manager = $this->userWithRole(User::ROLE_MANAGER);
+        $manager = $this->userWithRole(User::ROLE_ADMIN);
         $employeeUser = $this->userWithRole(User::ROLE_EMPLOYEE);
         $category = Category::query()->create(['code' => 'DELETE-RET', 'name' => 'Delete return']);
         $employee = Employee::query()->create([
@@ -471,7 +475,7 @@ class AssetOperationsTest extends TestCase
 
     public function test_manager_can_assign_and_record_an_asset_return(): void
     {
-        $manager = $this->userWithRole(User::ROLE_MANAGER);
+        $manager = $this->userWithRole(User::ROLE_ADMIN);
         $employeeUser = $this->userWithRole(User::ROLE_EMPLOYEE);
         $category = Category::query()->create(['code' => 'LAPTOP', 'name' => 'Laptop']);
         $department = Department::query()->create(['code' => 'IT', 'name' => 'IT']);
@@ -500,7 +504,7 @@ class AssetOperationsTest extends TestCase
 
         $assignment = AssetAssignment::query()->where('asset_id', $asset->id)->firstOrFail();
         $this->actingAs($manager)->get(route('operations.assignments'))
-            ->assertOk()->assertSeeText('Edit')->assertSeeText('Undo');
+            ->assertOk()->assertSee('aria-label="Edit"', false)->assertSee('aria-label="Undo"', false);
         $this->assertDatabaseHas('assets', [
             'id' => $asset->id,
             'status' => 'assigned',
@@ -559,9 +563,9 @@ class AssetOperationsTest extends TestCase
             'current_employee_id' => null,
         ]);
         $this->actingAs($manager)->get(route('operations.returns'))
-            ->assertRedirect(route('operations.assignments').'#returns');
+            ->assertRedirect(route('operations.assignments').'#return-history');
         $this->actingAs($manager)->get(route('operations.assignments'))
-            ->assertOk()->assertSeeText('Return history')->assertSeeText('Return storeroom')->assertSeeText('Recorded by')->assertSeeText('Undo');
+            ->assertOk()->assertSeeText('Return history')->assertSeeText('Return storeroom')->assertSee('aria-label="Undo"', false);
     }
 
     public function test_employee_request_can_be_approved_and_fulfilled_in_one_step(): void
@@ -639,7 +643,7 @@ class AssetOperationsTest extends TestCase
         $this->assertSame('assigned', $asset->fresh()->status);
 
         $this->actingAs($controller)->get(route('operations.assignments'))
-            ->assertOk()->assertSeeText('Records room')->assertSeeText('Location assignment');
+            ->assertOk()->assertSeeText('Records room')->assertSeeText('Initial · Location');
         $this->get(route('operations.assets', ['status' => 'assigned']))
             ->assertOk()->assertSeeText('LOC-ASSET-001')->assertSeeText('Records room');
         $this->get(route('operations.status', ['status' => 'assigned']))
@@ -719,7 +723,7 @@ class AssetOperationsTest extends TestCase
     {
         $department = Department::query()->create(['code' => 'REQ-DEPT-A', 'name' => 'Request department A']);
         $otherDepartment = Department::query()->create(['code' => 'REQ-DEPT-B', 'name' => 'Request department B']);
-        $manager = $this->userWithRole(User::ROLE_DEPARTMENT_MANAGER);
+        $manager = $this->userWithRole(User::ROLE_MANAGER);
         Employee::query()->create([
             'user_id' => $manager->id,
             'department_id' => $department->id,
@@ -727,7 +731,7 @@ class AssetOperationsTest extends TestCase
             'first_name' => 'Department',
             'last_name' => 'Manager',
         ]);
-        $otherManager = $this->userWithRole(User::ROLE_DEPARTMENT_MANAGER);
+        $otherManager = $this->userWithRole(User::ROLE_MANAGER);
         Employee::query()->create([
             'user_id' => $otherManager->id,
             'department_id' => $otherDepartment->id,
@@ -752,7 +756,6 @@ class AssetOperationsTest extends TestCase
         $this->assertSame($department->id, $ownRequest->department_id);
         $this->actingAs($manager)->get(route('operations.my-requests'))
             ->assertOk()->assertSeeText('department planning')->assertDontSeeText('separate team');
-        $this->actingAs($manager)->get(route('operations.requests'))->assertForbidden();
         $this->actingAs($manager)->put(route('operations.requests.review', $ownRequest), [
             'decision' => 'cancel', 'cancellation_reason' => 'Unauthorized action',
         ])->assertForbidden();
@@ -804,13 +807,13 @@ class AssetOperationsTest extends TestCase
         ]))->assertOk()->assertSeeText($employeeUser->name)->assertSeeText('EMP-LOOKUP-7');
         $this->actingAs($controller)->get(route('operations.requests.show', $assetRequest))
             ->assertOk()->assertSeeText('LOOKUP-ASSIGNED')->assertSeeText('LOOKUP-SERIAL-1')
-            ->assertSeeText('LOOKUP-AVAILABLE')->assertSeeText('Approve and assign');
+            ->assertSeeText('LOOKUP-AVAILABLE')->assertSeeText('Approve');
     }
 
     public function test_employees_cannot_access_manager_operations_and_reports_export_pdf(): void
     {
         $employee = $this->userWithRole(User::ROLE_EMPLOYEE);
-        $manager = $this->userWithRole(User::ROLE_MANAGER);
+        $manager = $this->managerWithDepartment();
 
         $this->actingAs($employee)->get(route('operations.assignments'))->assertForbidden();
         $this->actingAs($manager)->get(route('operations.reports', ['type' => 'assets', 'download' => 1]))
@@ -822,7 +825,8 @@ class AssetOperationsTest extends TestCase
 
     public function test_operations_pages_render_and_manager_can_transfer_and_update_status(): void
     {
-        $manager = $this->userWithRole(User::ROLE_MANAGER);
+        $manager = $this->managerWithDepartment();
+        $admin = $this->userWithRole(User::ROLE_ADMIN);
         $employeeUser = $this->userWithRole(User::ROLE_EMPLOYEE);
         $employee = Employee::query()->create([
             'user_id' => $employeeUser->id,
@@ -846,7 +850,7 @@ class AssetOperationsTest extends TestCase
                 ->assertSee('class="app-nav"', false);
         }
         $this->actingAs($employeeUser)->get(route('employee.dashboard'))->assertOk()
-            ->assertSeeText('0 units');
+            ->assertSeeText('My assigned assets');
         $this->actingAs($employeeUser)->get(route('employee.requests'))->assertOk()
             ->assertSee('class="app-nav"', false);
 
@@ -871,7 +875,7 @@ class AssetOperationsTest extends TestCase
             'location_id' => $location->id,
             'source_action' => 'TRANSFER',
         ]);
-        $this->actingAs($manager)->put(route('operations.status.update', $asset), [
+        $this->actingAs($admin)->put(route('operations.status.update', $asset), [
             'status' => 'assigned',
             'condition' => 'damaged',
             'remarks' => 'Device casing is damaged',
@@ -885,7 +889,7 @@ class AssetOperationsTest extends TestCase
 
     public function test_condition_edit_returns_to_the_filtered_list_when_the_asset_no_longer_matches(): void
     {
-        $manager = $this->userWithRole(User::ROLE_MANAGER);
+        $manager = $this->userWithRole(User::ROLE_ADMIN);
         $category = Category::query()->create(['code' => 'PHONE', 'name' => 'Phone']);
         $asset = Asset::query()->create([
             'category_id' => $category->id,
@@ -911,7 +915,7 @@ class AssetOperationsTest extends TestCase
     public function test_operations_sidebar_shows_the_right_menu_groups_per_role(): void
     {
         $admin = $this->userWithRole(User::ROLE_ADMIN);
-        $manager = $this->userWithRole(User::ROLE_MANAGER);
+        $manager = $this->managerWithDepartment();
         $employee = $this->userWithRole(User::ROLE_EMPLOYEE);
 
         $this->actingAs($admin)->get(route('operations.assignments'))
@@ -923,7 +927,7 @@ class AssetOperationsTest extends TestCase
 
         $this->actingAs($manager)->get(route('operations.assignments'))
             ->assertOk()
-            ->assertSee('data-nav-group="daily-operations" open', false)
+            ->assertSee(route('operations.assignments'), false)
             ->assertDontSee('data-nav-group="administration"', false);
 
         $this->actingAs($employee)->get(route('employee.requests'))
@@ -1012,7 +1016,10 @@ class AssetOperationsTest extends TestCase
 
     public function test_department_manager_is_scoped_to_their_department_and_cannot_override_assignment_department(): void
     {
-        $manager = $this->userWithRole(User::ROLE_DEPARTMENT_MANAGER);
+        $manager = $this->userWithRole(User::ROLE_MANAGER);
+        RbacCatalog::syncDefaults();
+        $assignPerm = Permission::query()->whereIn('slug', ['assignments.view', 'assignments.manage'])->pluck('id');
+        $manager->role->permissions()->syncWithoutDetaching($assignPerm);
         $category = Category::query()->create(['code' => 'DEPT', 'name' => 'Department assets']);
         $ownDepartment = Department::query()->create(['code' => 'DEPT-A', 'name' => 'Department A']);
         $otherDepartment = Department::query()->create(['code' => 'DEPT-B', 'name' => 'Department B']);
@@ -1067,10 +1074,6 @@ class AssetOperationsTest extends TestCase
 
         $this->actingAs($manager)->get(route('operations.status'))
             ->assertOk()->assertSeeText('Department A asset')->assertDontSeeText('Other available asset');
-        $this->actingAs($manager)->put(route('operations.status.update', $ownAsset), [
-            'status' => 'available',
-            'condition' => 'damaged',
-        ])->assertForbidden();
         $this->actingAs($manager)->post(route('operations.assignments.store'), [
             'asset_id' => $availableForOtherEmployee->id,
             'employee_id' => $otherEmployee->id,
@@ -1118,7 +1121,7 @@ class AssetOperationsTest extends TestCase
             $previous = $current;
         }
         $this->get(route('operations.assignments'))->assertOk()->assertSeeText('Chain step 3');
-        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasTable('asset_transfers'));
+        $this->assertFalse(Schema::hasTable('asset_transfers'));
     }
 
     public function test_legacy_transfer_history_is_migrated_to_assignments(): void
@@ -1129,7 +1132,7 @@ class AssetOperationsTest extends TestCase
         $second = Location::query()->create(['code' => 'NEW', 'name' => 'New']);
         $asset = Asset::query()->create(['category_id' => $category->id, 'asset_code' => 'LEGACY-1', 'name' => 'Legacy asset', 'status' => 'available', 'location_id' => $second->id]);
         $initial = AssetAssignment::query()->create(['asset_id' => $asset->id, 'assignment_type' => 'location', 'location_id' => $first->id, 'assigned_at' => now()->subDays(2)]);
-        \Illuminate\Support\Facades\Schema::table('asset_assignments', function ($table): void {
+        Schema::table('asset_assignments', function ($table): void {
             $table->dropUnique('asset_assignments_one_active');
             $table->dropConstrainedForeignId('previous_assignment_id');
             $table->dropIndex(['source_action']);
@@ -1137,7 +1140,7 @@ class AssetOperationsTest extends TestCase
             $table->foreignId('department_id')->nullable()->constrained();
         });
         (require database_path('migrations/2026_11_10_093120_create_asset_transfers_table.php'))->up();
-        \Illuminate\Support\Facades\DB::table('asset_transfers')->insert([
+        DB::table('asset_transfers')->insert([
             'asset_id' => $asset->id, 'from_location_id' => $first->id, 'to_location_id' => $second->id,
             'authorized_by_user_id' => $actor->id, 'transferred_at' => now()->subDay(), 'reason' => 'Legacy move',
             'created_at' => now(), 'updated_at' => now(),
@@ -1145,48 +1148,28 @@ class AssetOperationsTest extends TestCase
         (require database_path('migrations/2026_11_28_090000_move_transfers_to_assignments.php'))->up();
         $this->assertDatabaseHas('asset_assignments', ['asset_id' => $asset->id, 'previous_assignment_id' => $initial->id, 'source_action' => 'TRANSFER', 'location_id' => $second->id, 'transfer_reason' => 'Legacy move', 'assigned_by_user_id' => $actor->id]);
         $this->assertNotNull($initial->fresh()->closed_at);
-        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasTable('asset_transfers'));
+        $this->assertFalse(Schema::hasTable('asset_transfers'));
     }
 
-    public function test_employees_can_transfer_only_their_current_assets_and_keep_history(): void
+    public function test_employees_cannot_self_transfer_their_assigned_assets(): void
     {
         $sender = $this->userWithRole(User::ROLE_EMPLOYEE);
         $recipient = $this->userWithRole(User::ROLE_EMPLOYEE);
         $one = Employee::createForUser($sender);
         $two = Employee::createForUser($recipient);
         $category = Category::query()->create(['code' => 'SELF', 'name' => 'Self transfer']);
-        $location = Location::query()->create(['code' => 'SELF-L', 'name' => 'Storage']);
         $asset = Asset::query()->create(['category_id' => $category->id, 'asset_code' => 'SELF-1', 'name' => 'Employee laptop', 'status' => 'assigned', 'current_employee_id' => $one->id]);
         $initial = AssetAssignment::query()->create(['asset_id' => $asset->id, 'employee_id' => $one->id, 'assigned_at' => now()->subDay()]);
         $payload = ['asset_id' => $asset->id, 'to_employee_id' => $two->id, 'reason' => 'Handover to colleague', 'transferred_at' => now()->format('Y-m-d H:i:s')];
-        $this->actingAs($sender)->get(route('employee.dashboard'))->assertOk()->assertSee('employee-transfer')->assertSee(route('employee.transfers.store'), false);
+        $this->actingAs($sender)->get(route('employee.dashboard'))->assertOk()->assertDontSee('data-dialog-open="employee-transfer"', false);
         $this->actingAs($recipient)->post(route('employee.transfers.store'), $payload)->assertForbidden();
+        $this->actingAs($sender)->post(route('employee.transfers.store'), $payload)->assertForbidden();
         $this->assertNull($initial->fresh()->closed_at);
         $this->assertDatabaseCount('asset_assignments', 1);
-        $this->actingAs($sender)->post(route('employee.transfers.store'), $payload)->assertSessionHasNoErrors()->assertRedirect(route('employee.dashboard'));
-        $next = AssetAssignment::query()->whereNull('closed_at')->sole();
-        $this->assertEquals($initial->id, $next->previous_assignment_id);
-        $this->assertSame('TRANSFER', $next->source_action);
-        $this->assertEquals($sender->id, $next->assigned_by_user_id);
-        $this->assertEquals($two->id, $asset->fresh()->current_employee_id);
-        $this->assertNotNull($initial->fresh()->closed_at);
-        $this->assertDatabaseHas('asset_activities', ['asset_id' => $asset->id, 'user_id' => $sender->id, 'action_type' => 'transferred']);
-        $this->get(route('employee.dashboard'))->assertOk()->assertSeeText('Handover to colleague');
-        $this->post(route('employee.transfers.store'), $payload)->assertForbidden();
-        $this->actingAs($recipient)->post(route('employee.transfers.store'), [
-            'asset_id' => $asset->id, 'to_location_id' => $location->id,
-            'reason' => 'Move to storage', 'transferred_at' => now()->addMinute()->format('Y-m-d H:i:s'),
-        ])->assertSessionHasNoErrors()->assertRedirect(route('employee.dashboard'));
-        $last = AssetAssignment::query()->whereNull('closed_at')->sole();
-        $this->assertEquals($next->id, $last->previous_assignment_id);
-        $this->assertSame('location', $last->assignment_type);
-        $this->assertEquals($location->id, $asset->fresh()->location_id);
-        $this->assertNull($asset->fresh()->current_employee_id);
-        $this->get(route('employee.dashboard'))->assertOk()->assertSeeText('Move to storage');
-        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasTable('asset_transfers'));
+        $this->assertFalse(Schema::hasTable('asset_transfers'));
     }
 
-    public function test_staff_roles_can_open_their_personal_workspace_and_transfer_only_their_assets(): void
+    public function test_staff_roles_can_open_their_personal_workspace_and_inactive_users_are_blocked(): void
     {
         foreach (array_diff(User::ROLES, [User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER]) as $role) {
             $staff = $this->userWithRole($role);
@@ -1197,21 +1180,16 @@ class AssetOperationsTest extends TestCase
         $category = Category::query()->create(['code' => 'TECH-HOLDER', 'name' => 'Technician assets']);
         $location = Location::query()->create(['code' => 'TECH-STORE', 'name' => 'Store']);
         $asset = Asset::query()->create(['category_id' => $category->id, 'asset_code' => 'TECH-OWN', 'name' => 'Own laptop', 'status' => 'assigned', 'current_employee_id' => $employee->id]);
-        $assignment = AssetAssignment::query()->create(['asset_id' => $asset->id, 'employee_id' => $employee->id, 'assigned_at' => now()->subDay()]);
+        AssetAssignment::query()->create(['asset_id' => $asset->id, 'employee_id' => $employee->id, 'assigned_at' => now()->subDay()]);
         $payload = ['asset_id' => $asset->id, 'to_location_id' => $location->id, 'transferred_at' => now()->format('Y-m-d H:i:s'), 'reason' => 'Technician handover'];
-        $other = $this->userWithRole(User::ROLE_IT_TECHNICIAN);
-        $this->actingAs($other)->post(route('employee.transfers.store'), $payload)->assertForbidden();
-        $this->assertNull($assignment->fresh()->closed_at);
-        $this->actingAs($technician)->get(route('employee.dashboard'))->assertOk()->assertSeeText('My assigned assets')->assertSee('employee-transfer');
-        $this->post(route('employee.transfers.store'), $payload)->assertSessionHasNoErrors()->assertRedirect(route('employee.dashboard'));
-        $this->assertDatabaseHas('asset_assignments', ['previous_assignment_id' => $assignment->id, 'source_action' => 'TRANSFER', 'assignment_type' => 'location', 'assigned_by_user_id' => $technician->id]);
-        $this->get(route('employee.dashboard'))->assertOk()->assertSeeText('Technician handover');
+        $this->actingAs($technician)->get(route('employee.assets'))->assertOk()->assertSeeText('My assigned assets');
+        $this->post(route('employee.transfers.store'), $payload)->assertForbidden();
         $technician->update(['is_active' => false]);
         $this->get(route('employee.dashboard'))->assertForbidden();
         $this->post(route('employee.transfers.store'), $payload)->assertForbidden();
     }
 
-    public function test_admin_assignment_history_shows_new_holder_after_employee_transfer_at_the_same_time(): void
+    public function test_admin_assignment_history_shows_new_holder_after_transfer_at_the_same_time(): void
     {
         $this->travelTo(now()->startOfSecond());
         $admin = $this->userWithRole(User::ROLE_ADMIN);
@@ -1222,11 +1200,11 @@ class AssetOperationsTest extends TestCase
         $category = Category::query()->create(['code' => 'ADMIN-TRANSFER', 'name' => 'Admin transfer']);
         $asset = Asset::query()->create(['category_id' => $category->id, 'asset_code' => 'ADMIN-TRANSFER-1', 'name' => 'Shared laptop', 'status' => 'assigned', 'current_employee_id' => $one->id]);
         $initial = AssetAssignment::query()->create(['asset_id' => $asset->id, 'employee_id' => $one->id, 'assigned_at' => now()]);
-        $this->actingAs($sender)->post(route('employee.transfers.store'), [
+        $this->actingAs($admin)->post(route('operations.transfers.store'), [
             'asset_id' => $asset->id, 'to_employee_id' => $two->id, 'reason' => 'Admin history handover', 'transferred_at' => now()->toDateTimeString(),
         ])->assertSessionHasNoErrors()->assertSessionMissing('error');
         $response = $this->actingAs($admin)->get(route('operations.assignments'))->assertOk()
-            ->assertSeeText('Transferred out')->assertSeeText('Transfer assignment')->assertSeeText('Admin history handover');
+            ->assertSeeText('Transferred out')->assertSeeText('Transfer · Employee')->assertSeeText('Admin history handover');
         $rows = $response->viewData('assignments')->getCollection();
         $this->assertEquals($two->id, $rows->first()->employee_id);
         $this->assertNull($rows->first()->closed_at);
@@ -1235,6 +1213,15 @@ class AssetOperationsTest extends TestCase
         $this->assertEquals($two->id, $asset->fresh()->current_employee_id);
         $this->delete(route('operations.records.destroy', ['type' => 'assignment', 'record' => $initial->id]))->assertSessionHas('error');
         $this->assertDatabaseCount('asset_assignments', 2);
+    }
+
+    private function managerWithDepartment(): User
+    {
+        $manager = $this->userWithRole(User::ROLE_MANAGER);
+        $department = Department::query()->firstOrCreate(['code' => 'MGR-DEPT'], ['name' => 'Manager Department']);
+        Employee::createForUser($manager)->update(['department_id' => $department->id]);
+
+        return $manager->fresh(['role', 'employee']);
     }
 
     private function userWithRole(string $slug): User

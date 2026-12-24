@@ -169,10 +169,21 @@ class SupervisorReviewChangesTest extends TestCase
         $this->assertSame('Public Auction', $disposal->method_label);
         $this->assertSame('disposed', $asset->fresh()->status);
 
-        // Deactivate the method and verify it cannot be chosen for new disposals.
+        // In-use disposal method cannot be deactivated.
         $this->actingAs($admin)->patch(route('operations.disposal-methods.toggle', $auction))
+            ->assertSessionHasErrors();
+        $this->assertTrue($auction->fresh()->is_active);
+
+        // An unused disposal method can be deactivated and then cannot be chosen for new disposals.
+        $this->actingAs($admin)->post(route('operations.disposal-methods.store'), [
+            'name' => 'Vendor Buyback',
+            'description' => 'Unused method for deactivation check',
+            'is_active' => '1',
+        ])->assertRedirect(route('operations.disposal-methods'));
+        $unusedMethod = DisposalMethod::query()->where('name', 'Vendor Buyback')->firstOrFail();
+        $this->actingAs($admin)->patch(route('operations.disposal-methods.toggle', $unusedMethod))
             ->assertRedirect(route('operations.disposal-methods'));
-        $this->assertFalse($auction->fresh()->is_active);
+        $this->assertFalse($unusedMethod->fresh()->is_active);
 
         $asset2 = Asset::query()->create([
             'category_id' => $category->id,
@@ -185,7 +196,7 @@ class SupervisorReviewChangesTest extends TestCase
         ]);
         $this->actingAs($admin)->post(route('operations.disposals.store'), [
             'asset_id' => $asset2->id,
-            'disposal_method_id' => $auction->id,
+            'disposal_method_id' => $unusedMethod->id,
             'disposed_at' => now()->toDateString(),
             'reason' => 'Should fail',
             'confirm' => '1',

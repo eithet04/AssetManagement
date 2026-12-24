@@ -2,19 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\MasterData\SaveCatalogEntryRequest;
 use App\Models\DisposalMethod;
 use App\Models\User;
+use App\Services\Admin\MasterDataService;
+use App\Support\RecordDeletionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class DisposalMethodController extends Controller
 {
+    public function __construct(private readonly MasterDataService $masterData) {}
+
     public function index(Request $request): View
     {
-        $this->authorizeManage($request);
+        abort_unless($request->user()->hasPermission('assets.manage'), 403);
         $search = trim((string) $request->query('q', ''));
         $status = $request->query('status', 'all');
         abort_unless(in_array($status, ['all', 'active', 'inactive'], true), 404);
@@ -32,20 +35,36 @@ class DisposalMethodController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(SaveCatalogEntryRequest $request): RedirectResponse
     {
-        $this->authorizeManage($request);
-        $data = $this->validated($request);
-        $data['code'] = $this->uniqueCodeFor($data['name']);
+        $data = $request->validated();
+        [$data['name'], $data['normalized_name']] = $this->masterData->ensureUniqueNormalizedName(
+            DisposalMethod::class,
+            $data['name'],
+            'Enter a disposal method name.',
+            'This disposal method already exists.',
+        );
+        $data['code'] = $this->masterData->uniqueCode(DisposalMethod::class, $data['name'], 'disposal_method');
         DisposalMethod::query()->create($data);
 
         return to_route('operations.disposal-methods')->with('status', 'Disposal method created.');
     }
 
-    public function update(Request $request, DisposalMethod $disposalMethod): RedirectResponse
+    public function update(SaveCatalogEntryRequest $request, DisposalMethod $disposalMethod): RedirectResponse
     {
         abort_unless($request->user()->role?->slug === User::ROLE_ADMIN, 403);
-        $data = $this->validated($request, $disposalMethod);
+        $data = $request->validated();
+        [$data['name'], $data['normalized_name']] = $this->masterData->ensureUniqueNormalizedName(
+            DisposalMethod::class,
+            $data['name'],
+            'Enter a disposal method name.',
+            'This disposal method already exists.',
+            $disposalMethod->id,
+        );
+
+        if ($disposalMethod->is_active && ! (bool) $data['is_active']) {
+            $this->masterData->assertCanDeactivate(RecordDeletionGuard::disposalMethodBlockingReason($disposalMethod));
+        }
         $disposalMethod->update($data);
 
         return to_route('operations.disposal-methods')->with('status', 'Disposal method updated.');
@@ -54,50 +73,14 @@ class DisposalMethodController extends Controller
     public function toggle(Request $request, DisposalMethod $disposalMethod): RedirectResponse
     {
         abort_unless($request->user()->role?->slug === User::ROLE_ADMIN, 403);
+        if ($disposalMethod->is_active) {
+            $this->masterData->assertCanDeactivate(RecordDeletionGuard::disposalMethodBlockingReason($disposalMethod));
+        }
         $disposalMethod->update(['is_active' => ! $disposalMethod->is_active]);
 
         return to_route('operations.disposal-methods')->with(
             'status',
             $disposalMethod->is_active ? 'Disposal method activated.' : 'Disposal method deactivated.',
         );
-    }
-
-    private function validated(Request $request, ?DisposalMethod $method = null): array
-    {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
-            'is_active' => ['required', 'boolean'],
-        ]);
-        $data['name'] = trim(preg_replace('/\s+/u', ' ', $data['name']) ?? '');
-        $data['normalized_name'] = DisposalMethod::normalize($data['name']);
-        if ($data['normalized_name'] === '') {
-            throw ValidationException::withMessages(['name' => 'Enter a disposal method name.']);
-        }
-        if (DisposalMethod::query()
-            ->where('normalized_name', $data['normalized_name'])
-            ->when($method, fn ($q) => $q->where('id', '!=', $method->id))
-            ->exists()) {
-            throw ValidationException::withMessages(['name' => 'This disposal method already exists.']);
-        }
-
-        return $data;
-    }
-
-    private function uniqueCodeFor(string $name): string
-    {
-        $base = Str::slug($name, '_') ?: 'disposal_method';
-        $code = $base;
-        $suffix = 2;
-        while (DisposalMethod::query()->where('code', $code)->exists()) {
-            $code = $base.'_'.$suffix++;
-        }
-
-        return $code;
-    }
-
-    private function authorizeManage(Request $request): void
-    {
-        abort_unless($request->user()->hasPermission('assets.manage'), 403);
     }
 }

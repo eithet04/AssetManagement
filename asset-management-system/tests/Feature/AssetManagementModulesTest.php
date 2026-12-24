@@ -24,7 +24,7 @@ class AssetManagementModulesTest extends TestCase
     public function test_manager_can_record_edit_and_delete_unlinked_purchases(): void
     {
         Storage::fake('local');
-        $manager = $this->userWithRole(User::ROLE_MANAGER);
+        $manager = $this->userWithRole(User::ROLE_ADMIN);
         $asset = $this->createAsset('MODULE-001');
 
         // Phase 10: a purchase line carries the item details and a quantity.
@@ -50,8 +50,7 @@ class AssetManagementModulesTest extends TestCase
             ->assertDontSee('class="ui-col-num">899.00</td>', false)
             ->assertSee('class="ui-col-num">2,697</td>', false)
             ->assertDontSee('class="ui-col-num">2,697.00</td>', false)
-            ->assertSee('title="Delete purchase item"', false)
-            ->assertSee('aria-label="Delete purchase item"', false);
+            ->assertSee('aria-label="Delete', false);
         Storage::disk('local')->assertExists($purchase->purchaseMaster->invoice_path);
         $this->assertSame(3, $purchase->quantity);
         $this->actingAs($manager)->get(route('operations.attachments.download', ['type' => 'invoice', 'id' => $purchase->purchase_master_id]))->assertOk();
@@ -212,11 +211,10 @@ class AssetManagementModulesTest extends TestCase
         $admin = $this->userWithRole(User::ROLE_ADMIN);
         $employee = $this->userWithRole(User::ROLE_EMPLOYEE);
 
-        foreach (['purchases', 'disposals', 'maintenance', 'notifications'] as $page) {
+        foreach (['purchases', 'disposals', 'maintenance', 'notifications', 'verification'] as $page) {
             $this->actingAs($admin)->get(route("operations.{$page}"))->assertOk();
         }
-        // Phase 11: verification is the Asset Controller's job only.
-        $this->actingAs($admin)->get(route('operations.verification'))->assertForbidden();
+        $this->actingAs($employee)->get(route('operations.verification'))->assertForbidden();
         $this->actingAs($employee)->get(route('employee.notifications'))->assertOk()
             ->assertSeeText('Your notifications')
             ->assertDontSeeText('Asset Operations pages');
@@ -259,29 +257,26 @@ class AssetManagementModulesTest extends TestCase
         $technician = $this->userWithRole(User::ROLE_IT_TECHNICIAN);
         $asset = $this->createAsset('MODULE-004');
 
-        $this->actingAs($admin)->post(route('admin.maintenance.store'), [
+        $this->actingAs($admin)->post(route('operations.maintenance.store'), [
             'asset_id' => $asset->id,
             'description' => 'Cracked screen needs repair.',
-            'assigned_to_user_id' => $technician->id,
             'photo' => UploadedFile::fake()->image('screen.png'),
-        ])->assertRedirect(route('admin.maintenance'));
+        ])->assertRedirect(route('operations.maintenance'));
 
         $record = MaintenanceRecord::query()->firstOrFail();
         Storage::disk('local')->assertExists($record->attachment_path);
-        $this->assertSame('requested', $record->status);
-        $this->assertEquals($technician->id, $record->assigned_to_user_id);
-        $this->actingAs($technician)->put(route('operations.maintenance.update', $record), [
-            'status' => 'awaiting_receipt',
-            'outcome' => 'repaired',
-            'condition' => 'good',
-            'repair_description' => 'Replaced the screen.',
-            'technical_notes' => 'Screen replaced and tested.',
-            'cost' => '125.00',
-        ])->assertRedirect(route('operations.maintenance.show', $record));
-        $this->assertNotNull($record->fresh()->completed_at);
+        $this->assertSame('in_progress', $record->status);
         $this->assertSame('under_maintenance', $asset->fresh()->condition);
-        $this->actingAs($admin)->put(route('operations.maintenance.confirm-receipt', $record))->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put(route('operations.maintenance.complete', $record), [
+            'final_condition' => 'good',
+            'asset_status' => 'available',
+            'repair_description' => 'Replaced the screen.',
+            'handover_remarks' => 'Screen replaced and tested.',
+            'cost' => '125.00',
+        ])->assertRedirect(route('operations.maintenance'));
+        $this->assertNotNull($record->fresh()->completed_at);
         $this->assertSame('available', $asset->fresh()->status);
+        $this->assertSame('good', $asset->fresh()->condition);
         $this->actingAs($admin)->get(route('operations.maintenance'))
             ->assertOk()->assertDontSeeText('Delete');
         $this->actingAs($admin)->delete(route('operations.records.destroy', ['type' => 'maintenance', 'record' => $record->id]))

@@ -33,5 +33,4 @@ class LoginCodeNotification extends Notification
             ->line("It works once and expires in {$this->minutesValid} minutes.")
             ->line('If you did not just try to sign in, someone may know your password. Change it, and tell your administrator.');
     }
-
 }

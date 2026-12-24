@@ -35,7 +35,7 @@
                         <div class="support-msg-head">
                             <strong>{{ $message->from_admin ? ($message->user?->name ?? 'Administrator') : $conversation->name }}</strong>
                             <span class="support-msg-role">{{ $message->from_admin ? 'Administrator' : 'Sender' }}</span>
-                            <time datetime="{{ $message->created_at->toIso8601String() }}">{{ $message->created_at->format('M j, Y · g:i A') }}</time>
+                            <time datetime="{{ $message->created_at->toDateString() }}">{{ $message->created_at->format('M j, Y') }}</time>
                         </div>
                         <p class="support-msg-body">{{ $message->body }}</p>
                     </article>
@@ -147,7 +147,7 @@
             @foreach ($conversation->messages as $message)
                 <article class="about-feature" style="margin-bottom: 1rem">
                     <strong>{{ $message->from_admin ? ($message->user?->name ?? 'Administrator') : $conversation->name }}</strong>
-                    <span class="ui-cell-sub">{{ $message->from_admin ? 'Administrator' : 'Sender' }} · {{ $message->created_at->format('M j, Y H:i') }}</span>
+                    <span class="ui-cell-sub">{{ $message->from_admin ? 'Administrator' : 'Sender' }} · {{ $message->created_at->format('M j, Y') }}</span>
                     <p style="white-space: pre-wrap; overflow-wrap: anywhere">{{ $message->body }}</p>
                 </article>
             @endforeach

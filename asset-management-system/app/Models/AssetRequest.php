@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'requester_user_id',
@@ -60,7 +61,7 @@ class AssetRequest extends Model
         return $this->belongsTo(User::class, 'cancelled_by_user_id');
     }
 
-    public function history(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function history(): HasMany
     {
         return $this->hasMany(AssetRequestHistory::class)->orderBy('created_at')->orderBy('id');
     }

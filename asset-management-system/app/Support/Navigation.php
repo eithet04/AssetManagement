@@ -114,7 +114,7 @@ final class Navigation
         ]);
         $adminReports = self::group('Reports', 'reports', [
             self::link('Reports', 'reports', 'operations.analytics'),
-            self::link('Report records', 'history', 'operations.reports'),
+            self::link('Report records', 'file-text', 'operations.reports'),
             self::link('Asset history', 'history', 'operations.history'),
         ]);
         // Phase 11: assignments, returns, transfers and requests are one page (tabs by role).
@@ -125,9 +125,10 @@ final class Navigation
         ]);
         $managerOperations = self::group('Daily operations', 'assignments', [$assetOperations]);
         $purchasing = self::link('Purchases', 'purchases', 'operations.purchases', ['active' => ['operations.purchases.create']]);
-        $audit = self::group('Audit & disposal', 'verification', [
-            self::link('Verification', 'verification', 'operations.verification'),
+        $disposalGroup = self::group('Disposal', 'disposals', [
             self::link('Disposals', 'disposals', 'operations.disposals'),
+            self::link('Disposal methods', 'sliders', 'operations.disposal-methods'),
+            self::link('Disposal reasons', 'file-text', 'operations.disposal-reasons'),
         ]);
 
         $menu = match ($role) {
@@ -136,27 +137,26 @@ final class Navigation
                 $notifications,
                 self::group('Assets', 'assets', [
                     self::link('Asset register', 'assets', 'operations.assets'),
-                    self::link('Stock by model', 'assets', 'operations.stock-by-model'),
+                    self::link('Stock by model', 'layers', 'operations.stock-by-model'),
                     self::link('Items', 'categories', 'operations.categories'),
-                    self::link('Brands', 'categories', 'operations.brands'),
-                    self::link('Suppliers', 'purchases', 'operations.suppliers'),
-                    self::link('Disposal methods', 'disposals', 'operations.disposal-methods'),
-                    self::link('Problem types', 'maintenance', 'operations.problem-types'),
-                    self::link('Consumable inventory', 'assets', 'operations.consumables.index', ['active' => ['operations.consumables.show', 'operations.consumables.reports', 'operations.consumables.import.index']]),
+                    self::link('Brands', 'tag', 'operations.brands'),
+                    self::link('Suppliers', 'building', 'operations.suppliers'),
+                    self::link('Problem types', 'alert', 'operations.problem-types'),
+                    self::link('Consumable inventory', 'box', 'operations.consumables.index', ['active' => ['operations.consumables.show', 'operations.consumables.reports', 'operations.consumables.import.index']]),
                     self::link('Status & condition', 'status', 'operations.status'),
                     self::link('Employee assets', 'people', 'operations.people'),
                 ]),
                 $dailyOperations,
                 $purchasing,
-                self::link('Disposal', 'disposals', 'operations.disposals'),
+                $disposalGroup,
                 $adminReports,
                 self::group('Administration', 'settings', [
                     self::link('Locations', 'locations', 'admin.locations'),
                     self::link('Departments', 'departments', 'admin.departments'),
-                    self::link('Job titles', 'people', 'admin.job-titles'),
+                    self::link('Job titles', 'briefcase', 'admin.job-titles'),
                     self::link('Employees', 'users', 'admin.users'),
-                    self::link('Roles & permissions', 'settings', 'admin.roles', ['active' => ['admin.roles.edit']]),
-                    self::link('Audit Logs', 'history', 'audit-logs'),
+                    self::link('Roles & permissions', 'shield', 'admin.roles', ['active' => ['admin.roles.edit']]),
+                    self::link('Audit Logs', 'file-text', 'audit-logs'),
                     self::link('Settings', 'settings', 'admin.settings'),
                 ]),
                 self::link('Support inbox', 'inbox', 'support.index', ['active' => ['support.show'], 'badge' => 'openSupport']),
@@ -169,52 +169,52 @@ final class Navigation
                     self::link('Employee assets', 'people', 'operations.people'),
                 ]),
                 $managerOperations,
-                self::link('Consumables received', 'assets', 'operations.my-consumables'),
+                self::link('Consumables received', 'box', 'operations.my-consumables'),
                 $reports,
-                self::link('Audit Logs', 'history', 'audit-logs'),
+                self::link('Audit Logs', 'file-text', 'audit-logs'),
             ],
             User::ROLE_ASSET_CONTROLLER => [
                 $dashboard('asset-controller.dashboard'),
                 $notifications,
                 self::group('Assets', 'assets', [
                     self::link('Asset register', 'assets', 'operations.assets'),
-                    self::link('Stock by model', 'assets', 'operations.stock-by-model'),
+                    self::link('Stock by model', 'layers', 'operations.stock-by-model'),
                     self::link('Register an asset', 'plus', 'operations.assets', ['fragment' => 'register-asset']),
                     self::link('Items', 'categories', 'operations.categories'),
-                    self::link('Brands', 'categories', 'operations.brands'),
-                    self::link('Suppliers', 'purchases', 'operations.suppliers'),
-                    self::link('Disposal methods', 'disposals', 'operations.disposal-methods'),
-                    self::link('Problem types', 'maintenance', 'operations.problem-types'),
-                    self::link('Consumable inventory', 'assets', 'operations.consumables.index', ['active' => ['operations.consumables.show', 'operations.consumables.reports', 'operations.consumables.import.index']]),
+                    self::link('Brands', 'tag', 'operations.brands'),
+                    self::link('Suppliers', 'building', 'operations.suppliers'),
+                    self::link('Problem types', 'alert', 'operations.problem-types'),
+                    self::link('Consumable inventory', 'box', 'operations.consumables.index', ['active' => ['operations.consumables.show', 'operations.consumables.reports', 'operations.consumables.import.index']]),
                     self::link('Status & condition', 'status', 'operations.status'),
                 ]),
                 $dailyOperations,
-                $audit,
+                self::link('Verification', 'verification', 'operations.verification'),
+                $disposalGroup,
                 $adminReports,
-                self::link('Audit Logs', 'history', 'audit-logs'),
+                self::link('Audit Logs', 'file-text', 'audit-logs'),
             ],
             User::ROLE_EMPLOYEE => [
                 $dashboard('employee.dashboard'),
                 self::link('My assigned assets', 'assets', 'employee.assets'),
-                self::link('Consumables received', 'assets', 'operations.my-consumables'),
+                self::link('Consumables received', 'box', 'operations.my-consumables'),
                 self::link('Notifications', 'notifications', 'employee.notifications', ['badge' => 'notifications']),
                 self::group('Requests', 'requests', [
                     self::link('My requests', 'requests', 'employee.requests'),
                     self::link('My maintenance', 'maintenance', 'operations.my-maintenance'),
                 ]),
-                self::link('Audit Logs', 'history', 'audit-logs'),
+                self::link('Audit Logs', 'file-text', 'audit-logs'),
             ],
             User::ROLE_IT_TECHNICIAN => [
                 $dashboard('it.dashboard'),
                 $notifications,
                 self::link('Maintenance', 'maintenance', 'operations.maintenance'),
-                self::link('Audit Logs', 'history', 'audit-logs'),
+                self::link('Audit Logs', 'file-text', 'audit-logs'),
             ],
             User::ROLE_HR_ADMIN_STAFF => [
                 self::link('Employee assets', 'people', 'operations.people'),
                 self::link('My maintenance', 'maintenance', 'operations.my-maintenance'),
                 $notifications,
-                self::link('Audit Logs', 'history', 'audit-logs'),
+                self::link('Audit Logs', 'file-text', 'audit-logs'),
             ],
             User::ROLE_MANAGEMENT_VIEWER => [
                 $dashboard('viewer.dashboard'),
@@ -227,9 +227,9 @@ final class Navigation
                 self::link('Purchases', 'purchases', 'operations.purchases'),
                 $notifications,
                 self::link('My maintenance', 'maintenance', 'operations.my-maintenance'),
-                self::link('Consumable inventory', 'assets', 'operations.consumables.index', ['active' => ['operations.consumables.show', 'operations.consumables.reports']]),
+                self::link('Consumable inventory', 'box', 'operations.consumables.index', ['active' => ['operations.consumables.show', 'operations.consumables.reports']]),
                 self::link('Reports', 'reports', 'operations.reports'),
-                self::link('Audit Logs', 'history', 'audit-logs'),
+                self::link('Audit Logs', 'file-text', 'audit-logs'),
             ],
             default => [],
         };
@@ -277,7 +277,7 @@ final class Navigation
             $menu[] = self::link('My assigned assets', 'assets', 'employee.assets');
         }
         if (in_array($role, [User::ROLE_EMPLOYEE, User::ROLE_MANAGER], true)) {
-            $menu[] = self::link('Consumables received', 'assets', 'operations.my-consumables');
+            $menu[] = self::link('Consumables received', 'box', 'operations.my-consumables');
         }
         $menu[] = self::link(
             'Notifications',
@@ -290,12 +290,11 @@ final class Navigation
         $assetItems = [];
         if ($has('assets.manage')) {
             $assetItems[] = self::link('Asset register', 'assets', 'operations.assets');
-            $assetItems[] = self::link('Stock by model', 'assets', 'operations.stock-by-model');
+            $assetItems[] = self::link('Stock by model', 'layers', 'operations.stock-by-model');
             $assetItems[] = self::link('Items', 'categories', 'operations.categories');
-            $assetItems[] = self::link('Brands', 'categories', 'operations.brands');
-            $assetItems[] = self::link('Suppliers', 'purchases', 'operations.suppliers');
-            $assetItems[] = self::link('Disposal methods', 'disposals', 'operations.disposal-methods');
-            $assetItems[] = self::link('Problem types', 'maintenance', 'operations.problem-types');
+            $assetItems[] = self::link('Brands', 'tag', 'operations.brands');
+            $assetItems[] = self::link('Suppliers', 'building', 'operations.suppliers');
+            $assetItems[] = self::link('Problem types', 'alert', 'operations.problem-types');
         } elseif ($role === User::ROLE_MANAGEMENT_VIEWER && $has('assets.view')) {
             $menu[] = self::link('Assets', 'assets', 'viewer.assets', ['active' => ['viewer.assets.show']]);
             $menu[] = self::link('Breakdown', 'categories', 'viewer.breakdown');
@@ -304,7 +303,7 @@ final class Navigation
         }
 
         if ($hasAny(['consumables.view', 'consumables.manage'])) {
-            $assetItems[] = self::link('Consumable inventory', 'assets', 'operations.consumables.index', [
+            $assetItems[] = self::link('Consumable inventory', 'box', 'operations.consumables.index', [
                 'active' => ['operations.consumables.show', 'operations.consumables.reports', 'operations.consumables.import.index'],
             ]);
         }
@@ -352,17 +351,21 @@ final class Navigation
         if ($has('purchases.manage')) {
             $menu[] = self::link('Purchases', 'purchases', 'operations.purchases', ['active' => ['operations.purchases.create']]);
         }
-        $auditDisposalItems = [];
         if ($has('verification.manage')) {
-            $auditDisposalItems[] = self::link('Verification', 'verification', 'operations.verification');
+            $menu[] = self::link('Verification', 'verification', 'operations.verification');
         }
+        $disposalItems = [];
         if ($has('disposals.manage')) {
-            $auditDisposalItems[] = self::link('Disposals', 'disposals', 'operations.disposals');
+            $disposalItems[] = self::link('Disposals', 'disposals', 'operations.disposals');
         }
-        if ($auditDisposalItems !== []) {
-            $menu[] = count($auditDisposalItems) === 1
-                ? $auditDisposalItems[0]
-                : self::group('Audit & disposal', 'verification', $auditDisposalItems);
+        if ($has('assets.manage')) {
+            $disposalItems[] = self::link('Disposal methods', 'sliders', 'operations.disposal-methods');
+            $disposalItems[] = self::link('Disposal reasons', 'file-text', 'operations.disposal-reasons');
+        }
+        if ($disposalItems !== []) {
+            $menu[] = count($disposalItems) === 1
+                ? $disposalItems[0]
+                : self::group('Disposal', 'disposals', $disposalItems);
         }
 
         // 7. Reports & History
@@ -370,7 +373,7 @@ final class Navigation
             if ($has('assets.manage')) {
                 $menu[] = self::group('Reports', 'reports', [
                     self::link('Reports', 'reports', 'operations.analytics'),
-                    self::link('Report records', 'history', 'operations.reports'),
+                    self::link('Report records', 'file-text', 'operations.reports'),
                     self::link('Asset history', 'history', 'operations.history'),
                 ]);
             } elseif ($role === User::ROLE_MANAGEMENT_VIEWER || $role === User::ROLE_FINANCE_OFFICER) {
@@ -388,14 +391,14 @@ final class Navigation
             $menu[] = self::group('Administration', 'settings', [
                 self::link('Locations', 'locations', 'admin.locations'),
                 self::link('Departments', 'departments', 'admin.departments'),
-                self::link('Job titles', 'people', 'admin.job-titles'),
+                self::link('Job titles', 'briefcase', 'admin.job-titles'),
                 self::link('Employees', 'users', 'admin.users'),
-                self::link('Roles & permissions', 'settings', 'admin.roles', ['active' => ['admin.roles.edit']]),
-                self::link('Audit Logs', 'history', 'audit-logs'),
+                self::link('Roles & permissions', 'shield', 'admin.roles', ['active' => ['admin.roles.edit']]),
+                self::link('Audit Logs', 'file-text', 'audit-logs'),
                 self::link('Settings', 'settings', 'admin.settings'),
             ]);
         } elseif ($has('audit.view')) {
-            $menu[] = self::link('Audit Logs', 'history', 'audit-logs');
+            $menu[] = self::link('Audit Logs', 'file-text', 'audit-logs');
         }
 
         return $menu;

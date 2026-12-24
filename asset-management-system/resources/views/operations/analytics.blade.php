@@ -12,7 +12,7 @@
         <x-page-header title="Reports">
             <x-slot:actions>
                 <a class="ui-btn ui-btn-secondary" href="{{ route('operations.reports') }}">
-                    <x-icon name="history" /> Report records
+                    <x-icon name="file-text" /> Report records
                 </a>
             </x-slot:actions>
         </x-page-header>

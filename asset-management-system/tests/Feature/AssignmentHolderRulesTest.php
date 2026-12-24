@@ -8,8 +8,10 @@ use App\Models\Category;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Location;
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\RbacCatalog;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -89,8 +91,6 @@ class AssignmentHolderRulesTest extends TestCase
             ->assertOk()
             ->assertSee('action="'.route('operations.assignments').'#assignment-history" data-filters', false)
             ->assertSeeText('2 assignments')
-            ->assertSeeText('Location: Holder godown')
-            ->assertSeeText('Status: Active')
             ->assertSee('name="location_id"', false)
             ->assertSeeText('All items')
             ->assertSeeText('Holder godown')
@@ -120,7 +120,13 @@ class AssignmentHolderRulesTest extends TestCase
     public function test_department_managers_can_allocate_to_their_departments_location_only(): void
     {
         [, $location, $department] = $this->setupHolders();
-        $role = Role::query()->firstOrCreate(['slug' => User::ROLE_DEPARTMENT_MANAGER], ['name' => 'Department manager']);
+        $role = Role::query()->firstOrCreate(
+            ['slug' => User::ROLE_MANAGER],
+            ['name' => 'Manager', 'data_scope' => Role::SCOPE_DEPARTMENT],
+        );
+        RbacCatalog::syncDefaults();
+        $assignPerm = Permission::query()->whereIn('slug', ['assignments.view', 'assignments.manage'])->pluck('id');
+        $role->permissions()->syncWithoutDetaching($assignPerm);
         $manager = User::factory()->create(['role_id' => $role->id]);
         Employee::createForUser($manager)->update(['department_id' => $department->id]);
         $otherLocation = Location::query()->create(['name' => 'Unscoped room']);

@@ -61,27 +61,27 @@ class AssetActivityLedgerTest extends TestCase
         $initial = AssetAssignment::query()->where('asset_id', $asset->id)->sole();
         $this->assertTrue(AssetActivity::query()->where('action_type', 'assigned')->sole()->occurred_at->equalTo($initial->assigned_at));
         $this->assertDatabaseHas('asset_activities', ['asset_id' => $asset->id, 'action_type' => 'assigned', 'reference_type' => 'asset_assignments', 'reference_id' => $initial->id, 'previous_status' => 'available', 'new_status' => 'assigned', 'previous_condition' => 'good', 'new_condition' => 'good', 'performed_by_user_id' => $admin->id]);
-        $this->actingAs($sender)->post(route('employee.transfers.store'), ['asset_id' => $asset->id, 'to_employee_id' => $two->id, 'reason' => 'Ledger transfer', 'transferred_at' => now()->toDateTimeString()])->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $this->actingAs($admin)->post(route('operations.transfers.store'), ['asset_id' => $asset->id, 'to_employee_id' => $two->id, 'reason' => 'Ledger transfer', 'transferred_at' => now()->toDateTimeString()])->assertSessionHasNoErrors()->assertSessionMissing('error');
         $transfer = AssetAssignment::query()->where('source_action', 'TRANSFER')->sole();
         $activity = AssetActivity::query()->where('action_type', 'transferred')->sole();
         $this->assertSame('asset_assignments', $activity->reference_type);
         $this->assertEquals($transfer->id, $activity->reference_id);
         $this->assertSame('TRANSFER', $activity->referenceRecord()->source_action);
         $this->assertEquals($initial->id, $activity->referenceRecord()->previous_assignment_id);
-        $this->assertEquals($sender->id, $activity->performedBy->id);
+        $this->assertEquals($admin->id, $activity->performedBy->id);
         $this->assertNotNull($activity->occurred_at);
         $this->assertSame('assigned', $activity->previous_status);
         $this->assertSame('assigned', $activity->new_status);
         $this->assertSame('good', $activity->previous_condition);
         $this->assertSame('good', $activity->new_condition);
-        $this->actingAs($manager)->post(route('operations.returns.store', $transfer), [
+        $this->actingAs($admin)->post(route('operations.returns.store', $transfer), [
             'return_location_id' => $returnLocation->id,
             'returned_at' => now()->toDateTimeString(),
             'returned_condition' => 'damaged',
             'next_status' => 'available',
         ])->assertSessionHasNoErrors()->assertSessionMissing('error');
         $return = AssetReturn::query()->sole();
-        $this->assertDatabaseHas('asset_activities', ['asset_id' => $asset->id, 'action_type' => 'returned', 'reference_type' => 'asset_returns', 'reference_id' => $return->id, 'previous_status' => 'assigned', 'new_status' => 'available', 'previous_condition' => 'good', 'new_condition' => 'damaged', 'performed_by_user_id' => $manager->id]);
+        $this->assertDatabaseHas('asset_activities', ['asset_id' => $asset->id, 'action_type' => 'returned', 'reference_type' => 'asset_returns', 'reference_id' => $return->id, 'previous_status' => 'assigned', 'new_status' => 'available', 'previous_condition' => 'good', 'new_condition' => 'damaged', 'performed_by_user_id' => $admin->id]);
         $this->assertDatabaseHas('asset_activities', ['asset_id' => $asset->id, 'action_type' => 'returned', 'description' => 'LEDGER-1 was returned to Ledger return room.']);
         $this->actingAs($admin)->post(route('operations.disposals.store'), [
             'asset_id' => $asset->id, 'reason' => 'Irreparable equipment.', 'method' => 'recycling',
@@ -91,7 +91,7 @@ class AssetActivityLedgerTest extends TestCase
         $this->assertDatabaseHas('asset_activities', ['asset_id' => $asset->id, 'action_type' => 'disposed', 'reference_type' => 'asset_disposals', 'reference_id' => $disposal->id, 'previous_status' => 'available', 'new_status' => 'disposed', 'previous_condition' => 'damaged', 'new_condition' => 'damaged', 'performed_by_user_id' => $admin->id]);
         $this->assertDatabaseHas('asset_activities', ['asset_id' => $asset->id, 'action_type' => 'disposed', 'description' => 'LEDGER-1 was disposed of.', 'details->reason' => 'Irreparable equipment.']);
         $this->assertSame(4, $asset->activities()->count());
-        $this->get(route('operations.history', ['asset_id' => $asset->id]))->assertOk()->assertSeeText('Previous state')->assertSeeText('New state')->assertSeeText('Transfer assignment #'.$transfer->id)->assertSeeText('Return #'.$return->id)->assertSeeText('Disposal #'.$disposal->id);
+        $this->get(route('operations.history', ['asset_id' => $asset->id]))->assertOk()->assertSeeText('Activity history')->assertSeeText('Transfer assignment #'.$transfer->id)->assertSeeText('Return #'.$return->id)->assertSeeText('Disposal #'.$disposal->id);
     }
 
     public function test_legacy_activities_are_linked_and_registration_is_removed_without_duplicate_transactions(): void

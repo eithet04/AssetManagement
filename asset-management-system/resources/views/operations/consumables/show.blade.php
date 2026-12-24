@@ -9,10 +9,18 @@
         <x-page-header :title="$item->name">
             <x-slot:actions>
                 @if($canToggleStatus)
+                    @php
+                        $consumableInUse = $item->is_active && ($item->current_stock > 0 || $transactions->total() > 0);
+                    @endphp
                     <form method="POST" action="{{ route('operations.consumables.status', $item) }}">
                         @csrf
                         @method('PUT')
-                        <button class="ui-btn ui-btn-secondary" type="submit">
+                        <button
+                            class="ui-btn ui-btn-secondary"
+                            type="submit"
+                            @disabled($consumableInUse)
+                            @if ($consumableInUse) title="In use — items with stock or history cannot be deactivated" @endif
+                        >
                             {{ $item->is_active ? 'Deactivate item' : 'Activate item' }}
                         </button>
                     </form>
@@ -96,7 +104,7 @@
                         $txLabel = ['in' => 'Stock in', 'out' => 'Given out', 'adjustment' => 'Adjustment'][$tx->type] ?? str($tx->type)->headline();
                     @endphp
                     <tr>
-                        <td class="consumable-tx-date">{{ $tx->occurred_at->format('M j, Y · g:i A') }}</td>
+                        <td class="consumable-tx-date">{{ $tx->occurred_at->format('M j, Y') }}</td>
                         <td><span class="consumable-tx-type is-{{ $txTone }}">{{ $txLabel }}</span></td>
                         <td>
                             <span class="consumable-tx-change is-{{ $txTone }}">

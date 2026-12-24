@@ -7,6 +7,7 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Supplier;
 use App\Support\SpreadsheetReader;
+use App\Support\TextLimits;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -39,12 +40,17 @@ class PurchaseCsvImport
         $headerEntry = array_shift($rawRows);
         $headerRow = $headerEntry['cells'];
 
-        $exactHeaders = array_map(static fn (mixed $header): string => SpreadsheetReader::exactHeader((string) $header), $headerRow);
-        $missingHeaders = array_values(array_diff(self::HEADERS, $exactHeaders));
-        $duplicateHeaders = array_values(array_diff_assoc($exactHeaders, array_unique($exactHeaders)));
+        $normalizedHeaders = array_map(static fn (mixed $header): string => SpreadsheetReader::normalizeHeader((string) $header), $headerRow);
+        $expectedNormalized = array_map(static fn (string $header): string => SpreadsheetReader::normalizeHeader($header), self::HEADERS);
+        $missingNormalized = array_values(array_diff($expectedNormalized, $normalizedHeaders));
+        $duplicateHeaders = array_values(array_diff_assoc($normalizedHeaders, array_unique($normalizedHeaders)));
         $fileErrors = [];
-        if ($missingHeaders !== []) {
-            $fileErrors[] = 'Missing or wrongly capitalized columns (case-sensitive): '.implode(', ', $missingHeaders).'. Download the Excel template for the exact header row.';
+        if ($missingNormalized !== []) {
+            $missingLabels = array_values(array_filter(
+                self::HEADERS,
+                static fn (string $header): bool => in_array(SpreadsheetReader::normalizeHeader($header), $missingNormalized, true),
+            ));
+            $fileErrors[] = 'Missing required columns: '.implode(', ', $missingLabels).'. Download the Excel template for the expected header row.';
         }
         if ($duplicateHeaders !== []) {
             $fileErrors[] = 'The header row contains duplicate columns.';
@@ -54,18 +60,16 @@ class PurchaseCsvImport
         }
 
         $rows = [];
-        $activeCategories = Category::query()->where('is_active', true)->get(['id', 'name']);
-        $categoriesExact = $activeCategories->mapWithKeys(fn (Category $category): array => [trim($category->name) => $category->id])->all();
-        $categoriesLower = $activeCategories->mapWithKeys(fn (Category $category): array => [$this->fold($category->name) => trim($category->name)])->all();
+        $categoriesByLower = Category::query()->where('is_active', true)->get(['id', 'name'])
+            ->mapWithKeys(fn (Category $category): array => [$this->fold($category->name) => $category->id])->all();
 
-        $activeBrands = Brand::query()->where('is_active', true)->get(['id', 'name', 'normalized_name']);
-        $brandsExact = $activeBrands->mapWithKeys(fn (Brand $brand): array => [trim($brand->name) => $brand->id])->all();
-        $brandsLower = $activeBrands->mapWithKeys(fn (Brand $brand): array => [$brand->normalized_name => trim($brand->name)])->all();
+        $brandsByNormalized = Brand::query()->where('is_active', true)->get(['id', 'name', 'normalized_name'])
+            ->mapWithKeys(fn (Brand $brand): array => [$brand->normalized_name => ['id' => $brand->id, 'name' => trim($brand->name)]])->all();
 
-        $activeSuppliersLower = Supplier::query()->where('is_active', true)->get(['name', 'normalized_name'])
+        $activeSuppliersByNormalized = Supplier::query()->where('is_active', true)->get(['name', 'normalized_name'])
             ->mapWithKeys(fn (Supplier $supplier): array => [$supplier->normalized_name => trim($supplier->name)])->all();
         $inactiveSuppliers = Supplier::query()->where('is_active', false)->pluck('normalized_name')->flip()->all();
-        $headerCount = count($exactHeaders);
+        $headerCount = count($normalizedHeaders);
         $dataRowCount = 0;
 
         foreach ($rawRows as $entry) {
@@ -86,9 +90,9 @@ class PurchaseCsvImport
                 $errors[] = 'The row contains extra columns beyond the header row.';
             } else {
                 $padded = array_pad($stringValues, $headerCount, '');
-                $source = array_combine($exactHeaders, $padded);
-                $data = $this->validateRow($source, $errors, $categoriesExact, $categoriesLower, $brandsExact, $brandsLower, $activeSuppliersLower, $inactiveSuppliers);
-                $stringValues = array_map(fn (string $header): string => $source[$header] ?? '', self::HEADERS);
+                $source = array_combine($normalizedHeaders, $padded);
+                $data = $this->validateRow($source, $errors, $categoriesByLower, $brandsByNormalized, $activeSuppliersByNormalized, $inactiveSuppliers);
+                $stringValues = array_map(fn (string $header): string => $source[SpreadsheetReader::normalizeHeader($header)] ?? '', self::HEADERS);
             }
 
             $rows[] = ['number' => $rowNumber, 'values' => $stringValues, 'data' => $data, 'errors' => $errors, 'duplicate' => false];
@@ -163,27 +167,25 @@ class PurchaseCsvImport
         return $rows;
     }
 
-    /** @param array<string, string> $source
+    /**
+     * @param  array<string, string>  $source
      * @param  list<string>  $errors
-     * @param  array<string, int>  $categoriesExact
-     * @param  array<string, string>  $categoriesLower
-     * @param  array<string, int>  $brandsExact
-     * @param  array<string, string>  $brandsLower
-     * @param  array<string, string>  $activeSuppliersLower
+     * @param  array<string, int>  $categoriesByLower
+     * @param  array<string, array{id: int, name: string}>  $brandsByNormalized
+     * @param  array<string, string>  $activeSuppliersByNormalized
      * @param  array<string, int>  $inactiveSuppliers
      * @return array<string, mixed>
      */
     private function validateRow(
         array $source,
         array &$errors,
-        array $categoriesExact,
-        array $categoriesLower,
-        array $brandsExact = [],
-        array $brandsLower = [],
-        array $activeSuppliersLower = [],
+        array $categoriesByLower,
+        array $brandsByNormalized = [],
+        array $activeSuppliersByNormalized = [],
         array $inactiveSuppliers = [],
     ): array {
-        $purchaseDate = $source['Received Date'] ?? '';
+        $value = static fn (string $key): string => trim($source[SpreadsheetReader::normalizeHeader($key)] ?? '');
+        $purchaseDate = $value('Received Date');
         try {
             $date = CarbonImmutable::createFromFormat('!Y-m-d', $purchaseDate);
             if (! $date || $date->format('Y-m-d') !== $purchaseDate || $date->isAfter(CarbonImmutable::today())) {
@@ -195,10 +197,10 @@ class PurchaseCsvImport
             $date = null;
         }
 
-        $itemName = $source['Item Name'] ?? '';
-        $supplier = $source['Supplier'] ?? '';
-        $categoryName = $source['Item'] ?? '';
-        $categoryId = $categoryName === '' ? null : ($categoriesExact[$categoryName] ?? null);
+        $itemName = $value('Item Name');
+        $supplier = $value('Supplier');
+        $categoryName = $value('Item');
+        $categoryId = $categoryName === '' ? null : ($categoriesByLower[$this->fold($categoryName)] ?? null);
         if ($itemName === '') {
             $errors[] = 'Item Name is required.';
         } elseif (mb_strlen($itemName) > 255) {
@@ -207,10 +209,7 @@ class PurchaseCsvImport
         if ($categoryName === '') {
             $errors[] = 'Item is required.';
         } elseif ($categoryId === null) {
-            $suggestion = $categoriesLower[$this->fold($categoryName)] ?? null;
-            $errors[] = $suggestion
-                ? "Item '{$categoryName}' has wrong capitalization (case-sensitive). Use '{$suggestion}'."
-                : 'Item must match an active item in Asset Management.';
+            $errors[] = 'Item must match an active item in Asset Management.';
         }
         if ($supplier === '') {
             $errors[] = 'Supplier is required.';
@@ -220,49 +219,51 @@ class PurchaseCsvImport
             $normalizedSupplier = Supplier::normalize($supplier);
             if (isset($inactiveSuppliers[$normalizedSupplier])) {
                 $errors[] = 'Supplier is inactive in Supplier Management.';
-            } elseif (isset($activeSuppliersLower[$normalizedSupplier]) && $activeSuppliersLower[$normalizedSupplier] !== $supplier) {
-                $errors[] = "Supplier '{$supplier}' has wrong capitalization (case-sensitive). Use '{$activeSuppliersLower[$normalizedSupplier]}'.";
+            } elseif (isset($activeSuppliersByNormalized[$normalizedSupplier])) {
+                $supplier = $activeSuppliersByNormalized[$normalizedSupplier];
             }
         }
         foreach (['Item Name', 'Supplier', 'Purchase Order Reference', 'Brand', 'Model'] as $field) {
-            if (($source[$field] ?? '') !== '' && preg_match('/^[=@]/', $source[$field])) {
+            $fieldValue = $value($field);
+            if ($fieldValue !== '' && preg_match('/^[=@]/', $fieldValue)) {
                 $errors[] = "{$field} cannot start with '=' or '@'.";
             }
         }
 
-        $quantityText = $source['Quantity'] ?? '';
+        $quantityText = $value('Quantity');
         $quantity = filter_var($quantityText, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1000]]);
         if ($quantity === false) {
             $errors[] = 'Quantity must be a whole number between 1 and 1,000.';
         }
 
-        $costText = $source['Unit Cost'] ?? '';
-        if (! preg_match('/^(?:\d{1,10}(?:\.\d{1,2})?|\.\d{1,2})$/', $costText) || (float) $costText > 9999999999.99) {
-            $errors[] = 'Unit Cost must be a non-negative amount with up to two decimal places.';
+        $costText = $value('Unit Cost');
+        if (! preg_match('/^(?:\d{1,10}(?:\.\d{1,2})?|\.\d{1,2})$/', $costText) || (float) $costText <= 0 || (float) $costText > 9999999999.99) {
+            $errors[] = 'Unit Cost must be greater than 0 with up to two decimal places.';
         }
 
-        $purchaseOrderReference = $source['Purchase Order Reference'] ?? '';
+        $purchaseOrderReference = $value('Purchase Order Reference');
         if (mb_strlen($purchaseOrderReference) > 255) {
             $errors[] = 'Purchase Order Reference cannot exceed 255 characters.';
         }
-        $description = $source['Description'] ?? '';
-        if (mb_strlen($description) > \App\Support\TextLimits::NOTE_MAX) {
-            $errors[] = 'Description cannot exceed '.\App\Support\TextLimits::NOTE_MAX.' characters.';
+        $description = $value('Description');
+        if (mb_strlen($description) > TextLimits::NOTE_MAX) {
+            $errors[] = 'Description cannot exceed '.TextLimits::NOTE_MAX.' characters.';
         }
         foreach (['Brand', 'Model'] as $field) {
-            if (mb_strlen($source[$field] ?? '') > 255) {
+            if (mb_strlen($value($field)) > 255) {
                 $errors[] = "{$field} cannot exceed 255 characters.";
             }
         }
-        $brandInput = $source['Brand'] ?? '';
+        $brandInput = $value('Brand');
         $brandId = null;
+        $brandName = null;
         if ($brandInput !== '') {
-            $brandId = $brandsExact[$brandInput] ?? null;
-            if ($brandId === null) {
-                $suggestion = $brandsLower[Brand::normalize($brandInput)] ?? null;
-                $errors[] = $suggestion
-                    ? "Brand '{$brandInput}' has wrong capitalization (case-sensitive). Use '{$suggestion}'."
-                    : 'Brand must match an active brand in Brand Management.';
+            $brandEntry = $brandsByNormalized[Brand::normalize($brandInput)] ?? null;
+            if ($brandEntry === null) {
+                $errors[] = 'Brand must match an active brand in Brand Management.';
+            } else {
+                $brandId = $brandEntry['id'];
+                $brandName = $brandEntry['name'];
             }
         }
 
@@ -272,9 +273,9 @@ class PurchaseCsvImport
             'received_at' => $date?->toDateString(),
             'category_id' => $categoryId,
             'item_name' => $itemName,
-            'brand' => $brandInput !== '' ? $brandInput : null,
+            'brand' => $brandName,
             'brand_id' => $brandId,
-            'model' => ($source['Model'] ?? '') !== '' ? $source['Model'] : null,
+            'model' => $value('Model') !== '' ? $value('Model') : null,
             'quantity' => $quantity === false ? null : $quantity,
             'purchase_cost' => is_numeric($costText) ? number_format((float) $costText, 2, '.', '') : null,
             'description' => $description !== '' ? $description : null,

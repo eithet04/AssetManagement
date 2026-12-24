@@ -3,21 +3,17 @@
 namespace App\Http\Controllers\Operations\Concerns;
 
 use App\Models\Asset;
-use App\Models\AssetActivity;
-use App\Models\AssetAssignment;
-use App\Models\AssetStatusHistory;
-use App\Models\Brand;
-use App\Models\DisposalMethod;
 use App\Models\Employee;
 use App\Models\User;
-use App\Notifications\AssetOperationNotification;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Notification;
-use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
+/**
+ * Shared permission checks, department-scope queries, and redirect helpers
+ * for Operations controllers.
+ */
 trait InteractsWithAssetOperations
 {
     /**
@@ -126,15 +122,12 @@ trait InteractsWithAssetOperations
             : Asset::query();
     }
 
+    /**
+     * @return list<int>
+     */
     protected function departmentAssetIds(User $user): array
     {
         return $this->departmentAssetQuery($user)->pluck('id')->all();
-    }
-
-    protected function departmentCanUseAsset(User $user, Asset $asset): bool
-    {
-        return $this->departmentAssetQuery($user)->whereKey($asset->id)->exists()
-            || ! AssetAssignment::query()->where('asset_id', $asset->id)->exists();
     }
 
     protected function availableAssets(?User $user = null): Builder
@@ -144,7 +137,8 @@ trait InteractsWithAssetOperations
 
     protected function unassignedAssets(?User $user = null): Builder
     {
-        return Asset::query()->with(['category', 'brandMaster', 'location', 'currentEmployee', 'currentAssignment.employee.user', 'currentAssignment.location'])
+        return Asset::query()
+            ->with(['category', 'brandMaster', 'location', 'currentEmployee', 'currentAssignment.employee.user', 'currentAssignment.location'])
             ->available()
             ->whereDoesntHave('assignments', fn (Builder $query) => $query->whereNull('closed_at'))
             ->whereNull('current_employee_id')
@@ -158,77 +152,15 @@ trait InteractsWithAssetOperations
 
     protected function activeEmployees(?User $user = null): Builder
     {
-        return Employee::query()->with('department')
+        return Employee::query()
+            ->with('department')
             ->when($user && $this->isManager($user), fn (Builder $query) => $query->where('department_id', $this->departmentId($user)))
             ->where('employment_status', 'active')
             ->where(function (Builder $query): void {
                 $query->whereNull('user_id')->orWhereHas('user', fn (Builder $userQuery) => $userQuery->where('is_active', true));
             })
-            ->orderBy('first_name')->orderBy('last_name');
-    }
-
-    protected function recordStatusChange(
-        Asset $asset,
-        Request $request,
-        string $oldStatus,
-        string $newStatus,
-        string $oldCondition,
-        string $newCondition,
-        ?string $remarks = null,
-        mixed $occurredAt = null,
-    ): void {
-        if ($oldStatus === $newStatus && $oldCondition === $newCondition) {
-            return;
-        }
-        AssetStatusHistory::query()->create([
-            'asset_id' => $asset->id,
-            'changed_by_user_id' => $request->user()->id,
-            'old_status' => $oldStatus,
-            'new_status' => $newStatus,
-            'old_condition' => $oldCondition,
-            'new_condition' => $newCondition,
-            'changed_at' => $occurredAt ?? now(),
-            'remarks' => $remarks,
-        ]);
-    }
-
-    protected function recordActivity(
-        Asset $asset,
-        Request $request,
-        string $action,
-        string $description,
-        array $details = [],
-        mixed $occurredAt = null,
-    ): void {
-        AssetActivity::query()->create([
-            'asset_id' => $asset->id,
-            'user_id' => $request->user()->id,
-            'action_type' => $action,
-            'description' => $description,
-            'details' => $details ?: null,
-            'occurred_at' => $occurredAt ?? now(),
-        ]);
-    }
-
-    protected function notifyRoleUsers(
-        string $kind,
-        string $title,
-        string $message,
-        string $url,
-        array $details = [],
-        array $roles = [User::ROLE_ADMIN, User::ROLE_MANAGER, User::ROLE_ASSET_CONTROLLER],
-        ?int $departmentId = null,
-    ): void {
-        $recipients = User::query()
-            ->where('is_active', true)
-            ->whereHas('role', fn (Builder $query) => $query->whereIn('slug', $roles))
-            ->when($departmentId !== null && in_array(User::ROLE_MANAGER, $roles, true), fn (Builder $query) => $query
-                ->where(fn (Builder $scope) => $scope
-                    ->whereHas('role', fn (Builder $role) => $role->where('slug', '!=', User::ROLE_MANAGER))
-                    ->orWhereHas('employee', fn (Builder $employee) => $employee->where('department_id', $departmentId))))
-            ->get();
-
-        Notification::send($recipients, new AssetOperationNotification($kind, $title, $message, $url, $details));
+            ->orderBy('first_name')
+            ->orderBy('last_name');
     }
 
     protected function redirectAfter(Request $request, string $defaultRoute, string $message): RedirectResponse
@@ -240,47 +172,5 @@ trait InteractsWithAssetOperations
         };
 
         return to_route($route)->with('status', $message);
-    }
-
-    protected function resolveBrandSelection(array $attributes): array
-    {
-        $brand = filled($attributes['brand_id'] ?? null)
-            ? Brand::query()->find($attributes['brand_id'])
-            : (filled($attributes['brand'] ?? null)
-                ? Brand::query()->where('normalized_name', Brand::normalize($attributes['brand']))->first()
-                : null);
-        if (filled($attributes['brand_id'] ?? $attributes['brand'] ?? null) && ! $brand) {
-            throw ValidationException::withMessages(['brand_id' => 'Select an existing brand from the brand list.']);
-        }
-        $attributes['brand_id'] = $brand?->id;
-        $attributes['brand'] = $brand?->name;
-
-        return $attributes;
-    }
-
-    protected function resolveDisposalMethod(?int $methodId, ?string $methodCode, ?int $allowExistingId = null): DisposalMethod
-    {
-        if ($methodId) {
-            $method = DisposalMethod::query()
-                ->whereKey($methodId)
-                ->where(fn (Builder $q) => $q->where('is_active', true)->when($allowExistingId, fn (Builder $sub) => $sub->orWhere('id', $allowExistingId)))
-                ->first();
-            if ($method) {
-                return $method;
-            }
-            throw ValidationException::withMessages(['disposal_method_id' => 'Select an active disposal method.']);
-        }
-
-        $normalized = DisposalMethod::normalize((string) $methodCode);
-        $method = DisposalMethod::query()
-            ->where(fn (Builder $q) => $q->where('code', $normalized)->orWhere('normalized_name', $normalized))
-            ->where(fn (Builder $q) => $q->where('is_active', true)->when($allowExistingId, fn (Builder $sub) => $sub->orWhere('id', $allowExistingId)))
-            ->first();
-
-        if (! $method) {
-            throw ValidationException::withMessages(['method' => 'Select an active disposal method.']);
-        }
-
-        return $method;
     }
 }

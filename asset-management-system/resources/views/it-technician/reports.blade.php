@@ -39,7 +39,7 @@
             <tbody>
                 @forelse ($rows as $row)
                     <tr>
-                        <td>{{ $row->occurred_at?->format('M j, Y H:i') }}</td>
+                        <td>{{ $row->occurred_at?->format('M j, Y') }}</td>
                         <td><span class="ui-cell-main">{{ $row->asset?->name }}</span><span class="ui-cell-sub ui-code">{{ $row->asset?->asset_code }}</span></td>
                         <td>{{ ucfirst($row->details['previous_condition'] ?? '—') }} → {{ ucfirst($row->details['updated_condition'] ?? '—') }}</td>
                         <td>{{ $row->details['technical_notes'] ?? '—' }}</td>

@@ -91,7 +91,7 @@ class ConsumableInventoryTest extends TestCase
     {
         $category = Category::query()->create(['code' => 'MOUSE', 'name' => 'Accessories']);
         $location = Location::query()->create(['code' => 'STOREROOM', 'name' => 'Storeroom', 'is_active' => true]);
-        $manager = $this->user(User::ROLE_DEPARTMENT_MANAGER);
+        $manager = $this->user(User::ROLE_MANAGER);
         $item = ConsumableItem::query()->create([
             'name' => 'Mouse', 'category_id' => $category->id, 'unit_of_measure' => 'piece',
             'minimum_stock' => 1,
@@ -173,6 +173,7 @@ class ConsumableInventoryTest extends TestCase
     private function user(string $slug): User
     {
         $role = Role::query()->firstOrCreate(['slug' => $slug], ['name' => ucfirst($slug)]);
+
         return User::factory()->create(['role_id' => $role->id, 'is_active' => true]);
     }
 }

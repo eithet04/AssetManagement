@@ -8,6 +8,7 @@ use App\Models\ConsumableItem;
 use App\Models\Location;
 use App\Models\Supplier;
 use App\Support\SpreadsheetReader;
+use App\Support\TextLimits;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
@@ -36,32 +37,34 @@ class ConsumableCsvImport
 
         $headerEntry = array_shift($rawRows);
         $header = $headerEntry['cells'];
-        $headers = array_map(static fn ($value): string => SpreadsheetReader::exactHeader((string) $value), $header);
+        $headers = array_map(static fn ($value): string => SpreadsheetReader::normalizeHeader((string) $value), $header);
+        $expectedHeaders = array_map(static fn (string $h): string => SpreadsheetReader::normalizeHeader($h), self::HEADERS);
         $fileErrors = [];
         if (count($headers) !== count(array_unique($headers))) {
             $fileErrors[] = 'The header row contains duplicate columns.';
         }
-        $missing = array_values(array_diff(self::HEADERS, $headers));
-        if ($missing !== []) {
-            $fileErrors[] = 'Missing or wrongly capitalized columns (case-sensitive): '.implode(', ', $missing).'. Download the Excel template for the exact header row.';
+        $missingNormalized = array_values(array_diff($expectedHeaders, $headers));
+        if ($missingNormalized !== []) {
+            $missingLabels = array_values(array_filter(
+                self::HEADERS,
+                static fn (string $h): bool => in_array(SpreadsheetReader::normalizeHeader($h), $missingNormalized, true),
+            ));
+            $fileErrors[] = 'Missing required columns: '.implode(', ', $missingLabels).'. Download the Excel template for the expected header row.';
         }
         if ($fileErrors) {
             return ['rows' => [], 'fileErrors' => $fileErrors];
         }
 
-        $activeCategories = Category::query()->where('is_active', true)->get(['id', 'name']);
-        $categoriesExact = $activeCategories->mapWithKeys(fn ($record) => [trim($record->name) => $record->id])->all();
-        $categoriesLower = $activeCategories->mapWithKeys(fn ($record) => [$this->fold($record->name) => trim($record->name)])->all();
+        $categoriesByLower = Category::query()->where('is_active', true)->get(['id', 'name'])
+            ->mapWithKeys(fn ($record) => [$this->fold($record->name) => $record->id])->all();
 
-        $activeBrands = Brand::query()->where('is_active', true)->get(['id', 'name', 'normalized_name']);
-        $brandsExact = $activeBrands->mapWithKeys(fn ($record) => [trim($record->name) => $record->id])->all();
-        $brandsLower = $activeBrands->mapWithKeys(fn ($record) => [$record->normalized_name => trim($record->name)])->all();
+        $brandsByNormalized = Brand::query()->where('is_active', true)->get(['id', 'name', 'normalized_name'])
+            ->mapWithKeys(fn ($record) => [$record->normalized_name => ['id' => $record->id, 'name' => trim($record->name)]])->all();
 
-        $activeLocations = Location::query()->where('is_active', true)->get(['id', 'name']);
-        $locationsExact = $activeLocations->mapWithKeys(fn ($record) => [trim($record->name) => $record->id])->all();
-        $locationsLower = $activeLocations->mapWithKeys(fn ($record) => [$this->fold($record->name) => trim($record->name)])->all();
+        $locationsByLower = Location::query()->where('is_active', true)->get(['id', 'name'])
+            ->mapWithKeys(fn ($record) => [$this->fold($record->name) => $record->id])->all();
 
-        $activeSuppliersLower = Supplier::query()->where('is_active', true)->get(['name', 'normalized_name'])
+        $activeSuppliersByNormalized = Supplier::query()->where('is_active', true)->get(['name', 'normalized_name'])
             ->mapWithKeys(fn ($record) => [$record->normalized_name => trim($record->name)])->all();
         $inactiveSuppliers = Supplier::query()->where('is_active', false)->pluck('normalized_name')->flip()->all();
         $existing = ConsumableItem::query()->with('masterItem')->get(['item_id', 'name', 'category_id'])->mapWithKeys(
@@ -89,17 +92,14 @@ class ConsumableCsvImport
                 $source = array_combine($headers, $padded);
                 $data = $this->validateRow(
                     $source,
-                    $categoriesExact,
-                    $categoriesLower,
-                    $brandsExact,
-                    $brandsLower,
-                    $locationsExact,
-                    $locationsLower,
-                    $activeSuppliersLower,
+                    $categoriesByLower,
+                    $brandsByNormalized,
+                    $locationsByLower,
+                    $activeSuppliersByNormalized,
                     $inactiveSuppliers,
                     $errors,
                 );
-                $values = array_map(fn (string $col) => $source[$col] ?? '', self::HEADERS);
+                $values = array_map(fn (string $col) => $source[SpreadsheetReader::normalizeHeader($col)] ?? '', self::HEADERS);
                 if ($data['category_id'] !== null && $data['name'] !== '') {
                     $key = $data['category_id'].'|'.$this->fold($data['name']);
                     if (isset($seen[$key])) {
@@ -123,24 +123,22 @@ class ConsumableCsvImport
 
     private function validateRow(
         array $source,
-        array $categoriesExact,
-        array $categoriesLower,
-        array $brandsExact,
-        array $brandsLower,
-        array $locationsExact,
-        array $locationsLower,
-        array $activeSuppliersLower,
+        array $categoriesByLower,
+        array $brandsByNormalized,
+        array $locationsByLower,
+        array $activeSuppliersByNormalized,
         array $inactiveSuppliers,
         array &$errors,
     ): array {
-        $value = fn (string $key): string => trim($source[$key] ?? '');
+        $value = fn (string $key): string => trim($source[SpreadsheetReader::normalizeHeader($key)] ?? '');
         $name = preg_replace('/\s+/u', ' ', $value('Item Name'));
         $categoryRaw = $value('Item Type');
-        $category = $categoryRaw === '' ? null : ($categoriesExact[$categoryRaw] ?? null);
+        $category = $categoryRaw === '' ? null : ($categoriesByLower[$this->fold($categoryRaw)] ?? null);
         $brandName = $value('Brand');
-        $brand = $brandName === '' ? null : ($brandsExact[$brandName] ?? null);
+        $brandEntry = $brandName === '' ? null : ($brandsByNormalized[Brand::normalize($brandName)] ?? null);
+        $brand = $brandEntry['id'] ?? null;
         $locationName = $value('Storage Location');
-        $location = $locationName === '' ? null : ($locationsExact[$locationName] ?? null);
+        $location = $locationName === '' ? null : ($locationsByLower[$this->fold($locationName)] ?? null);
         $unit = $value('Unit');
         $description = $value('Description');
         $minimum = $value('Minimum Stock');
@@ -156,28 +154,19 @@ class ConsumableCsvImport
         if ($categoryRaw === '') {
             $errors[] = 'Item Type is required.';
         } elseif ($category === null) {
-            $suggestion = $categoriesLower[$this->fold($categoryRaw)] ?? null;
-            $errors[] = $suggestion
-                ? "Item Type '{$categoryRaw}' has wrong capitalization (case-sensitive). Use '{$suggestion}'."
-                : 'Item Type must match an active Item.';
+            $errors[] = 'Item Type must match an active Item.';
         }
         if ($brandName !== '' && $brand === null) {
-            $suggestion = $brandsLower[Brand::normalize($brandName)] ?? null;
-            $errors[] = $suggestion
-                ? "Brand '{$brandName}' has wrong capitalization (case-sensitive). Use '{$suggestion}'."
-                : 'Brand must match an active Brand or be blank.';
+            $errors[] = 'Brand must match an active Brand or be blank.';
         }
         if ($locationName !== '' && $location === null) {
-            $suggestion = $locationsLower[$this->fold($locationName)] ?? null;
-            $errors[] = $suggestion
-                ? "Storage Location '{$locationName}' has wrong capitalization (case-sensitive). Use '{$suggestion}'."
-                : 'Storage Location must match an active Location or be blank.';
+            $errors[] = 'Storage Location must match an active Location or be blank.';
         }
         if ($unit === '' || mb_strlen($unit) > 40) {
             $errors[] = 'Unit is required and must be at most 40 characters.';
         }
-        if (mb_strlen($description) > \App\Support\TextLimits::NOTE_MAX) {
-            $errors[] = 'Description cannot exceed '.\App\Support\TextLimits::NOTE_MAX.' characters.';
+        if (mb_strlen($description) > TextLimits::NOTE_MAX) {
+            $errors[] = 'Description cannot exceed '.TextLimits::NOTE_MAX.' characters.';
         }
         if (! ctype_digit($minimum) || (float) $minimum > 100000000) {
             $errors[] = 'Minimum Stock must be a whole number from 0 to 100,000,000.';
@@ -185,8 +174,8 @@ class ConsumableCsvImport
         if (! ctype_digit($opening) || (float) $opening > 100000000) {
             $errors[] = 'Opening Quantity must be a whole number from 0 to 100,000,000.';
         }
-        if ($cost !== '' && (! is_numeric($cost) || (float) $cost < 0 || (float) $cost > 9999999999.99 || ! preg_match('/^\d+(?:\.\d{1,2})?$/', $cost))) {
-            $errors[] = 'Unit Cost must be a non-negative amount with at most two decimals.';
+        if ($cost !== '' && (! is_numeric($cost) || (float) $cost <= 0 || (float) $cost > 9999999999.99 || ! preg_match('/^\d+(?:\.\d{1,2})?$/', $cost))) {
+            $errors[] = 'Unit Cost must be greater than 0 with at most two decimals.';
         }
         if (mb_strlen($supplier) > 255 || mb_strlen($reference) > 255) {
             $errors[] = 'Supplier and Purchase Reference must be at most 255 characters.';
@@ -195,8 +184,8 @@ class ConsumableCsvImport
             $normalizedSupplier = Supplier::normalize($supplier);
             if (isset($inactiveSuppliers[$normalizedSupplier])) {
                 $errors[] = 'Supplier is inactive in Supplier Management.';
-            } elseif (isset($activeSuppliersLower[$normalizedSupplier]) && $activeSuppliersLower[$normalizedSupplier] !== $supplier) {
-                $errors[] = "Supplier '{$supplier}' has wrong capitalization (case-sensitive). Use '{$activeSuppliersLower[$normalizedSupplier]}'.";
+            } elseif (isset($activeSuppliersByNormalized[$normalizedSupplier])) {
+                $supplier = $activeSuppliersByNormalized[$normalizedSupplier];
             }
         }
         foreach ([$name => 'Item Name', $unit => 'Unit', $supplier => 'Supplier', $reference => 'Purchase Reference'] as $val => $label) {
@@ -229,9 +218,12 @@ class ConsumableCsvImport
 
     private function validDate(string $value): bool
     {
-        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) return false;
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return false;
+        }
         try {
             $date = CarbonImmutable::createFromFormat('!Y-m-d', $value);
+
             return $date && $date->format('Y-m-d') === $value && $date->lte(today());
         } catch (\Throwable) {
             return false;

@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class SupportController extends Controller
@@ -59,6 +60,7 @@ class SupportController extends Controller
                 'subject' => $data['subject'],
             ]);
             $conversation->messages()->create(['user_id' => $request->user()?->id, 'body' => $data['body']]);
+
             return $conversation;
         });
         $ids = $request->session()->get('support_conversations', []);
@@ -72,6 +74,7 @@ class SupportController extends Controller
     {
         $this->authorizeConversation($request, $conversation);
         $conversation->load('messages.user');
+
         return view('support.show', ['conversation' => $conversation, 'admin' => $this->isAdmin($request)]);
     }
 
@@ -82,7 +85,7 @@ class SupportController extends Controller
         DB::transaction(function () use ($request, $conversation, $data): void {
             $locked = SupportConversation::query()->lockForUpdate()->findOrFail($conversation->id);
             if (! $this->isAdmin($request) && ! $locked->messages()->get()->last()?->from_admin) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
+                throw ValidationException::withMessages([
                     'body' => 'Please wait for an administrator to reply before sending another message.',
                 ]);
             }
@@ -93,6 +96,7 @@ class SupportController extends Controller
             ]);
             $locked->update(['status' => 'open', 'updated_at' => now()]);
         });
+
         return to_route('support.show', $conversation)->with('status', 'Reply sent.');
     }
 
@@ -103,6 +107,7 @@ class SupportController extends Controller
         DB::transaction(function () use ($conversation, $data): void {
             SupportConversation::query()->lockForUpdate()->findOrFail($conversation->id)->update($data);
         });
+
         return to_route('support.show', $conversation)->with('status', 'Conversation updated.');
     }
 }

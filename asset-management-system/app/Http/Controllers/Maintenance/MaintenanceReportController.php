@@ -3,35 +3,24 @@
 namespace App\Http\Controllers\Maintenance;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Maintenance\Concerns\RecordsMaintenanceHistory;
 use App\Http\Controllers\Operations\Concerns\InteractsWithAssetOperations;
+use App\Http\Requests\Maintenance\StoreMaintenanceReportRequest;
 use App\Models\Asset;
-use App\Models\AssetActivity;
 use App\Models\Employee;
 use App\Models\MaintenanceProblemType;
 use App\Models\MaintenanceRecord;
 use App\Models\User;
-use App\Notifications\AssetOperationNotification;
+use App\Services\Maintenance\MaintenanceWorkflowService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class MaintenanceReportController extends Controller
 {
     use InteractsWithAssetOperations;
-    use RecordsMaintenanceHistory;
 
-    private const REVIEWERS = [User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER];
-
-    private const REQUESTERS = [
-        User::ROLE_EMPLOYEE,
-        User::ROLE_MANAGER,
-        User::ROLE_HR_ADMIN_STAFF,
-        User::ROLE_FINANCE_OFFICER,
-    ];
+    public function __construct(private readonly MaintenanceWorkflowService $maintenance) {}
 
     public function index(Request $request): View
     {
@@ -69,82 +58,9 @@ class MaintenanceReportController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreMaintenanceReportRequest $request): RedirectResponse
     {
-        $user = $request->user();
-        abort_unless($user->hasPermission('maintenance.report'), 403);
-
-        $employee = Employee::query()->where('user_id', $user->id)->first();
-        abort_unless($employee, 403, 'Your account needs an employee profile before reporting an asset problem.');
-
-        $validated = $request->validate([
-            'asset_id' => ['required', 'integer', 'exists:assets,id'],
-            'description' => ['required', 'string', 'min:5', 'max:'.\App\Support\TextLimits::NOTE_MAX],
-            'problem_type' => ['nullable', Rule::exists('maintenance_problem_types', 'code')->where('is_active', true)],
-            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
-        ]);
-
-        $record = DB::transaction(function () use ($validated, $request, $employee): MaintenanceRecord {
-            $asset = Asset::query()->lockForUpdate()->findOrFail($validated['asset_id']);
-            $role = $request->user()->role?->slug;
-            $authorized = $asset->current_employee_id === $employee->id
-                || ($role === User::ROLE_MANAGER
-                    && $employee->department_id
-                    && Asset::query()->forDepartment($employee->department_id)->whereKey($asset->id)->exists());
-            abort_unless($authorized, 404);
-            abort_if(
-                MaintenanceRecord::query()->where('asset_id', $asset->id)->open()->exists(),
-                422,
-                'A problem with this asset has already been reported. The administrator will review it.',
-            );
-
-            $record = MaintenanceRecord::query()->create([
-                'asset_id' => $asset->id,
-                'description' => $validated['description'],
-                'problem_type' => $validated['problem_type'] ?? null,
-                'created_by_user_id' => $request->user()->id,
-                'status' => 'reported',
-                'reported_at' => now(),
-                'attachment_path' => $request->file('photo')?->store('maintenance-photos', 'local'),
-            ]);
-
-            AssetActivity::query()->create([
-                'asset_id' => $asset->id,
-                'user_id' => $request->user()->id,
-                'action_type' => 'problem_reported',
-                'description' => "Problem reported for {$asset->asset_code}: {$validated['description']}",
-                'details' => ['maintenance_record_id' => $record->id],
-                'occurred_at' => now(),
-            ]);
-
-            $this->recordMaintenanceHistory($record, 'request_submitted', null, 'reported', $request->user(), $record->description);
-
-            return $record;
-        });
-
-        $asset = $record->asset;
-        $reviewers = User::query()
-            ->where('is_active', true)
-            ->whereHas('role', fn ($query) => $query->whereIn('slug', self::REVIEWERS))
-            ->get();
-
-        foreach ($reviewers as $reviewer) {
-            $reviewer->notify(new AssetOperationNotification(
-                kind: 'maintenance_report',
-                title: 'Problem reported',
-                message: "{$request->user()->name} reported a problem with {$asset->asset_code} · {$asset->name}: {$record->description}",
-                url: route('operations.maintenance').'#reported',
-                details: ['maintenance_record_id' => $record->id, 'request_id' => $record->id, 'asset_id' => $asset->id],
-            ));
-        }
-
-        $request->user()->notify(new AssetOperationNotification(
-            kind: 'maintenance_report',
-            title: 'Problem report sent',
-            message: "Your report about {$asset->asset_code} was sent for maintenance review.",
-            url: route('operations.my-maintenance'),
-            details: ['maintenance_record_id' => $record->id, 'request_id' => $record->id, 'asset_id' => $asset->id],
-        ));
+        $this->maintenance->reportProblem($request->validated(), $request->file('photo'), $request->user());
 
         return to_route('operations.my-maintenance')
             ->with('status', 'Your maintenance report has been submitted for review.');

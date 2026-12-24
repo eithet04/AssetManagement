@@ -81,7 +81,7 @@
                             <td><span class="ui-cell-main">{{ $activity->asset?->name ?? '—' }}</span><span class="ui-cell-sub ui-code">{{ $activity->asset?->asset_code ?? '—' }}</span></td>
                             <td><span class="ui-cell-main">{{ $activityLabel }}</span><span class="ui-cell-sub">{{ $activity->user?->name ?? 'System' }}</span></td>
                             <td>@if ($newStatus || isset($details['previous_status'])){{ $statusLabel($details['previous_status'] ?? null) }} → {{ $statusLabel($newStatus) }}@else<span class="ui-muted">—</span>@endif</td>
-                            <td>{{ $activity->occurred_at?->format('M j, Y H:i') }}</td>
+                            <td>{{ $activity->occurred_at?->format('M j, Y') }}</td>
                             <td class="ui-col-actions">
                                 <button class="ui-icon-btn" type="button" data-dialog-open="activity-{{ $activity->id }}" aria-label="View details">
                                     <x-icon name="eye" />
@@ -97,7 +97,7 @@
         </x-card>
 
         @foreach ($activities as $activity)
-            <x-dialog :id="'activity-'.$activity->id" title="Activity details" :description="($activity->asset?->asset_code ?? '').' · '.$activity->occurred_at?->format('M j, Y H:i')">
+            <x-dialog :id="'activity-'.$activity->id" title="Activity details" :description="($activity->asset?->asset_code ?? '').' · '.$activity->occurred_at?->format('M j, Y')">
                 <p>{{ \App\Support\ActivityText::description($activity->description, $activity->details) }}</p>
                 @if ($activity->details)
                     <dl class="ui-details">

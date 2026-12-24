@@ -20,11 +20,6 @@
                 $readyCount = $totalRows - $errorCount;
             @endphp
 
-            <section class="ui-stat-grid" aria-label="CSV validation summary">
-                <x-stat-card label="Ready to import" :value="$readyCount" tone="success" icon="check-circle" />
-                <x-stat-card label="Rows with errors" :value="$errorCount" :tone="$errorCount > 0 ? 'danger' : 'neutral'" icon="alert" />
-            </section>
-
             @if ($preview['fileErrors'])
                 <x-alert tone="danger">
                     <strong>File errors</strong>

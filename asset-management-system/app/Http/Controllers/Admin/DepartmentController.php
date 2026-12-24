@@ -3,55 +3,47 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\MasterData\SaveDepartmentRequest;
 use App\Models\Department;
+use App\Services\Admin\MasterDataService;
+use App\Support\RecordDeletionGuard;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class DepartmentController extends Controller
 {
+    public function __construct(private readonly MasterDataService $masterData) {}
+
     public function index(): View
     {
         return view('admin.management', [
             'section' => 'departments',
             'pageTitle' => 'Departments',
-            'departments' => Department::query()->withCount('employees')->withAssignmentCount()->orderBy('name')->get(),
+            'departments' => Department::query()->withCount(['employees', 'locations'])->withAssignmentCount()->orderBy('name')->get(),
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(SaveDepartmentRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255', 'unique:departments,name'],
-            'description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
-        ]);
+        $validated = $request->validated();
 
         Department::query()->create([
             ...$validated,
-            'code' => $this->generateCode($validated['name']),
+            'code' => $this->masterData->uniqueCode(Department::class, $validated['name'], 'DEPT', '-', true),
         ]);
 
         return to_route('admin.departments')->with('status', 'Department created.');
     }
 
-    public function update(Request $request, Department $department): RedirectResponse
+    public function update(SaveDepartmentRequest $request, Department $department): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255', Rule::unique('departments', 'name')->ignore($department->id)],
-            'description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
-            'is_active' => ['required', 'boolean'],
-        ]);
+        $validated = $request->validated();
 
         DB::transaction(function () use ($department, $validated): void {
             $department = Department::query()->lockForUpdate()->findOrFail($department->id);
-            if ($department->is_active && ! (bool) $validated['is_active'] && $this->hasActiveReferences($department)) {
-                throw ValidationException::withMessages([
-                    'is_active' => 'Reassign active employees and locations before deactivating this department.',
-                ]);
+            if ($department->is_active && ! (bool) $validated['is_active']) {
+                $this->masterData->assertCanDeactivate(RecordDeletionGuard::departmentBlockingReason($department));
             }
 
             $department->update($validated);
@@ -64,35 +56,10 @@ class DepartmentController extends Controller
     {
         DB::transaction(function () use ($department): void {
             $department = Department::query()->lockForUpdate()->findOrFail($department->id);
-            if ($department->is_active && $this->hasActiveReferences($department)) {
-                throw ValidationException::withMessages([
-                    'is_active' => 'Reassign active employees and locations before deactivating this department.',
-                ]);
-            }
-
+            $this->masterData->assertCanDeactivate(RecordDeletionGuard::departmentBlockingReason($department));
             $department->update(['is_active' => false]);
         });
 
-        return to_route('admin.departments')
-            ->with('status', 'Department deactivated. Existing employee and assignment records were retained.');
-    }
-
-    private function hasActiveReferences(Department $department): bool
-    {
-        return $department->employees()->where('employment_status', 'active')->exists()
-            || $department->locations()->where('is_active', true)->exists();
-    }
-
-    private function generateCode(string $name): string
-    {
-        $base = Str::upper(Str::slug($name, '-')) ?: 'DEPT';
-        $code = $base;
-        $suffix = 2;
-
-        while (Department::query()->where('code', $code)->exists()) {
-            $code = $base.'-'.$suffix++;
-        }
-
-        return $code;
+        return to_route('admin.departments')->with('status', 'Department deactivated.');
     }
 }

@@ -49,12 +49,6 @@
                 $duplicateCount = count(array_filter($preview['rows'], fn (array $row): bool => $row['duplicate']));
             @endphp
 
-            <section class="ui-stat-grid" aria-label="CSV validation summary">
-                <x-stat-card label="Ready to import" :value="$validCount" tone="success" icon="check-circle" />
-                <x-stat-card label="Rows with errors" :value="$failedCount" :tone="$failedCount > 0 ? 'danger' : 'neutral'" icon="alert" />
-                <x-stat-card label="Duplicates" :value="$duplicateCount" :tone="$duplicateCount > 0 ? 'warning' : 'neutral'" icon="clock" />
-            </section>
-
             @if ($preview['fileErrors'])
                 <x-alert tone="danger">
                     <strong>File errors</strong>

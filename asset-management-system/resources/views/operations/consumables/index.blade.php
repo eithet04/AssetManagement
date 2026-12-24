@@ -252,7 +252,7 @@
                             </span>
                         </div>
                         <div class="consumables-activity-date">
-                            <time datetime="{{ $tx->occurred_at->toIso8601String() }}">{{ $tx->occurred_at->format('M j, Y · g:i A') }}</time>
+                            <time datetime="{{ $tx->occurred_at->toDateString() }}">{{ $tx->occurred_at->format('M j, Y') }}</time>
                             <span>by {{ $tx->recordedBy?->name ?? 'Former user' }}</span>
                         </div>
                         <div class="consumables-activity-amount">
@@ -493,7 +493,7 @@
 
         /* Table */
         .consumables-table { border-radius: 14px; }
-        .consumables-table .ui-table { min-width: 820px; }
+        .consumables-table .ui-table { min-width: 0; width: 100%; }
         .consumables-table .ui-table th {
             background: var(--color-surface-muted);
             font-size: 0.7rem;
@@ -538,11 +538,11 @@
         .consumables-status-out { background: var(--color-danger-soft); color: var(--color-danger); }
 
         /* Left-aligned icon actions with hover tooltips */
-        .consumables-col-actions { text-align: left !important; width: 196px; }
+        .consumables-col-actions { text-align: left !important; width: 1%; white-space: nowrap; }
         .consumables-icon-actions {
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 5px;
             flex-wrap: nowrap;
         }
         .consumables-icon-btn {
@@ -592,10 +592,11 @@
         }
         .consumables-icon-btn[data-tooltip]::after {
             content: attr(data-tooltip);
+            display: none;
             position: absolute;
             bottom: calc(100% + 7px);
             left: 50%;
-            transform: translateX(-50%) translateY(3px);
+            transform: translateX(-50%);
             padding: 4px 8px;
             border-radius: 6px;
             background: #0f172a;
@@ -605,14 +606,16 @@
             line-height: 1.2;
             white-space: nowrap;
             pointer-events: none;
-            opacity: 0;
-            transition: opacity 0.14s ease, transform 0.14s ease;
             z-index: 30;
+        }
+        .consumables-icon-btn:last-child[data-tooltip]::after {
+            left: auto;
+            right: 0;
+            transform: none;
         }
         .consumables-icon-btn[data-tooltip]:hover::after,
         .consumables-icon-btn[data-tooltip]:focus-visible::after {
-            opacity: 1;
-            transform: translateX(-50%) translateY(0);
+            display: block;
         }
 
         .consumables-empty {

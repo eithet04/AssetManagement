@@ -8,6 +8,8 @@ use App\Models\AssetAssignment;
 use App\Models\AssetDisposal;
 use App\Models\AssetStatusHistory;
 use App\Models\Category;
+use App\Models\DisposalMethod;
+use App\Models\DisposalReason;
 use App\Models\Location;
 use App\Models\Role;
 use App\Models\User;
@@ -227,5 +229,102 @@ class AssetDisposalTest extends TestCase
 
         $this->assertSame('disposed', $asset->fresh()->status);
         $this->assertNull($disposal->fresh()->deleted_at);
+    }
+
+    public function test_disposal_reasons_master_data_and_hybrid_remarks_workflow(): void
+    {
+        $admin = $this->actor(User::ROLE_ADMIN);
+        $asset = $this->asset();
+        $method = DisposalMethod::query()->where('code', 'recycling')->firstOrFail();
+
+        // Master data CRUD: create, prevent duplicate, update, toggle status
+        $this->actingAs($admin)->get(route('operations.disposal-reasons'))
+            ->assertOk()
+            ->assertSeeText('Damaged Beyond Repair');
+
+        $this->post(route('operations.disposal-reasons.store'), [
+            'name' => 'Water Damage',
+            'description' => 'Liquid spill caused unrepairable board failure.',
+            'is_active' => 1,
+        ])->assertRedirect(route('operations.disposal-reasons'))->assertSessionHasNoErrors();
+
+        $reason = DisposalReason::query()->where('name', 'Water Damage')->firstOrFail();
+
+        $this->post(route('operations.disposal-reasons.store'), [
+            'name' => 'water   damage',
+            'is_active' => 1,
+        ])->assertSessionHasErrors('name');
+
+        // Remarks longer than 300 characters are rejected
+        $this->post(route('operations.disposals.store'), [
+            'asset_id' => $asset->id,
+            'disposal_reason_id' => $reason->id,
+            'disposal_method_id' => $method->id,
+            'disposed_at' => today()->toDateString(),
+            'remarks' => str_repeat('a', 301),
+            'confirm' => '1',
+        ])->assertSessionHasErrors('remarks');
+
+        // Record disposal with master reason + optional remarks
+        $this->post(route('operations.disposals.store'), [
+            'asset_id' => $asset->id,
+            'disposal_reason_id' => $reason->id,
+            'disposal_method_id' => $method->id,
+            'disposed_at' => today()->toDateString(),
+            'remarks' => 'Approved by IT and Finance.',
+            'confirm' => '1',
+        ])->assertRedirect(route('operations.disposals'))->assertSessionHasNoErrors();
+
+        $disposal = AssetDisposal::query()->sole();
+        $this->assertSame($reason->id, $disposal->disposal_reason_id);
+        $this->assertSame('Water Damage', $disposal->reason);
+        $this->assertSame('Approved by IT and Finance.', $disposal->remarks);
+
+        $this->get(route('operations.disposals'))
+            ->assertOk()
+            ->assertSeeText('Water Damage')
+            ->assertSeeText('Approved by IT and Finance.');
+
+        // In-use disposal reason cannot be deactivated
+        $this->patch(route('operations.disposal-reasons.toggle', $reason))
+            ->assertSessionHasErrors('is_active');
+        $this->assertTrue($reason->fresh()->is_active);
+
+        // An unused reason CAN be deactivated, and new disposals cannot select an inactive reason
+        $unusedReason = DisposalReason::query()->create([
+            'name' => 'Retired Prototype',
+            'code' => 'retired_prototype',
+            'normalized_name' => 'retired prototype',
+            'is_active' => true,
+        ]);
+        $this->patch(route('operations.disposal-reasons.toggle', $unusedReason))
+            ->assertRedirect(route('operations.disposal-reasons'))
+            ->assertSessionHasNoErrors();
+        $this->assertFalse($unusedReason->fresh()->is_active);
+
+        $secondAsset = Asset::query()->create([
+            'category_id' => $asset->category_id,
+            'asset_code' => 'DISPOSAL-002',
+            'name' => 'Second asset',
+            'status' => 'available',
+            'condition' => 'damaged',
+        ]);
+        $this->post(route('operations.disposals.store'), [
+            'asset_id' => $secondAsset->id,
+            'disposal_reason_id' => $unusedReason->id,
+            'disposal_method_id' => $method->id,
+            'disposed_at' => today()->toDateString(),
+            'confirm' => '1',
+        ])->assertSessionHasErrors('disposal_reason_id');
+
+        // Existing disposal can be edited with updated remarks
+        $this->put(route('operations.records.update', ['type' => 'disposal', 'record' => $disposal->id]), [
+            'disposal_reason_id' => $reason->id,
+            'disposal_method_id' => $method->id,
+            'disposed_at' => today()->toDateString(),
+            'remarks' => 'Updated remarks after audit.',
+        ])->assertRedirect(route('operations.disposals'))->assertSessionHasNoErrors();
+
+        $this->assertSame('Updated remarks after audit.', $disposal->fresh()->remarks);
     }
 }

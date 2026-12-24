@@ -49,7 +49,7 @@
                 <td>{{ $assetRequest->department?->name ?? '—' }}</td>
                 <td><span class="asset-category-pill">{{ $assetRequest->category?->name ?? '—' }}</span></td>
                 <td>{{ $assetRequest->business_reason }}</td>
-                <td class="ops-date">{{ $assetRequest->created_at?->format('M j, Y · g:i A') }}</td>
+                <td class="ops-date">{{ $assetRequest->created_at?->format('M j, Y') }}</td>
                 <td><x-badge :status="$assetRequest->status" /></td>
                 <td class="ops-col-actions">
                     <div class="ops-actions">

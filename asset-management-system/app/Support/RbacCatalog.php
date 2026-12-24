@@ -18,6 +18,82 @@ use Illuminate\Support\Facades\Schema;
 final class RbacCatalog
 {
     /**
+     * Module presentation metadata, descriptions, icons, tones, and fixed-scope flags.
+     *
+     * @return array<string, array{description: string, icon: string, tone: string, fixed_scope: ?string}>
+     */
+    public static function moduleMeta(): array
+    {
+        return [
+            'Assets' => ['description' => 'Asset register, stock & condition', 'icon' => 'assets', 'tone' => 'blue', 'fixed_scope' => null],
+            'Daily Operations' => ['description' => 'Assignments, returns, transfers & requests', 'icon' => 'assignments', 'tone' => 'indigo', 'fixed_scope' => null],
+            'Maintenance' => ['description' => 'Reports, inspections & repairs', 'icon' => 'maintenance', 'tone' => 'amber', 'fixed_scope' => null],
+            'Purchases & Consumables' => ['description' => 'Purchasing & consumable stock', 'icon' => 'purchases', 'tone' => 'emerald', 'fixed_scope' => null],
+            'Verification & Disposal' => ['description' => 'Physical checks & write-off', 'icon' => 'disposals', 'tone' => 'rose', 'fixed_scope' => null],
+            'People & Reports' => ['description' => 'Employee directory, reports & audit logs', 'icon' => 'reports', 'tone' => 'violet', 'fixed_scope' => null],
+            'Administration' => ['description' => 'Employees, roles, master data & settings', 'icon' => 'settings', 'tone' => 'slate', 'fixed_scope' => Role::SCOPE_ALL],
+        ];
+    }
+
+    /**
+     * Access tier (1=View, 2=Manage, 3=Full) and optional parent-view dependency per permission slug.
+     *
+     * @return array<string, array{tier: int, requires: ?string}>
+     */
+    public static function permissionUiMeta(): array
+    {
+        return [
+            // Assets
+            'assets.view' => ['tier' => 1, 'requires' => null],
+            'assets.status' => ['tier' => 2, 'requires' => 'assets.view'],
+            'assets.manage' => ['tier' => 3, 'requires' => 'assets.view'],
+
+            // Daily Operations
+            'assignments.view' => ['tier' => 1, 'requires' => null],
+            'requests.own' => ['tier' => 1, 'requires' => null],
+            'assignments.manage' => ['tier' => 2, 'requires' => 'assignments.view'],
+            'returns.manage' => ['tier' => 2, 'requires' => 'assignments.view'],
+            'transfers.manage' => ['tier' => 2, 'requires' => 'assignments.view'],
+            'requests.review' => ['tier' => 3, 'requires' => 'assignments.view'],
+
+            // Maintenance
+            'maintenance.view' => ['tier' => 1, 'requires' => null],
+            'maintenance.report' => ['tier' => 1, 'requires' => null],
+            'maintenance.inspect' => ['tier' => 2, 'requires' => 'maintenance.view'],
+            'maintenance.manage' => ['tier' => 3, 'requires' => 'maintenance.view'],
+
+            // Purchases & Consumables
+            'consumables.view' => ['tier' => 1, 'requires' => null],
+            'consumables.manage' => ['tier' => 2, 'requires' => 'consumables.view'],
+            'purchases.manage' => ['tier' => 3, 'requires' => null],
+
+            // Verification & Disposal
+            'verification.manage' => ['tier' => 2, 'requires' => null],
+            'disposals.manage' => ['tier' => 3, 'requires' => null],
+
+            // People & Reports
+            'people.view' => ['tier' => 1, 'requires' => null],
+            'reports.view' => ['tier' => 1, 'requires' => null],
+            'audit.view' => ['tier' => 1, 'requires' => null],
+
+            // Administration
+            'admin.manage' => ['tier' => 3, 'requires' => null],
+        ];
+    }
+
+    /**
+     * Human-readable labels for standard module access tiers.
+     *
+     * @var array<int, string>
+     */
+    public const TIER_LABELS = [
+        0 => 'None',
+        1 => 'View',
+        2 => 'Manage',
+        3 => 'Full',
+    ];
+
+    /**
      * Master list of permissions grouped by module for the Admin Checkbox Matrix.
      *
      * @return list<array{slug: string, module: string, action: string, label: string, description: string, sort_order: int}>

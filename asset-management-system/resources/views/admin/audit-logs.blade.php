@@ -102,7 +102,7 @@
         <x-table caption="Audit activity" class="audit-table-card audit-table-modern">
             <thead>
                 <tr>
-                    <th>Date &amp; time</th>
+                    <th>Date</th>
                     <th>User</th>
                     <th>Module</th>
                     <th>Action</th>
@@ -116,7 +116,6 @@
                     <tr>
                         <td class="audit-date-cell">
                             <span class="ui-cell-main">{{ $log->created_at?->setTimezone(config('app.timezone'))->format('M j, Y') }}</span>
-                            <span class="ui-cell-sub">{{ $log->created_at?->setTimezone(config('app.timezone'))->format('g:i:s A') }}</span>
                         </td>
                         <td>
                             <div class="audit-user-head">
@@ -160,7 +159,7 @@
                                         <div class="audit-modal-banner">
                                             <div class="audit-modal-banner-text">
                                                 <strong>{{ $log->description }}</strong>
-                                                <span>{{ $log->actor_name }} · {{ $log->created_at?->setTimezone(config('app.timezone'))->format('M j, Y · g:i:s A') }}</span>
+                                                <span>{{ $log->actor_name }} · {{ $log->created_at?->setTimezone(config('app.timezone'))->format('M j, Y') }}</span>
                                             </div>
                                             <x-badge :tone="$log->result === 'success' ? 'success' : 'danger'">{{ ucfirst($log->result) }}</x-badge>
                                         </div>

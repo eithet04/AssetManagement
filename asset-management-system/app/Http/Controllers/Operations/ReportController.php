@@ -170,21 +170,28 @@ class ReportController extends Controller
             default => ['Asset code', 'Asset', 'Item', 'Location', 'Holder', 'Status', 'Condition'],
         };
         $rows = $query->get()->map(fn ($row) => match ($type) {
-            'current_assignments' => [$row->asset?->asset_code, $row->asset?->name, $row->assignment_type, $row->holderLabel(), $row->assignedBy?->name, $row->assigned_at?->toDateTimeString()],
+            'current_assignments' => [$row->asset?->asset_code, $row->asset?->name, $row->assignment_type, $row->holderLabel(), $row->assignedBy?->name, $row->assigned_at?->format('M j, Y')],
             'status_condition' => [Str::headline($row->display_status), Str::headline($row->condition), $row->asset_count],
-            'disposals' => [$row->asset?->asset_code, $row->asset?->name, $row->reason, $row->method, $row->disposed_at?->toDateTimeString(), $row->performedBy?->name ?? $row->reviewedBy?->name],
+            'disposals' => [
+                $row->asset?->asset_code,
+                $row->asset?->name,
+                collect([$row->reason_label, $row->remarks])->filter()->implode(' — '),
+                $row->method_label,
+                $row->disposed_at?->format('M j, Y'),
+                $row->performedBy?->name ?? $row->reviewedBy?->name,
+            ],
             'assignments' => [
                 $row->asset?->asset_code, $row->asset?->name, ucfirst($row->assignment_type ?? 'employee'),
                 $row->assignment_type === 'location' ? $row->location?->name : trim(($row->employee?->first_name ?? '').' '.($row->employee?->last_name ?? '')),
-                $row->department?->name, $row->assignedBy?->name, $row->assigned_at?->toDateTimeString(), $row->closed_at?->toDateTimeString(),
-                $row->source_action, $row->previousAssignment?->holderLabel(), $row->assetReturn?->returned_at?->toDateTimeString(), $row->assetReturn?->returnLocation?->name,
+                $row->department?->name, $row->assignedBy?->name, $row->assigned_at?->format('M j, Y'), $row->closed_at?->format('M j, Y'),
+                $row->source_action, $row->previousAssignment?->holderLabel(), $row->assetReturn?->returned_at?->format('M j, Y'), $row->assetReturn?->returnLocation?->name,
             ],
             'employee_allocation' => [
                 $row->asset?->asset_code, $row->asset?->name, trim(($row->employee?->first_name ?? '').' '.($row->employee?->last_name ?? '')),
-                $row->department?->name, $row->assigned_at?->toDateTimeString(),
+                $row->department?->name, $row->assigned_at?->format('M j, Y'),
             ],
             'movements' => [
-                $row->asset?->asset_code, $row->asset?->name, $row->action_type, ActivityText::description($row->description, $row->details), $row->user?->name, $row->occurred_at?->toDateTimeString(),
+                $row->asset?->asset_code, $row->asset?->name, $row->action_type, ActivityText::description($row->description, $row->details), $row->user?->name, $row->occurred_at?->format('M j, Y'),
                 $row->referenceLabel(), $row->previous_status, $row->new_status, $row->previous_condition, $row->new_condition,
             ],
             'department' => [$row->name, $row->assigned_assets_count],
@@ -221,7 +228,7 @@ class ReportController extends Controller
                 ->latest('assigned_at'),
             'status_condition' => Asset::query()->select('status', 'condition')->selectRaw('COUNT(*) AS asset_count')
                 ->groupBy('status', 'condition')->orderBy('status')->orderBy('condition'),
-            'disposals' => AssetDisposal::query()->with(['asset', 'performedBy', 'reviewedBy'])
+            'disposals' => AssetDisposal::query()->with(['asset', 'disposalMethod', 'disposalReason', 'performedBy', 'reviewedBy'])
                 ->whereNotNull('disposed_at')->latest('disposed_at'),
         };
     }

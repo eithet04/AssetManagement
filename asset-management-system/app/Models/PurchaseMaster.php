@@ -35,8 +35,7 @@ class PurchaseMaster extends Model
 
     public function total(): float
     {
-        $totalCents = $this->items->sum(fn (AssetPurchaseRecord $item): int =>
-            (int) round((float) $item->purchase_cost * 100) * (int) $item->quantity);
+        $totalCents = $this->items->sum(fn (AssetPurchaseRecord $item): int => (int) round((float) $item->purchase_cost * 100) * (int) $item->quantity);
 
         return max(0, $totalCents - (int) round((float) $this->discount * 100)) / 100;
     }

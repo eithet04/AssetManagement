@@ -19,5 +19,4 @@ class LoginRequest extends FormRequest
             'remember' => ['sometimes', 'boolean'],
         ];
     }
-
 }

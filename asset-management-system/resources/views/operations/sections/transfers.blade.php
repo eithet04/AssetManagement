@@ -20,7 +20,7 @@
                                 :action="route('operations.records.destroy', ['type' => 'transfer', 'record' => $transfer->id])"
                                 label="Delete"
                                 confirm="Delete this transfer? If it has no later transactions, the asset will return to its previous holder. The record will remain in history."
-                                icon="disposals"
+                                icon="trash"
                                 class="ui-icon-btn is-danger"
                                 aria-label="Delete"
                             />

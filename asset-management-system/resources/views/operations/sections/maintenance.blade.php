@@ -56,7 +56,7 @@
                                 <a class="ui-link ui-cell-sub" href="{{ route('operations.attachments.download', ['type' => 'maintenance', 'id' => $record->id]) }}">View photo</a>
                             @endif
                         </td>
-                        <td class="maint-date">{{ $record->reported_at?->format('M j, Y · g:i A') ?? '—' }}</td>
+                        <td class="maint-date">{{ $record->reported_at?->format('M j, Y') ?? '—' }}</td>
                         <td class="maint-col-actions">
                             <div class="maint-actions">
                                 <form method="POST" action="{{ route('operations.maintenance.approve', $record) }}" data-confirm="Approve request #{{ $record->id }}?">
@@ -78,7 +78,7 @@
                                     :action="route('operations.records.destroy', ['type' => 'maintenance', 'record' => $record->id])"
                                     label="Delete"
                                     confirm="Delete this unprocessed maintenance request? Only records without workflow history can be deleted; the record will be soft-deleted."
-                                    icon="disposals"
+                                    icon="trash"
                                     class="ui-icon-btn is-danger"
                                     aria-label="Delete"
                                 />
@@ -239,15 +239,15 @@
         display: flex;
         align-items: center;
         gap: 10px;
-        margin: 14px 0 10px;
+        margin: 16px 0 10px;
     }
     .maint-section-head:first-of-type { margin-top: 4px; }
-    .maint-pending-empty {
+    .ui-card.maint-pending-empty {
         display: flex;
         align-items: center;
         gap: 10px;
         padding: 11px 16px;
-        margin-bottom: 14px;
+        margin-bottom: 16px;
         border-radius: 12px;
     }
     .maint-pending-empty-icon {
@@ -296,6 +296,27 @@
         border-radius: 14px;
         margin-bottom: 18px;
     }
+    html[data-look='enterprise'] #maintenance-filters.ui-filters {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: flex-end;
+        gap: 10px;
+        width: 100%;
+    }
+    html[data-look='enterprise'] #maintenance-filters > .ui-field {
+        flex: 1 1 0;
+        min-width: 0;
+        max-width: none;
+        margin: 0;
+    }
+    html[data-look='enterprise'] #maintenance-filters > .ui-field:first-child {
+        flex: 1.7 1 0;
+        max-width: none;
+    }
+    html[data-look='enterprise'] #maintenance-filters > .ui-filters-actions {
+        flex: none;
+        margin-left: 0;
+    }
     .maint-table .ui-table {
         table-layout: fixed;
         width: 100%;
@@ -304,23 +325,44 @@
         background: var(--color-surface-muted);
         font-size: 0.7rem;
         letter-spacing: 0.055em;
+        white-space: nowrap;
     }
     .maint-table .ui-table th,
-    .maint-table .ui-table td { padding: 11px 12px; }
-    .maint-pending-table .ui-table th:nth-child(1) { width: 9%; }
-    .maint-pending-table .ui-table th:nth-child(2) { width: 23%; }
-    .maint-pending-table .ui-table th:nth-child(3) { width: 17%; }
-    .maint-pending-table .ui-table th:nth-child(4) { width: 25%; }
-    .maint-pending-table .ui-table th:nth-child(5) { width: 13%; }
-    .maint-pending-table .ui-table th:nth-child(6) { width: 13%; }
+    .maint-table .ui-table td {
+        padding: 12px 12px;
+        vertical-align: middle;
+    }
+    .maint-table .ui-table td {
+        overflow-wrap: break-word;
+    }
+    .maint-table .ui-asset-cell {
+        min-width: 0;
+    }
+    .maint-table .ui-asset-cell > span:last-child {
+        min-width: 0;
+    }
+    .maint-table .ui-badge {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
 
-    .maint-tasks-table .ui-table th:nth-child(1) { width: 10%; }
+    /* Pending requests table: 6 columns */
+    .maint-pending-table .ui-table th:nth-child(1) { width: 78px; }
+    .maint-pending-table .ui-table th:nth-child(2) { width: 25%; }
+    .maint-pending-table .ui-table th:nth-child(3) { width: 15%; }
+    .maint-pending-table .ui-table th:nth-child(4) { width: auto; }
+    .maint-pending-table .ui-table th:nth-child(5) { width: 118px; }
+    .maint-pending-table .ui-table th:nth-child(6) { width: 124px; }
+
+    /* Maintenance tasks table: 7 columns with explicit widths to prevent overlap */
+    .maint-tasks-table .ui-table th:nth-child(1) { width: 108px; }
     .maint-tasks-table .ui-table th:nth-child(2) { width: 22%; }
-    .maint-tasks-table .ui-table th:nth-child(3) { width: 15%; }
-    .maint-tasks-table .ui-table th:nth-child(4) { width: 20%; }
-    .maint-tasks-table .ui-table th:nth-child(5) { width: 13%; }
-    .maint-tasks-table .ui-table th:nth-child(6) { width: 11%; }
-    .maint-tasks-table .ui-table th:nth-child(7) { width: 9%; }
+    .maint-tasks-table .ui-table th:nth-child(3) { width: 13%; }
+    .maint-tasks-table .ui-table th:nth-child(4) { width: auto; }
+    .maint-tasks-table .ui-table th:nth-child(5) { width: 180px; }
+    .maint-tasks-table .ui-table th:nth-child(6) { width: 158px; }
+    .maint-tasks-table .ui-table th:nth-child(7) { width: 92px; }
 
     .maint-problem-text {
         display: block;
@@ -331,16 +373,36 @@
         overflow-wrap: break-word;
     }
     .maint-date {
+        white-space: nowrap;
         font-variant-numeric: tabular-nums;
         color: var(--color-muted);
-        font-size: 0.82rem;
+        font-size: 0.8rem;
     }
-    .maint-col-actions { text-align: left !important; }
+    .maint-col-actions {
+        text-align: right !important;
+        white-space: nowrap;
+    }
     .maint-actions {
-        display: flex;
+        display: inline-flex;
         align-items: center;
-        justify-content: flex-start;
+        justify-content: flex-end;
         gap: 6px;
+        white-space: nowrap;
     }
     .maint-actions form { display: inline-flex; margin: 0; }
+
+    @media (max-width: 1120px) {
+        html[data-look='enterprise'] #maintenance-filters.ui-filters {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .maint-table .ui-table {
+            table-layout: auto;
+        }
+    }
+    @media (max-width: 640px) {
+        html[data-look='enterprise'] #maintenance-filters.ui-filters {
+            grid-template-columns: 1fr;
+        }
+    }
 </style>

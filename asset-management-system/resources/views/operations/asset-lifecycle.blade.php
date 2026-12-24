@@ -9,7 +9,7 @@
         <x-page-header title="Asset lifecycle">
             <x-slot:actions>
                 <a class="ui-btn ui-btn-secondary" href="{{ url()->previous() }}">
-                    <x-icon name="arrow-left" /> Back
+                    <x-icon name="chevron-left" /> Back
                 </a>
             </x-slot:actions>
         </x-page-header>
@@ -150,7 +150,7 @@
                             <div class="lifecycle-event-body">
                                 <div class="lifecycle-event-head">
                                     <h3>{{ $event['title'] }}</h3>
-                                    <time datetime="{{ $event['date']?->toIso8601String() }}">{{ $event['date']?->format('M j, Y · g:i A') ?? '—' }}</time>
+                                    <time datetime="{{ $event['date']?->toDateString() }}">{{ $event['date']?->format('M j, Y') ?? '—' }}</time>
                                 </div>
                                 @if (! empty($event['description']))
                                     <p class="lifecycle-event-desc">{{ $event['description'] }}</p>

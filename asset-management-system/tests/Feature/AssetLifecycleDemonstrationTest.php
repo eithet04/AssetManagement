@@ -72,7 +72,7 @@ class AssetLifecycleDemonstrationTest extends TestCase
         $this->assertSame(1, $assets->pluck('catalog_item_id')->unique()->count());
         $this->assertSame($purchase->catalog_item_id, $assets->first()->catalog_item_id);
         $this->get(route('operations.assignments'))->assertOk()
-            ->assertSee('name="asset_ids[]"', false)
+            ->assertSee('data-available-assets-url', false)
             ->assertSee('data-asset-search', false);
 
         $this->post(route('operations.assignments.store'), [
@@ -90,7 +90,7 @@ class AssetLifecycleDemonstrationTest extends TestCase
         $transfer = AssetAssignment::query()->where('asset_id', $asset->id)->where('source_action', 'TRANSFER')->sole();
         $this->assertSame($employee->id, $transfer->previousAssignment->employee_id);
 
-        $this->actingAs($controller)->post(route('operations.returns.store', $transfer), [
+        $this->actingAs($admin)->post(route('operations.returns.store', $transfer), [
             'returned_at' => now()->subMinute()->toDateTimeString(),
             'returned_condition' => 'damaged', 'return_location_id' => $warehouse->id,
             'next_status' => 'available',

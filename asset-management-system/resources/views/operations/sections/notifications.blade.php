@@ -41,8 +41,8 @@
                 @if (! empty($notification->data['message']))
                     <p class="notif-message">{{ $notification->data['message'] }}</p>
                 @endif
-                <time class="notif-time" datetime="{{ $notification->created_at?->toIso8601String() }}">
-                    {{ $notification->created_at?->format('M j, Y · g:i A') ?? '—' }}
+                <time class="notif-time" datetime="{{ $notification->created_at?->toDateString() }}">
+                    {{ $notification->created_at?->format('M j, Y') ?? '—' }}
                 </time>
             </div>
 
@@ -72,7 +72,7 @@
                     <x-delete-button
                         :action="$isEmployee ? route('employee.notifications.destroy', $notification->id) : route('operations.records.destroy', ['type' => 'notification', 'record' => $notification->id])"
                         confirm="Permanently delete this notification?"
-                        icon="disposals"
+                        icon="trash"
                         class="ui-icon-btn is-danger"
                         aria-label="Delete"
                     />

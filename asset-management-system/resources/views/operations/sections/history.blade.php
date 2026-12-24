@@ -88,7 +88,6 @@
                     <tr>
                         <td>
                             <span class="ui-cell-main history-date">{{ $assignment->assigned_at?->format('M j, Y') }}</span>
-                            <span class="ui-cell-sub history-date">{{ $assignment->assigned_at?->format('H:i') }}</span>
                         </td>
                         <td>
                             @if ($assignment->asset)
@@ -135,7 +134,6 @@
                     <tr>
                         <td>
                             <span class="ui-cell-main history-date">{{ $activity->occurred_at?->format('M j, Y') }}</span>
-                            <span class="ui-cell-sub history-date">{{ $activity->occurred_at?->format('H:i') }}</span>
                         </td>
                         <td>
                             @if ($activity->asset)
@@ -200,7 +198,7 @@
                     <tr>
                         <td>
                             <span class="ui-cell-main history-date">{{ $history->changed_at?->format('M j, Y') }}</span>
-                            <span class="ui-cell-sub">{{ $history->changed_at?->format('H:i') }} · {{ $history->changedBy?->name ?? 'System' }}</span>
+                            <span class="ui-cell-sub">{{ $history->changedBy?->name ?? 'System' }}</span>
                         </td>
                         <td>
                             @if ($history->asset)

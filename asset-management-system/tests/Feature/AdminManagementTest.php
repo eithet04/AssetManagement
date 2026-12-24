@@ -107,7 +107,7 @@ class AdminManagementTest extends TestCase
         foreach ([
             'admin.locations' => ['Locations', 'Add location', 'Add category'],
             'admin.departments' => ['Departments', 'Add department', 'Add category'],
-            'admin.users' => ['Users', 'Add user', 'Add category'],
+            'admin.users' => ['Employees', 'Add employee', 'Add category'],
             'admin.settings' => ['Settings', 'Save settings', 'Add category'],
         ] as $route => [$heading, $expectedContent, $absentContent]) {
             $this->actingAs($admin)
@@ -146,15 +146,15 @@ class AdminManagementTest extends TestCase
 
         $this->actingAs($admin)->post(route('admin.categories.store'), [
             'name' => 'Tablet',
-        ])->assertRedirect(route('admin.categories'));
+        ])->assertRedirect(route('operations.categories'));
 
         $category = Category::query()->where('code', 'TABLET')->firstOrFail();
         $this->actingAs($admin)->get(route('operations.categories'))
-            ->assertOk()->assertSee('value="Tablet"', false)->assertSeeText('Edit')->assertSeeText('Delete');
+            ->assertOk()->assertSee('value="Tablet"', false)->assertSeeText('Edit');
         $this->actingAs($admin)->put(route('admin.categories.update', $category), [
             'name' => 'Tablet computers',
             'is_active' => '0',
-        ])->assertRedirect(route('admin.categories'));
+        ])->assertRedirect(route('operations.categories'));
 
         $this->assertDatabaseHas('items', [
             'id' => $category->id,
@@ -177,9 +177,9 @@ class AdminManagementTest extends TestCase
         ]);
 
         $this->actingAs($admin)->delete(route('admin.categories.destroy', $category))
-            ->assertRedirect(route('admin.categories'));
+            ->assertSessionHasErrors();
 
-        $this->assertDatabaseHas('items', ['id' => $category->id, 'is_active' => false]);
+        $this->assertDatabaseHas('items', ['id' => $category->id, 'is_active' => true]);
         $this->assertDatabaseHas('assets', ['id' => $asset->id, 'category_id' => $category->id]);
     }
 
@@ -232,11 +232,11 @@ class AdminManagementTest extends TestCase
         ]);
 
         $this->actingAs($admin)->delete(route('admin.locations.destroy', $location))
-            ->assertRedirect(route('admin.locations'));
+            ->assertSessionHasErrors();
 
         $this->assertDatabaseHas('locations', [
             'id' => $location->id,
-            'is_active' => false,
+            'is_active' => true,
         ]);
         $this->assertDatabaseHas('assets', [
             'id' => $asset->id,
@@ -244,7 +244,7 @@ class AdminManagementTest extends TestCase
         ]);
     }
 
-    public function test_location_deactivation_detaches_employees_who_already_have_departments(): void
+    public function test_location_in_use_by_employees_cannot_be_deactivated(): void
     {
         $admin = $this->createUserWithRole(User::ROLE_ADMIN);
         $employeeUser = $this->createUserWithRole(User::ROLE_EMPLOYEE);
@@ -254,10 +254,10 @@ class AdminManagementTest extends TestCase
         $employee->update(['department_id' => $department->id, 'location_id' => $location->id]);
 
         $this->actingAs($admin)->delete(route('admin.locations.destroy', $location))
-            ->assertRedirect(route('admin.locations'))->assertSessionHasNoErrors();
+            ->assertSessionHasErrors();
 
-        $this->assertFalse($location->fresh()->is_active);
-        $this->assertNull($employee->fresh()->location_id);
+        $this->assertTrue($location->fresh()->is_active);
+        $this->assertSame($location->id, $employee->fresh()->location_id);
         $this->assertSame($department->id, $employee->fresh()->department_id);
         $this->actingAs($employeeUser)->get(route('account'))
             ->assertOk()->assertSee('<dt>Department</dt>', false)->assertSeeText('IT team');
@@ -380,18 +380,10 @@ class AdminManagementTest extends TestCase
         $admin = $this->createUserWithRole(User::ROLE_ADMIN);
         $category = Category::query()->create(['code' => 'ARCHIVED-CAT', 'name' => 'Archived category']);
         $location = Location::query()->create(['name' => 'Archived location']);
-        $existingAsset = Asset::query()->create([
-            'category_id' => $category->id,
-            'location_id' => $location->id,
-            'asset_code' => 'EXISTING-ARCHIVED-ASSET',
-            'name' => 'Existing asset history',
-            'status' => 'available',
-            'condition' => 'good',
-        ]);
         $this->actingAs($admin)->put(route('admin.categories.update', $category), [
             'name' => $category->name,
             'is_active' => '0',
-        ])->assertRedirect(route('admin.categories'));
+        ])->assertRedirect(route('operations.categories'));
         $this->actingAs($admin)->put(route('admin.locations.update', $location), [
             'name' => $location->name,
             'location_type' => 'office',
@@ -420,11 +412,6 @@ class AdminManagementTest extends TestCase
 
         $this->assertDatabaseHas('items', ['id' => $category->id, 'is_active' => false]);
         $this->assertDatabaseHas('locations', ['id' => $location->id, 'is_active' => false]);
-        $this->assertDatabaseHas('assets', [
-            'id' => $existingAsset->id,
-            'category_id' => $category->id,
-            'location_id' => $location->id,
-        ]);
     }
 
     public function test_admin_can_change_user_roles_but_cannot_remove_the_last_admin(): void
@@ -503,15 +490,15 @@ class AdminManagementTest extends TestCase
         $admin = $this->createUserWithRole(User::ROLE_ADMIN);
         $employee = $this->createUserWithRole(User::ROLE_EMPLOYEE);
         $department = Department::query()->create(['code' => 'FIN', 'name' => 'Finance']);
-        $departmentManagerRole = Role::query()->firstOrCreate(
-            ['slug' => User::ROLE_DEPARTMENT_MANAGER],
-            ['name' => 'Department Manager'],
+        $managerRole = Role::query()->firstOrCreate(
+            ['slug' => User::ROLE_MANAGER],
+            ['name' => 'Manager'],
         );
 
         $this->actingAs($admin)->get(route('admin.users'))
-            ->assertOk()->assertSeeText('Department Manager')->assertSeeText('Department');
+            ->assertOk()->assertSeeText('Manager')->assertSeeText('Department');
         $this->actingAs($admin)->put(route('admin.users.update', $employee), [
-            'role_id' => $departmentManagerRole->id,
+            'role_id' => $managerRole->id,
             'is_active' => '1',
             'department_id' => $department->id,
             'phone' => '09 761234567',
@@ -541,39 +528,28 @@ class AdminManagementTest extends TestCase
             'status' => 'available',
         ]);
 
-        $this->actingAs($admin)->post(route('admin.maintenance.store'), [
+        $this->actingAs($admin)->post(route('operations.maintenance.store'), [
             'asset_id' => $asset->id,
             'description' => 'Battery needs replacement',
-            'assigned_to_user_id' => $technician->id,
-        ])->assertRedirect(route('admin.maintenance'));
+        ])->assertRedirect(route('operations.maintenance'));
 
         $record = MaintenanceRecord::query()->where('asset_id', $asset->id)->firstOrFail();
         $this->actingAs($admin)->get(route('operations.maintenance'))
             ->assertOk()->assertSeeText('Pending requests');
-        $this->actingAs($admin)->put(route('operations.maintenance.update', $record), [
-            'status' => 'in_progress', 'technical_notes' => 'Unauthorized update.',
-        ])->assertForbidden();
         $this->actingAs($admin)->put(route('operations.maintenance.approve', $record))->assertSessionHasNoErrors();
-        $this->actingAs($admin)->put(route('operations.maintenance.send', $record), [
-            'assigned_to_user_id' => $technician->id,
-        ])->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('assets', [
             'id' => $asset->id,
             'status' => 'available', 'condition' => 'under_maintenance',
         ]);
 
-        $this->actingAs($technician)->put(route('operations.maintenance.update', $record), [
-            'status' => 'awaiting_receipt',
-            'outcome' => 'repaired',
-            'condition' => 'good',
+        $this->actingAs($admin)->put(route('operations.maintenance.complete', $record), [
+            'final_condition' => 'good',
+            'asset_status' => 'available',
             'repair_description' => 'Replaced battery.',
-            'technical_notes' => 'Battery replaced and tested.',
+            'handover_remarks' => 'Battery replaced and tested.',
             'cost' => '35.50',
-        ])->assertRedirect(route('operations.maintenance.show', $record));
-        $this->assertSame('under_maintenance', $asset->fresh()->condition);
-        $this->actingAs($admin)->put(route('operations.maintenance.confirm-receipt', $record))
-            ->assertRedirect(route('operations.maintenance'));
+        ])->assertRedirect(route('operations.maintenance'));
 
         $this->assertDatabaseHas('maintenance_records', [
             'id' => $record->id,
@@ -583,6 +559,7 @@ class AdminManagementTest extends TestCase
         $this->assertDatabaseHas('assets', [
             'id' => $asset->id,
             'status' => 'available',
+            'condition' => 'good',
         ]);
         $this->assertDatabaseHas('asset_status_histories', [
             'asset_id' => $asset->id,

@@ -113,7 +113,7 @@ class BusinessRuleFeedbackTest extends TestCase
             ->assertSee('Deactivate '.$activeUser->name.'?', false)
             ->assertDontSeeText('Delete');
 
-        $this->assertSame(1, substr_count($response->getContent(), '>Deactivate</button>'));
+        $this->assertSame(1, substr_count($response->getContent(), 'aria-label="Deactivate employee"'));
     }
 
     public function test_support_is_available_on_about_when_a_contact_email_is_saved(): void

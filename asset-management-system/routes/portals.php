@@ -1,8 +1,7 @@
 <?php
 
-use App\Http\Controllers\AuditLogController;
-use App\Http\Controllers\ItTechnicianDashboardController;
 use App\Http\Controllers\Maintenance\MaintenanceReportController;
+use App\Http\Controllers\MaintenanceTechnicianDashboardController;
 use App\Http\Controllers\ManagerDashboardController;
 use App\Http\Controllers\Operations\AssetRegistryController;
 use App\Http\Controllers\Operations\AssetRequestController;
@@ -12,9 +11,6 @@ use App\Http\Controllers\Operations\NotificationAttachmentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ViewerDashboardController;
 use Illuminate\Support\Facades\Route;
-
-// Audit logs
-Route::middleware('auth.audit_viewers')->get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs');
 
 // Manager portal
 Route::middleware(['auth', 'role:manager'])->group(function (): void {
@@ -40,13 +36,13 @@ Route::middleware(['auth', 'role:management_viewer'])->prefix('viewer')->name('v
 
 // Maintenance Technician portal
 Route::middleware(['auth', 'permission:maintenance.inspect'])->prefix('it-technician')->name('it.')->group(function (): void {
-    Route::get('/', [ItTechnicianDashboardController::class, 'index'])->name('dashboard');
-    Route::get('/assets', [ItTechnicianDashboardController::class, 'index'])->defaults('page', 'assets')->name('assets');
-    Route::get('/inspections', [ItTechnicianDashboardController::class, 'index'])->defaults('page', 'inspections')->name('inspections');
-    Route::get('/assets/{asset}', [ItTechnicianDashboardController::class, 'showAsset'])->name('assets.show');
-    Route::post('/assets/{asset}/inspections', [ItTechnicianDashboardController::class, 'storeInspection'])->name('inspections.store');
-    Route::get('/reports', [ItTechnicianDashboardController::class, 'reports'])->name('reports');
-    Route::get('/reports/export', [ItTechnicianDashboardController::class, 'exportReport'])->name('reports.export');
+    Route::get('/', [MaintenanceTechnicianDashboardController::class, 'index'])->name('dashboard');
+    Route::get('/assets', [MaintenanceTechnicianDashboardController::class, 'index'])->defaults('page', 'assets')->name('assets');
+    Route::get('/inspections', [MaintenanceTechnicianDashboardController::class, 'index'])->defaults('page', 'inspections')->name('inspections');
+    Route::get('/assets/{asset}', [MaintenanceTechnicianDashboardController::class, 'showAsset'])->name('assets.show');
+    Route::post('/assets/{asset}/inspections', [MaintenanceTechnicianDashboardController::class, 'storeInspection'])->name('inspections.store');
+    Route::get('/reports', [MaintenanceTechnicianDashboardController::class, 'reports'])->name('reports');
+    Route::get('/reports/export', [MaintenanceTechnicianDashboardController::class, 'exportReport'])->name('reports.export');
     Route::put('/profile', [ProfileController::class, 'updateProfile'])->name('profile.update');
     Route::put('/password', [ProfileController::class, 'updatePassword'])->name('password.update');
 });

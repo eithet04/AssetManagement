@@ -18,8 +18,8 @@ class ItTechnicianDashboardTest extends TestCase
     public function test_it_dashboard_and_reports_only_include_seeded_technical_categories(): void
     {
         $technician = $this->technician();
-        $laptopCategory = Category::query()->create(['code' => 'LAPTOP', 'name' => 'Laptop']);
-        $officeCategory = Category::query()->create(['code' => 'OFFICE-EQUIPMENT', 'name' => 'Office equipment']);
+        $laptopCategory = Category::query()->create(['code' => 'LAPTOP', 'name' => 'Laptop', 'requires_maintenance' => true]);
+        $officeCategory = Category::query()->create(['code' => 'OFFICE-EQUIPMENT', 'name' => 'Office equipment', 'requires_maintenance' => false]);
         $laptop = Asset::query()->create([
             'category_id' => $laptopCategory->id,
             'asset_code' => 'IT-LAP-001',
@@ -38,7 +38,7 @@ class ItTechnicianDashboardTest extends TestCase
 
         $this->actingAs($technician)->get(route('it.dashboard'))
             ->assertOk()
-            ->assertSeeText('Damaged condition');
+            ->assertSeeText('Maintenance tasks');
         // Phase 6: the IT asset list moved from the dashboard to its own page.
         $this->actingAs($technician)->get(route('it.assets'))
             ->assertOk()
@@ -108,8 +108,8 @@ class ItTechnicianDashboardTest extends TestCase
     public function test_it_technician_cannot_change_asset_status_or_update_an_unassigned_task(): void
     {
         $technician = $this->technician();
-        $laptopCategory = Category::query()->create(['code' => 'LAPTOP', 'name' => 'Laptop']);
-        $officeCategory = Category::query()->create(['code' => 'OFFICE-EQUIPMENT', 'name' => 'Office equipment']);
+        $laptopCategory = Category::query()->create(['code' => 'LAPTOP', 'name' => 'Laptop', 'requires_maintenance' => true]);
+        $officeCategory = Category::query()->create(['code' => 'OFFICE-EQUIPMENT', 'name' => 'Office equipment', 'requires_maintenance' => false]);
         $itAsset = Asset::query()->create([
             'category_id' => $laptopCategory->id,
             'asset_code' => 'IT-STATUS-001',
@@ -194,7 +194,11 @@ class ItTechnicianDashboardTest extends TestCase
         ]);
         $this->assertSame('under_maintenance', $asset->fresh()->condition);
         $this->actingAs(User::factory()->create(['role_id' => Role::query()->firstOrCreate(['slug' => User::ROLE_ASSET_CONTROLLER], ['name' => 'Asset Controller'])->id, 'is_active' => true]))
-            ->put(route('operations.maintenance.confirm-receipt', $record))
+            ->put(route('operations.maintenance.complete', $record), [
+                'final_condition' => 'good',
+                'asset_status' => 'available',
+                'repair_description' => 'Keyboard cleaned and tested.',
+            ])
             ->assertRedirect(route('operations.maintenance'));
         $this->assertSame('available', $asset->fresh()->status);
         $this->assertSame('completed', $record->fresh()->status);

@@ -20,19 +20,18 @@ class ManagerDashboardTest extends TestCase
         $response->assertOk();
         $response->assertViewIs('manager.dashboard');
         $response->assertSeeText('Pending requests');
-        $response->assertSeeText('read-only');
         $response->assertDontSeeText('Pending disposals');
-        $response->assertSeeText('Assets by status');
-        $response->assertSeeText('Asset operations');
+        $response->assertSeeText('Status & condition');
+        $response->assertSeeText('Recent activities');
         $response->assertDontSee(route('operations.assignments').'#assign-asset', false);
         $response->assertDontSeeText('Admin view');
     }
 
-    public function test_a_department_manager_can_open_the_manager_dashboard(): void
+    public function test_a_manager_can_open_the_manager_dashboard(): void
     {
-        $departmentManager = $this->createUserWithRole(User::ROLE_DEPARTMENT_MANAGER);
+        $manager = $this->createUserWithRole(User::ROLE_MANAGER);
 
-        $this->actingAs($departmentManager)->get(route('manager.dashboard'))
+        $this->actingAs($manager)->get(route('manager.dashboard'))
             ->assertOk()
             ->assertViewIs('manager.dashboard');
     }

@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -38,7 +37,7 @@ class EmployeeSpreadsheetReader
 
         $headerEntry = array_shift($rawRows);
         $headers = array_map(
-            static fn (string $value): string => SpreadsheetReader::exactHeader($value),
+            static fn (string $value): string => SpreadsheetReader::normalizeHeader($value),
             $headerEntry['cells'],
         );
 
@@ -55,13 +54,13 @@ class EmployeeSpreadsheetReader
             $missing[] = 'full_name';
         }
         if ($missing !== []) {
-            throw new RuntimeException('Missing or wrongly capitalized required columns (case-sensitive): '.implode(', ', $missing).'. Download the Excel template for exact column names.');
+            throw new RuntimeException('Missing required columns: '.implode(', ', $missing).'. Download the Excel template for the expected column names.');
         }
 
         $allowed = [...self::REQUIRED_COLUMNS, ...self::OPTIONAL_COLUMNS, ...self::LEGACY_NAME_COLUMNS];
         $unknown = array_values(array_diff($nonEmptyHeaders, $allowed));
         if ($unknown !== []) {
-            throw new RuntimeException('Unknown or wrongly capitalized columns (case-sensitive): '.implode(', ', $unknown).'. Download the Excel template for exact column names.');
+            throw new RuntimeException('Unknown columns: '.implode(', ', $unknown).'. Download the Excel template for the expected column names.');
         }
 
         $rows = [];
@@ -89,6 +88,12 @@ class EmployeeSpreadsheetReader
     private function normalizeCell(string $value, string $header): string
     {
         $trimmed = trim($value);
+        if ($header === 'employee_code') {
+            return mb_strtoupper($trimmed);
+        }
+        if ($header === 'email') {
+            return mb_strtolower($trimmed);
+        }
         if ($header === 'phone' && $trimmed !== '') {
             if (preg_match('/^\d+(?:\.\d+)?(?:[eE][+\-]?\d+)?$/', $trimmed)) {
                 $trimmed = number_format((float) $trimmed, 0, '', '');

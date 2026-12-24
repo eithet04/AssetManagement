@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Maintenance;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\MasterData\SaveCatalogEntryRequest;
 use App\Models\MaintenanceProblemType;
 use App\Models\User;
+use App\Services\Admin\MasterDataService;
+use App\Support\RecordDeletionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -16,9 +17,11 @@ use Illuminate\View\View;
  */
 class MaintenanceProblemTypeController extends Controller
 {
+    public function __construct(private readonly MasterDataService $masterData) {}
+
     public function index(Request $request): View
     {
-        $this->authorizeManage($request);
+        abort_unless($request->user()->hasPermission('assets.manage'), 403);
         $search = trim((string) $request->query('q', ''));
         $status = $request->query('status', 'all');
         abort_unless(in_array($status, ['all', 'active', 'inactive'], true), 404);
@@ -36,21 +39,49 @@ class MaintenanceProblemTypeController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(SaveCatalogEntryRequest $request): RedirectResponse
     {
-        $this->authorizeManage($request);
-        $data = $this->validated($request);
-        $data['code'] = $this->uniqueCodeFor($data['name']);
-        MaintenanceProblemType::query()->create($data);
+        $data = $request->validated();
+        [$name, $normalized] = $this->masterData->ensureUniqueNormalizedName(
+            MaintenanceProblemType::class,
+            $data['name'],
+            'Enter a problem type name.',
+            'This problem type already exists.',
+        );
+
+        MaintenanceProblemType::query()->create([
+            'name' => $name,
+            'normalized_name' => $normalized,
+            'code' => $this->masterData->uniqueCode(MaintenanceProblemType::class, $name, 'problem_type'),
+            'description' => filled($data['description'] ?? null) ? trim((string) $data['description']) : null,
+            'is_active' => (bool) $data['is_active'],
+        ]);
 
         return to_route('operations.problem-types')->with('status', 'Problem type created.');
     }
 
-    public function update(Request $request, MaintenanceProblemType $problemType): RedirectResponse
+    public function update(SaveCatalogEntryRequest $request, MaintenanceProblemType $problemType): RedirectResponse
     {
         abort_unless($request->user()->role?->slug === User::ROLE_ADMIN, 403);
-        $data = $this->validated($request, $problemType);
-        $problemType->update($data);
+        $data = $request->validated();
+        [$name, $normalized] = $this->masterData->ensureUniqueNormalizedName(
+            MaintenanceProblemType::class,
+            $data['name'],
+            'Enter a problem type name.',
+            'This problem type already exists.',
+            $problemType->id,
+        );
+
+        if ($problemType->is_active && ! (bool) $data['is_active']) {
+            $this->masterData->assertCanDeactivate(RecordDeletionGuard::problemTypeBlockingReason($problemType));
+        }
+
+        $problemType->update([
+            'name' => $name,
+            'normalized_name' => $normalized,
+            'description' => filled($data['description'] ?? null) ? trim((string) $data['description']) : null,
+            'is_active' => (bool) $data['is_active'],
+        ]);
 
         return to_route('operations.problem-types')->with('status', 'Problem type updated.');
     }
@@ -58,62 +89,14 @@ class MaintenanceProblemTypeController extends Controller
     public function toggle(Request $request, MaintenanceProblemType $problemType): RedirectResponse
     {
         abort_unless($request->user()->role?->slug === User::ROLE_ADMIN, 403);
+        if ($problemType->is_active) {
+            $this->masterData->assertCanDeactivate(RecordDeletionGuard::problemTypeBlockingReason($problemType));
+        }
         $problemType->update(['is_active' => ! $problemType->is_active]);
 
         return to_route('operations.problem-types')->with(
             'status',
             $problemType->is_active ? 'Problem type activated.' : 'Problem type deactivated.',
         );
-    }
-
-    /**
-     * @return array{name: string, normalized_name: string, description: string|null, is_active: bool}
-     */
-    private function validated(Request $request, ?MaintenanceProblemType $ignore = null): array
-    {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
-            'is_active' => ['required', 'boolean'],
-        ]);
-
-        $data['name'] = trim(preg_replace('/\s+/u', ' ', $data['name']) ?? '');
-        $data['normalized_name'] = MaintenanceProblemType::normalize($data['name']);
-
-        if ($data['normalized_name'] === '') {
-            throw ValidationException::withMessages(['name' => 'Enter a problem type name.']);
-        }
-
-        if (MaintenanceProblemType::query()
-            ->where('normalized_name', $data['normalized_name'])
-            ->when($ignore, fn ($q) => $q->where('id', '!=', $ignore->id))
-            ->exists()) {
-            throw ValidationException::withMessages(['name' => 'This problem type already exists.']);
-        }
-
-        return [
-            'name' => $data['name'],
-            'normalized_name' => $data['normalized_name'],
-            'description' => filled($data['description'] ?? null) ? trim((string) $data['description']) : null,
-            'is_active' => (bool) $data['is_active'],
-        ];
-    }
-
-    private function uniqueCodeFor(string $name): string
-    {
-        $base = Str::slug($name, '_') ?: 'problem_type';
-        $code = $base;
-        $suffix = 2;
-
-        while (MaintenanceProblemType::query()->where('code', $code)->exists()) {
-            $code = $base.'_'.$suffix++;
-        }
-
-        return $code;
-    }
-
-    private function authorizeManage(Request $request): void
-    {
-        abort_unless($request->user()->hasPermission('assets.manage'), 403);
     }
 }

@@ -148,9 +148,14 @@
                                 <a class="ui-cell-main" href="{{ route('assets.lifecycle', $row->asset_id) }}">{{ $row->asset?->name ?? '—' }}</a>
                                 <span class="ui-cell-sub ui-code">{{ $row->asset?->asset_code }}</span>
                             </td>
-                            <td>{{ $row->reason }}</td>
-                            <td><span class="asset-category-pill">{{ ucfirst($row->method ?? 'Not recorded') }}</span></td>
-                            <td class="reports-date">{{ $row->disposed_at?->format('M j, Y · H:i') ?? '—' }}</td>
+                            <td>
+                                <span class="ui-cell-main">{{ $row->reason_label }}</span>
+                                @if ($row->remarks)
+                                    <span class="ui-cell-sub">{{ $row->remarks }}</span>
+                                @endif
+                            </td>
+                            <td><span class="asset-category-pill">{{ $row->method_label }}</span></td>
+                            <td class="reports-date">{{ $row->disposed_at?->format('M j, Y') ?? '—' }}</td>
                             <td>{{ $row->performedBy?->name ?? $row->reviewedBy?->name ?? '—' }}</td>
                         </tr>
                     @empty
@@ -181,12 +186,12 @@
                                 @endif
                             </td>
                             <td>
-                                <span class="ui-cell-main reports-date">{{ $row->assigned_at?->format('M j, Y · H:i') }}</span>
+                                <span class="ui-cell-main reports-date">{{ $row->assigned_at?->format('M j, Y') }}</span>
                                 <span class="ui-cell-sub">by {{ $row->assignedBy?->name ?? '—' }}</span>
                             </td>
                             <td>
                                 @if ($row->closed_at)
-                                    <span class="ui-cell-main reports-date">{{ $row->closed_at->format('M j, Y · H:i') }}</span>
+                                    <span class="ui-cell-main reports-date">{{ $row->closed_at->format('M j, Y') }}</span>
                                 @else
                                     <x-badge tone="primary">Active</x-badge>
                                 @endif
@@ -213,7 +218,6 @@
                         <tr>
                             <td>
                                 <span class="ui-cell-main reports-date">{{ $row->occurred_at?->format('M j, Y') }}</span>
-                                <span class="ui-cell-sub reports-date">{{ $row->occurred_at?->format('H:i') }}</span>
                             </td>
                             <td>
                                 <span class="ui-cell-main">{{ $row->asset?->name }}</span>

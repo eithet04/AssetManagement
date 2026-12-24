@@ -684,7 +684,7 @@
 
 {{-- Import (admin) --}}
 @if ($role === 'admin')
-    <x-dialog-form id="import-assets" title="Import assets" :action="route('admin.assets.import')" submit="Import file" :files="true" size="sm">
+    <x-dialog-form id="import-assets" title="Import assets" :action="route('admin.assets.import.preview')" submit="Preview import" :files="true" size="sm">
         <div class="ui-field ui-field-full">
             <a class="ui-btn ui-btn-secondary ui-btn-sm" href="{{ route('admin.assets.import-template') }}">
                 <x-icon name="download" /> Download Excel template (with guide)

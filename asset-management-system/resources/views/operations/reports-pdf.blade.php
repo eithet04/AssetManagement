@@ -24,7 +24,7 @@
 </head>
 <body>
     <header>
-        <div><h1>{{ $title }}</h1><p>{{ $rows->count() }} rows · Generated {{ $generatedAt->format('M j, Y H:i') }}</p></div>
+        <div><h1>{{ $title }}</h1><p>{{ $rows->count() }} rows · Generated {{ $generatedAt->format('M j, Y') }}</p></div>
         <button class="print-action" type="button" onclick="window.print()">Print / Save as PDF</button>
     </header>
     <table>

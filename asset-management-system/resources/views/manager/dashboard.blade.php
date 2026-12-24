@@ -84,7 +84,7 @@
                                         <span class="ui-cell-main">{{ $assetRequest->requester?->name }} · {{ $assetRequest->category?->name ?? 'Any item' }}</span>
                                         <span class="ui-cell-sub">{{ $assetRequest->business_reason }}</span>
                                     </div>
-                                    <time datetime="{{ $assetRequest->created_at?->toIso8601String() }}">{{ $assetRequest->created_at?->diffForHumans() }}</time>
+                                    <time datetime="{{ $assetRequest->created_at?->toDateString() }}">{{ $assetRequest->created_at?->format('M j, Y') }}</time>
                                 </li>
                             @endforeach
                         </ul>

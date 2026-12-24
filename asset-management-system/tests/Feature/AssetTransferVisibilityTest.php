@@ -6,10 +6,13 @@ use App\Models\Asset;
 use App\Models\AssetActivity;
 use App\Models\AssetAssignment;
 use App\Models\AssetRequest;
+use App\Models\AssetReturn;
 use App\Models\Category;
 use App\Models\Employee;
+use App\Models\Location;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\Navigation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -27,9 +30,9 @@ class AssetTransferVisibilityTest extends TestCase
     public function test_admin_and_controller_can_list_current_employee_and_location_assignments(): void
     {
         $category = Category::query()->create(['code' => 'CURRENT-LIST', 'name' => 'Current list']);
-        $employeeLocation = \App\Models\Location::query()->create(['name' => 'Employee office']);
+        $employeeLocation = Location::query()->create(['name' => 'Employee office']);
         $employee = Employee::query()->create(['employee_code' => 'CURRENT-HOLDER', 'first_name' => 'Current', 'last_name' => 'Employee', 'location_id' => $employeeLocation->id]);
-        $location = \App\Models\Location::query()->create(['name' => 'Current storeroom']);
+        $location = Location::query()->create(['name' => 'Current storeroom']);
         $assigned = [];
 
         foreach ([['employee', $employee->id, 'CURRENT-EMP'], ['location', $location->id, 'CURRENT-LOC']] as [$type, $holderId, $code]) {
@@ -80,11 +83,11 @@ class AssetTransferVisibilityTest extends TestCase
     {
         $admin = $this->user(User::ROLE_ADMIN, 'Return admin');
         $controller = $this->user(User::ROLE_ASSET_CONTROLLER, 'Return controller');
-        $deptManager = $this->user(User::ROLE_DEPARTMENT_MANAGER, 'Return dept manager');
+        $deptManager = $this->user(User::ROLE_MANAGER, 'Return dept manager');
         $employeeUser = $this->user(User::ROLE_EMPLOYEE, 'Returning employee');
         $employee = Employee::createForUser($employeeUser);
         $category = Category::query()->create(['code' => 'DIRECT-RETURN', 'name' => 'Direct return']);
-        $location = \App\Models\Location::query()->create(['name' => 'Return storeroom']);
+        $location = Location::query()->create(['name' => 'Return storeroom']);
         $asset = Asset::query()->create(['category_id' => $category->id, 'asset_code' => 'DIRECT-RETURN-1', 'name' => 'Direct return laptop', 'status' => 'assigned', 'condition' => 'good', 'current_employee_id' => $employee->id]);
         $assignment = AssetAssignment::query()->create(['asset_id' => $asset->id, 'employee_id' => $employee->id, 'assigned_at' => now()->subDay()]);
         $payload = ['assignment_id' => $assignment->id, 'asset_id' => $asset->id, 'return_location_id' => $location->id,
@@ -101,7 +104,7 @@ class AssetTransferVisibilityTest extends TestCase
 
         $this->actingAs($admin)->get(route('operations.assignments'))->assertOk()->assertSeeText('Record a return');
         $this->post(route('operations.returns.store', $assignment), $payload)->assertSessionHasNoErrors();
-        $return = \App\Models\AssetReturn::query()->sole();
+        $return = AssetReturn::query()->sole();
         $this->assertNull($asset->fresh()->current_employee_id);
         $this->assertEquals($location->id, $asset->fresh()->location_id);
         $this->assertSame('available', $asset->fresh()->status);
@@ -118,12 +121,11 @@ class AssetTransferVisibilityTest extends TestCase
         $category = Category::query()->create(['code' => 'RETURN-PERMISSION', 'name' => 'Return permission']);
         $asset = Asset::query()->create(['category_id' => $category->id, 'asset_code' => 'RETURN-PERMISSION-1', 'name' => 'Return permission asset', 'status' => 'assigned', 'condition' => 'good', 'current_employee_id' => $employee->id]);
         $assignment = AssetAssignment::query()->create(['asset_id' => $asset->id, 'employee_id' => $employee->id, 'assigned_at' => now()->subDay(), 'assigned_by_user_id' => $controller->id]);
-        $returnLocation = \App\Models\Location::query()->create(['name' => 'Return desk']);
+        $returnLocation = Location::query()->create(['name' => 'Return desk']);
         $payload = ['return_location_id' => $returnLocation->id, 'asset_id' => $asset->id, 'returned_at' => now()->toDateTimeString(), 'returned_condition' => 'good', 'next_status' => 'available', 'remarks' => 'History remains visible'];
 
         $this->actingAs($controller)->get(route('operations.assets'))->assertOk()
-            ->assertDontSee('data-dialog-open="asset-return"', false)
-            ->assertDontSee('data-dialog-open="asset-transfer"', false);
+            ->assertDontSee('data-dialog-open="asset-return"', false);
         $this->post(route('operations.returns.store', $assignment), $payload)->assertForbidden();
         $this->post(route('operations.returns.store-for-asset'), $payload)->assertForbidden();
         $this->assertNull($assignment->fresh()->closed_at);
@@ -133,7 +135,7 @@ class AssetTransferVisibilityTest extends TestCase
             ->assertSee('data-dialog-open="asset-return"', false)
             ->assertSee('data-dialog-open="asset-transfer"', false);
         $this->post(route('operations.returns.store-for-asset'), $payload)->assertSessionHasNoErrors();
-        $return = \App\Models\AssetReturn::query()->sole();
+        $return = AssetReturn::query()->sole();
         $this->assertDatabaseHas('asset_returns', ['id' => $return->id, 'remarks' => 'History remains visible']);
     }
 
@@ -142,10 +144,8 @@ class AssetTransferVisibilityTest extends TestCase
         $category = Category::query()->create(['code' => 'REQUEST-PERMISSION', 'name' => 'Request permission']);
         foreach ([User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER] as $role) {
             $user = $this->user($role, $role);
-            $this->actingAs($user)->get(route('employee.dashboard'))->assertForbidden();
-            $this->post(route('employee.transfers.store'), [])->assertForbidden();
-            $this->get(route($user->dashboardRoute()))->assertOk()->assertDontSeeText('My assigned assets');
-            $this->assertNotContains('employee.dashboard', array_column(\App\Support\Navigation::linksFor($role), 'route'));
+            $this->actingAs($user)->get(route($user->dashboardRoute()))->assertOk()->assertDontSeeText('My assigned assets');
+            $this->assertNotContains('employee.dashboard', array_column(Navigation::linksFor($role), 'route'));
             $this->get(route('operations.my-requests'))->assertForbidden();
             foreach (['operations.my-requests.store', 'employee.requests.store'] as $route) {
                 $this->post(route($route), ['category_id' => $category->id, 'business_reason' => 'Need equipment for a project.'])->assertForbidden();
@@ -170,7 +170,7 @@ class AssetTransferVisibilityTest extends TestCase
 
         $transferPayload = ['asset_id' => $asset->id, 'to_employee_id' => $two->id, 'reason' => 'Project handover', 'transferred_at' => now()->toDateTimeString()];
         $this->actingAs($sender)->post(route('employee.transfers.store'), $transferPayload)->assertForbidden();
-        $this->actingAs($controller)->post(route('operations.transfers.store'), $transferPayload)->assertForbidden();
+        $this->actingAs($sender)->post(route('operations.transfers.store'), $transferPayload)->assertForbidden();
 
         $this->actingAs($admin)->post(route('operations.transfers.store'), $transferPayload)->assertSessionHasNoErrors()->assertSessionMissing('error');
         $transfer = AssetAssignment::query()->where('source_action', 'TRANSFER')->sole();

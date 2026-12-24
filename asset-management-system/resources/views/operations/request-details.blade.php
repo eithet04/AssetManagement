@@ -17,7 +17,7 @@
         <x-page-header :title="'Asset request #'.$assetRequest->id">
             <x-slot:actions>
                 <a class="ui-btn ui-btn-secondary" href="{{ $backRoute }}">
-                    <x-icon name="arrow-left" /> Back
+                    <x-icon name="chevron-left" /> Back
                 </a>
                 @if ($canReviewPending && $availableAssets->isNotEmpty())
                     <button class="ui-btn ui-btn-primary" type="button" data-dialog-open="approve-request">
@@ -44,7 +44,7 @@
                     <x-badge :status="$assetRequest->status" />
                     <span class="asset-category-pill">{{ $assetRequest->category?->name ?? '—' }}</span>
                 </div>
-                <span class="req-hero-date">{{ $assetRequest->created_at?->format('M j, Y · H:i') }}</span>
+                <span class="req-hero-date">{{ $assetRequest->created_at?->format('M j, Y') }}</span>
             </div>
 
             <div class="req-meta-grid">
@@ -72,7 +72,7 @@
                     <span>Decision</span>
                     @if ($assetRequest->status === 'cancelled')
                         <strong>Cancelled by {{ $assetRequest->cancelledBy?->name ?? '—' }}</strong>
-                        <small>{{ $assetRequest->cancelled_at?->format('M j, Y · H:i') ?? '—' }}</small>
+                        <small>{{ $assetRequest->cancelled_at?->format('M j, Y') ?? '—' }}</small>
                     @elseif (in_array($assetRequest->status, ['approved', 'fulfilled'], true))
                         <strong>Approved by {{ $assetRequest->reviewedBy?->name ?? '—' }}</strong>
                         <small>
@@ -206,7 +206,7 @@
                 <tbody>
                     @forelse ($assetRequest->history as $entry)
                         <tr>
-                            <td class="req-date">{{ $entry->created_at?->format('M j, Y · H:i') }}</td>
+                            <td class="req-date">{{ $entry->created_at?->format('M j, Y') }}</td>
                             <td><strong>{{ \Illuminate\Support\Str::headline($entry->action) }}</strong></td>
                             <td>
                                 {{ $entry->previous_status ? \Illuminate\Support\Str::headline($entry->previous_status).' → ' : '' }}{{ \Illuminate\Support\Str::headline($entry->new_status) }}

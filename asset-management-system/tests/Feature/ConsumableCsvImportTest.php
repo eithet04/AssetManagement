@@ -30,7 +30,7 @@ class ConsumableCsvImportTest extends TestCase
         ])->assertRedirect();
         $url = $response->headers->get('Location');
         $this->assertSame(0, ConsumableItem::query()->count());
-        $this->get($url)->assertOk()->assertSeeText('USB mouse')->assertSeeText('All rows are ready to import.');
+        $this->get($url)->assertOk()->assertSeeText('USB mouse')->assertSeeText('Ready')->assertSeeText('Import 2 items');
         parse_str(parse_url($url, PHP_URL_QUERY), $query);
         $this->post(route('operations.consumables.import.confirm'), ['token' => $query['token']])->assertRedirect(route('operations.consumables.index'));
         $this->assertSame(2, ConsumableItem::query()->count());
@@ -77,7 +77,7 @@ class ConsumableCsvImportTest extends TestCase
         $this->get($response->headers->get('Location'))->assertOk()
             ->assertSeeText('Unit Cost is required when Opening Quantity is greater than zero.')
             ->assertSeeText('Supplier is required when Opening Quantity is greater than zero.')
-            ->assertSeeText('This item appears more than once in the CSV.');
+            ->assertSeeText('This item appears more than once in the file.');
         $this->assertSame(0, ConsumableItem::query()->count());
     }
 
@@ -85,16 +85,20 @@ class ConsumableCsvImportTest extends TestCase
     {
         $stream = fopen('php://temp', 'w+');
         fputcsv($stream, ConsumableCsvImport::HEADERS, ',', '"', '');
-        foreach ($rows as $row) fputcsv($stream, $row, ',', '"', '');
+        foreach ($rows as $row) {
+            fputcsv($stream, $row, ',', '"', '');
+        }
         rewind($stream);
         $content = stream_get_contents($stream);
         fclose($stream);
+
         return $content;
     }
 
     private function user(string $slug): User
     {
         $role = Role::query()->firstOrCreate(['slug' => $slug], ['name' => ucfirst($slug)]);
+
         return User::factory()->create(['role_id' => $role->id, 'is_active' => true]);
     }
 }

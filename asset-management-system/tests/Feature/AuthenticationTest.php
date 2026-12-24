@@ -57,7 +57,7 @@ class AuthenticationTest extends TestCase
         foreach ([
             User::ROLE_HR_ADMIN_STAFF => 'operations.people',
             User::ROLE_IT_TECHNICIAN => 'it.dashboard',
-            User::ROLE_DEPARTMENT_MANAGER => 'manager.dashboard',
+            User::ROLE_MANAGER => 'manager.dashboard',
             User::ROLE_MANAGEMENT_VIEWER => 'viewer.dashboard',
         ] as $role => $destination) {
             $user = $this->createUserWithRole($role, [

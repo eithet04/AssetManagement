@@ -23,7 +23,7 @@
                 <div class="ui-feed-entry">
                     <div class="ui-feed-topline">
                         <span class="ui-feed-label">{{ $label }}</span>
-                        <time datetime="{{ $activity->occurred_at?->toIso8601String() }}" title="{{ $activity->occurred_at?->format('M j, Y H:i') }}">{{ $activity->occurred_at?->diffForHumans() ?? 'Unknown time' }}</time>
+                        <time datetime="{{ $activity->occurred_at?->toDateString() }}">{{ $activity->occurred_at?->format('M j, Y') ?? '—' }}</time>
                     </div>
                     <p class="ui-feed-description">{{ \App\Support\ActivityText::description($activity->description, $activity->details) ?: $label }}</p>
                     <div class="ui-feed-meta">

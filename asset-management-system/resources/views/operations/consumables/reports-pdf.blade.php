@@ -35,7 +35,7 @@
     <header>
         <div>
             <h1>{{ $reportNames[$report] }} - Consumable report</h1>
-            <p>Generated {{ now()->format('M j, Y H:i') }}</p>
+            <p>Generated {{ now()->format('M j, Y') }}</p>
             @if(!$stockReport && (filled($filters['from'] ?? null) || filled($filters['to'] ?? null)))
                 <p>Period: {{ $filters['from'] ?? 'Any date' }} to {{ $filters['to'] ?? 'Any date' }}</p>
             @endif

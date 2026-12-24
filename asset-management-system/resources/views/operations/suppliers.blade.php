@@ -68,17 +68,6 @@
                                     >
                                         <x-icon name="edit" />
                                     </button>
-                                    <form method="POST" action="{{ route('operations.suppliers.toggle', $supplier) }}">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button
-                                            class="ui-btn ui-btn-ghost ui-btn-sm ui-icon-btn {{ $supplier->is_active ? 'is-danger' : 'is-success' }}"
-                                            type="submit"
-                                            aria-label="{{ $supplier->is_active ? 'Deactivate' : 'Activate' }}"
-                                        >
-                                            <x-icon :name="$supplier->is_active ? 'close' : 'check-circle'" />
-                                        </button>
-                                    </form>
                                 </div>
                             </td>
                         @endif

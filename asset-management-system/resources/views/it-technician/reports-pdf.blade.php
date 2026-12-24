@@ -26,7 +26,7 @@
     <header>
         <div>
             <h1>{{ $title }}</h1>
-            <p>{{ $rows->count() }} rows · Generated {{ $generatedAt->format('M j, Y H:i') }}</p>
+            <p>{{ $rows->count() }} rows · Generated {{ $generatedAt->format('M j, Y') }}</p>
             @if (collect($filters)->except('type')->filter(fn ($value) => filled($value))->isNotEmpty())
                 <p>Filters: {{ collect($filters)->except('type')->filter(fn ($value) => filled($value))->map(fn ($value, $key) => \Illuminate\Support\Str::headline($key).': '.$value)->implode(' · ') }}</p>
             @endif

@@ -55,12 +55,15 @@
                         >
                             <x-icon name="edit" />
                         </button>
+                        @php($departmentInUse = ($department->employees_count + $department->locations_count + $department->asset_assignments_count) > 0)
                         <x-delete-button
                             :action="route('admin.departments.destroy', $department)"
-                            confirm="Delete this department from active use? Existing employee and assignment records will be retained."
-                            icon="disposals"
+                            confirm="Delete this department from active use?"
+                            icon="ban"
                             class="ui-icon-btn is-danger"
                             aria-label="Delete"
+                            :disabled="$departmentInUse"
+                            :tooltip="$departmentInUse ? 'In use — cannot be deleted' : null"
                         />
                     </div>
                 </td>

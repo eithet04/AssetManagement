@@ -12,13 +12,16 @@ use App\Models\AssetStatusHistory;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Location;
+use App\Models\MaintenanceRecord;
 use App\Support\XlsxTemplateBuilder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -102,6 +105,72 @@ class AssetController extends Controller
             ->with('status', "Imported {$importedCount} assets.");
     }
 
+    public function importIndex(Request $request, ImportAssetsFromCsv $importer): View
+    {
+        $token = $request->query('token');
+        $preview = null;
+
+        if (is_string($token) && Str::isUuid($token)) {
+            $staged = $this->stagedAssetImport($request, $token);
+            if ($staged && Storage::disk('local')->exists($staged['path'])) {
+                $preview = $importer->parse(Storage::disk('local')->path($staged['path']), $staged['extension'] ?? null);
+            }
+        }
+
+        return view('admin.assets-import', compact('preview', 'token'));
+    }
+
+    public function importPreview(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'csv_file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'extensions:csv,xlsx', 'max:10240'],
+        ]);
+
+        $token = (string) Str::uuid();
+        $extension = strtolower($validated['csv_file']->getClientOriginalExtension() ?: 'csv');
+        $path = Storage::disk('local')->putFileAs('asset-imports', $validated['csv_file'], $token.'.'.$extension);
+        abort_unless(is_string($path), 500, 'The file could not be stored for preview.');
+
+        $request->session()->put('asset_csv_imports.'.$token, [
+            'path' => $path,
+            'extension' => $extension,
+            'user_id' => $request->user()->id,
+        ]);
+
+        return to_route('admin.assets.import.index', ['token' => $token]);
+    }
+
+    public function importConfirm(Request $request, ImportAssetsFromCsv $importer): RedirectResponse
+    {
+        $validated = $request->validate(['token' => ['required', 'uuid']]);
+        $token = $validated['token'];
+        $staged = $this->stagedAssetImport($request, $token);
+        abort_unless($staged && Storage::disk('local')->exists($staged['path']), 404);
+
+        $parsed = $importer->parse(Storage::disk('local')->path($staged['path']), $staged['extension'] ?? null);
+        $hasErrors = $parsed['fileErrors'] !== [] || collect($parsed['rows'])->contains(fn (array $row): bool => $row['errors'] !== []);
+
+        if ($hasErrors || $parsed['rows'] === []) {
+            return to_route('admin.assets.import.index', ['token' => $token])
+                ->withErrors(['csv_file' => 'Fix all errors before importing. Asset import is all-or-nothing.']);
+        }
+
+        $importedCount = $importer->importRows($parsed['rows'], $request->user()->id);
+        Storage::disk('local')->delete($staged['path']);
+        $request->session()->forget('asset_csv_imports.'.$token);
+
+        return to_route('operations.assets')
+            ->with('status', "Imported {$importedCount} assets.");
+    }
+
+    /** @return array{path: string, extension?: string, user_id: int}|null */
+    private function stagedAssetImport(Request $request, string $token): ?array
+    {
+        $staged = $request->session()->get('asset_csv_imports.'.$token);
+
+        return is_array($staged) && (int) ($staged['user_id'] ?? 0) === $request->user()->id ? $staged : null;
+    }
+
     public function importTemplate(): StreamedResponse
     {
         $items = Category::query()->where('is_active', true)->orderBy('name')->pluck('name')->all();
@@ -123,14 +192,14 @@ class AssetController extends Controller
             columnGuide: [
                 ['column' => 'Asset', 'required' => 'Required', 'format' => 'Asset name, max 255 chars. Cannot start with = or @.', 'example' => 'Dell Latitude 5440'],
                 ['column' => 'Asset code', 'required' => 'Required', 'format' => 'Unique asset code across the system, max 255 chars.', 'example' => 'AST-9001'],
-                ['column' => 'Item', 'required' => 'Required', 'format' => 'Case-sensitive! Must match exact capitalization of an active Item listed below.', 'example' => $sampleItem],
+                ['column' => 'Item', 'required' => 'Required', 'format' => 'Matched case-insensitively against active Items listed below.', 'example' => $sampleItem],
                 ['column' => 'Serial number', 'required' => 'Optional', 'format' => 'Unique serial number if provided, max 255 chars.', 'example' => 'SN-9001'],
-                ['column' => 'Location', 'required' => 'Optional', 'format' => 'Case-sensitive! Must match exact capitalization of an active Location listed below, or leave blank.', 'example' => $sampleLocation ?: 'Main Store'],
+                ['column' => 'Location', 'required' => 'Optional', 'format' => 'Matched case-insensitively against active Locations listed below, or leave blank.', 'example' => $sampleLocation ?: 'Main Store'],
                 ['column' => 'Purchase Date', 'required' => 'Optional', 'format' => 'Valid date in YYYY-MM-DD format, cannot be in the future.', 'example' => now()->subMonth()->toDateString()],
                 ['column' => 'Purchase Cost', 'required' => 'Optional', 'format' => 'Non-negative number with up to 2 decimal places (no currency symbols).', 'example' => '1250.00'],
-                ['column' => 'Condition', 'required' => 'Required', 'format' => 'Case-sensitive! Must be one of: Good, Fair, Damaged, Under maintenance.', 'example' => 'Good'],
-                ['column' => 'Status', 'required' => 'Required', 'format' => 'Case-sensitive! Must be Available or Disposed. (Assigned assets must use Assignment workflow.)', 'example' => 'Available'],
-                ['column' => 'Brand', 'required' => 'Optional', 'format' => 'Case-sensitive for existing active brands listed below; new names are created automatically.', 'example' => $sampleBrand ?: 'Dell'],
+                ['column' => 'Condition', 'required' => 'Required', 'format' => 'Case-insensitive: Good, Fair, Damaged, or Under maintenance.', 'example' => 'Good'],
+                ['column' => 'Status', 'required' => 'Required', 'format' => 'Case-insensitive: Available or Disposed. (Assigned assets must use Assignment workflow.)', 'example' => 'Available'],
+                ['column' => 'Brand', 'required' => 'Optional', 'format' => 'Matched case-insensitively against active brands listed below; new names are created automatically.', 'example' => $sampleBrand ?: 'Dell'],
                 ['column' => 'Model', 'required' => 'Optional', 'format' => 'Model name/number, max 255 chars.', 'example' => 'Latitude 5440'],
             ],
             referenceLists: [
@@ -239,18 +308,20 @@ class AssetController extends Controller
         DB::transaction(function () use ($validated, $request, $asset): void {
             $asset = Asset::query()->lockForUpdate()->findOrFail($asset->id);
             if (array_key_exists('location_id', $validated) && (int) $validated['location_id'] !== (int) $asset->location_id) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['location_id' => 'Use the assignment and return processes to change the asset location.']);
+                throw ValidationException::withMessages(['location_id' => 'Use the assignment and return processes to change the asset location.']);
             }
             unset($validated['location_id'], $validated['status']);
             $oldStatus = $asset->status;
             $oldCondition = $asset->condition;
-            abort_if(\App\Models\MaintenanceRecord::query()->where('asset_id', $asset->id)->whereIn('status', \App\Models\MaintenanceRecord::AT_IT)->exists()
+            abort_if(MaintenanceRecord::query()->where('asset_id', $asset->id)->whereIn('status', MaintenanceRecord::AT_IT)->exists()
                 && $validated['condition'] !== 'under_maintenance', 422, 'Record the final condition through maintenance receipt confirmation.');
             $nameChanged = array_key_exists('name', $validated) && $validated['name'] !== $asset->name;
             $asset->fill([...$validated, 'updated_by' => $request->user()->id]);
             $changes = $asset->getDirty();
             $changedFields = array_values(array_diff(array_keys($changes), ['updated_by']));
-            if ($nameChanged) $changedFields[] = 'name';
+            if ($nameChanged) {
+                $changedFields[] = 'name';
+            }
 
             if ($changedFields === []) {
                 return;

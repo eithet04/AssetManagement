@@ -3,16 +3,19 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\MasterData\SaveJobTitleRequest;
 use App\Models\Employee;
 use App\Models\JobTitle;
+use App\Services\Admin\MasterDataService;
+use App\Support\RecordDeletionGuard;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class JobTitleController extends Controller
 {
+    public function __construct(private readonly MasterDataService $masterData) {}
+
     public function index(): View
     {
         return view('admin.management', [
@@ -22,14 +25,15 @@ class JobTitleController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(SaveJobTitleRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
-        ]);
-
-        [$name, $normalized] = $this->validateUniqueName($validated['name']);
+        $validated = $request->validated();
+        [$name, $normalized] = $this->masterData->ensureUniqueNormalizedName(
+            JobTitle::class,
+            $validated['name'],
+            'Enter a job title name.',
+            'This job title already exists.',
+        );
 
         JobTitle::query()->create([
             'name' => $name,
@@ -41,17 +45,22 @@ class JobTitleController extends Controller
         return to_route('admin.job-titles')->with('status', 'Job title created.');
     }
 
-    public function update(Request $request, JobTitle $jobTitle): RedirectResponse
+    public function update(SaveJobTitleRequest $request, JobTitle $jobTitle): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
-            'is_active' => ['required', 'boolean'],
-        ]);
-
-        [$name, $normalized] = $this->validateUniqueName($validated['name'], $jobTitle);
+        $validated = $request->validated();
+        [$name, $normalized] = $this->masterData->ensureUniqueNormalizedName(
+            JobTitle::class,
+            $validated['name'],
+            'Enter a job title name.',
+            'This job title already exists.',
+            $jobTitle->id,
+        );
 
         DB::transaction(function () use ($jobTitle, $name, $normalized, $validated): void {
+            if ($jobTitle->is_active && ! (bool) $validated['is_active']) {
+                $this->masterData->assertCanDeactivate(RecordDeletionGuard::jobTitleBlockingReason($jobTitle));
+            }
+
             $jobTitle->update([
                 'name' => $name,
                 'normalized_name' => $normalized,
@@ -66,31 +75,9 @@ class JobTitleController extends Controller
 
     public function destroy(JobTitle $jobTitle): RedirectResponse
     {
+        $this->masterData->assertCanDeactivate(RecordDeletionGuard::jobTitleBlockingReason($jobTitle));
         $jobTitle->update(['is_active' => false]);
 
-        return to_route('admin.job-titles')
-            ->with('status', 'Job title deactivated. Existing employee records were retained.');
-    }
-
-    /** @return array{0: string, 1: string} */
-    private function validateUniqueName(string $rawName, ?JobTitle $ignore = null): array
-    {
-        $name = trim(preg_replace('/\s+/u', ' ', $rawName) ?? '');
-        $normalized = JobTitle::normalize($name);
-
-        if ($normalized === '') {
-            throw ValidationException::withMessages(['name' => 'Enter a job title name.']);
-        }
-
-        $exists = JobTitle::query()
-            ->where('normalized_name', $normalized)
-            ->when($ignore, fn ($query) => $query->where('id', '!=', $ignore->id))
-            ->exists();
-
-        if ($exists) {
-            throw ValidationException::withMessages(['name' => 'This job title already exists.']);
-        }
-
-        return [$name, $normalized];
+        return to_route('admin.job-titles')->with('status', 'Job title deactivated.');
     }
 }

@@ -20,7 +20,7 @@
             <tr>
                 <td>
                     <div class="ui-asset-cell">
-                        <span class="ui-asset-icon"><x-icon name="people" /></span>
+                        <span class="ui-asset-icon"><x-icon name="briefcase" /></span>
                         <span>
                             <span class="ui-cell-main">{{ $jobTitle->name }}</span>
                             @if ($jobTitle->description)
@@ -47,18 +47,21 @@
                         >
                             <x-icon name="edit" />
                         </button>
+                        @php($jobTitleInUse = $jobTitle->employees_count > 0)
                         <x-delete-button
                             :action="route('admin.job-titles.destroy', $jobTitle)"
-                            confirm="Deactivate this job title from active use? Existing employee records will be retained."
-                            icon="disposals"
+                            confirm="Deactivate this job title from active use?"
+                            icon="ban"
                             class="ui-icon-btn is-danger"
                             aria-label="Deactivate"
+                            :disabled="$jobTitleInUse"
+                            :tooltip="$jobTitleInUse ? 'In use — cannot be deactivated' : null"
                         />
                     </div>
                 </td>
             </tr>
         @empty
-            <x-table.empty colspan="4" title="No job titles yet." icon="people">
+            <x-table.empty colspan="4" title="No job titles yet." icon="briefcase">
                 <button class="ui-btn ui-btn-primary ui-btn-sm" type="button" data-dialog-open="add-job-title"><x-icon name="plus" /> Add job title</button>
             </x-table.empty>
         @endforelse

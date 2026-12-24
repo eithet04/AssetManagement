@@ -85,7 +85,7 @@ final class XlsxTemplateBuilder
             throw new RuntimeException('Could not create temporary file for Excel template.');
         }
 
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         if ($zip->open($tmpPath, ZipArchive::OVERWRITE | ZipArchive::CREATE) !== true) {
             @unlink($tmpPath);
             throw new RuntimeException('Could not initialize Excel template archive.');

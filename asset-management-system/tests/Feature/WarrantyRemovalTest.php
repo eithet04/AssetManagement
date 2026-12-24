@@ -8,6 +8,7 @@ use App\Models\PurchaseMaster;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class WarrantyRemovalTest extends TestCase
@@ -27,7 +28,7 @@ class WarrantyRemovalTest extends TestCase
         $warranty = DB::table('asset_warranties')->insertGetId(['asset_id' => $asset->id, 'provider' => 'Vendor', 'starts_at' => '2026-01-01', 'expires_at' => '2027-01-01']);
         DB::table('warranty_claims')->insert(['asset_warranty_id' => $warranty, 'description' => 'Repair', 'submitted_at' => '2026-02-01']);
         foreach (['warranty_expiry', 'purchase_recorded'] as $kind) {
-            DB::table('notifications')->insert(['id' => (string) \Illuminate\Support\Str::uuid(), 'type' => 'test', 'notifiable_type' => 'test', 'notifiable_id' => 1, 'data' => json_encode(['kind' => $kind])]);
+            DB::table('notifications')->insert(['id' => (string) Str::uuid(), 'type' => 'test', 'notifiable_type' => 'test', 'notifiable_id' => 1, 'data' => json_encode(['kind' => $kind])]);
         }
         $migration->up();
         $this->assertFalse(Schema::hasTable('asset_warranties'));

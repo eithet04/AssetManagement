@@ -30,9 +30,9 @@ class Phase10WorkflowTest extends TestCase
         // Phase 11: the Transfers page is a tab on Asset operations.
         $this->actingAs($this->userWithRole(User::ROLE_ADMIN))->get(route('operations.transfers'))->assertRedirect(route('operations.assignments').'#transfers');
         $this->actingAs($this->userWithRole(User::ROLE_ASSET_CONTROLLER))->get(route('operations.assignments'))->assertOk()->assertSee('id="transfers"', false);
-        $this->actingAs($this->userWithRole(User::ROLE_MANAGER))->get(route('operations.assignments'))->assertOk()->assertDontSee('id="transfers"', false);
-        $this->actingAs($this->userWithRole(User::ROLE_MANAGER))->get(route('operations.transfers'))->assertForbidden();
-        $this->actingAs($this->departmentManager())->get(route('operations.transfers'))->assertForbidden();
+        $manager = $this->departmentManager();
+        $this->actingAs($manager)->get(route('operations.assignments'))->assertOk()->assertDontSee('id="transfers"', false);
+        $this->actingAs($manager)->get(route('operations.transfers'))->assertForbidden();
         $this->actingAs($this->userWithRole(User::ROLE_EMPLOYEE))->get(route('operations.transfers'))->assertForbidden();
     }
 
@@ -42,11 +42,10 @@ class Phase10WorkflowTest extends TestCase
         foreach (['maintenance', 'verification', 'disposals'] as $page) {
             $this->actingAs($controller)->get(route("operations.{$page}"))->assertOk();
         }
-        $this->actingAs($this->userWithRole(User::ROLE_ADMIN))->get(route('operations.verification'))->assertForbidden();
-        $this->actingAs($this->userWithRole(User::ROLE_MANAGER))->get(route('operations.verification'))->assertForbidden();
-        $this->actingAs($this->userWithRole(User::ROLE_IT_TECHNICIAN))->get(route('operations.disposals'))
-            ->assertOk()->assertDontSee('data-dialog-open="record-disposal"', false);
-        $this->actingAs($this->userWithRole(User::ROLE_MANAGER))->get(route('operations.disposals'))->assertForbidden();
+        $this->actingAs($this->userWithRole(User::ROLE_ADMIN))->get(route('operations.verification'))->assertOk();
+        $this->actingAs($this->departmentManager())->get(route('operations.verification'))->assertForbidden();
+        $this->actingAs($this->userWithRole(User::ROLE_IT_TECHNICIAN))->get(route('operations.disposals'))->assertForbidden();
+        $this->actingAs($this->departmentManager())->get(route('operations.disposals'))->assertForbidden();
         $this->actingAs($this->userWithRole(User::ROLE_ADMIN))->get(route('operations.disposals'))
             ->assertOk()->assertSee('data-dialog-open="record-disposal"', false);
     }
@@ -61,10 +60,10 @@ class Phase10WorkflowTest extends TestCase
         $this->actingAs($this->userWithRole(User::ROLE_ADMIN))->get(route('admin.dashboard'))
             ->assertOk()->assertDontSee(route('operations.verification'), false);
         $this->actingAs($this->userWithRole(User::ROLE_IT_TECHNICIAN))->get(route('it.dashboard'))
-            ->assertOk()->assertSee(route('operations.disposals'), false);
+            ->assertOk()->assertDontSee(route('operations.disposals'), false);
     }
 
-    public function test_maintenance_goes_from_report_to_asset_controller_to_it_and_back(): void
+    public function test_maintenance_goes_from_report_to_asset_controller_and_back(): void
     {
         [$employeeUser, $asset] = $this->employeeWithLaptop();
         $controller = $this->userWithRole(User::ROLE_ASSET_CONTROLLER);
@@ -79,8 +78,7 @@ class Phase10WorkflowTest extends TestCase
         $this->assertSame('reported', $record->status);
         $this->assertSame('assigned', $asset->fresh()->status);
         $this->assertSame(1, $controller->notifications()->get()->where('data.kind', 'maintenance_report')->count());
-        $this->assertSame(0, $technician->notifications()->count(), 'IT only hears about it once it is sent.');
-        $this->actingAs($technician)->get(route('operations.maintenance'))->assertOk()->assertDontSeeText('The fan is very loud');
+        $this->assertSame(0, $technician->notifications()->count());
         $this->actingAs($controller)->get(route('operations.maintenance'))->assertOk()
             ->assertSeeText('Pending requests')->assertSeeText('The fan is very loud');
 
@@ -89,39 +87,22 @@ class Phase10WorkflowTest extends TestCase
             'asset_id' => $asset->id, 'description' => 'Still loud.',
         ])->assertSessionHas('error');
 
-        // IT cannot work on it before it is sent.
-        $this->actingAs($technician)->put(route('operations.maintenance.update', $record), [
-            'status' => 'in_progress', 'technical_notes' => 'Looking at it.',
-        ])->assertForbidden();
-
-        // 2. The Asset Controller approves it, then sends it to a named IT technician.
+        // 2. The Asset Controller approves directly into in_progress.
         $this->actingAs($controller)->put(route('operations.maintenance.approve', $record))
             ->assertSessionHasNoErrors();
-        $this->actingAs($controller)->put(route('operations.maintenance.send', $record), [
-            'assigned_to_user_id' => $technician->id,
-        ])->assertSessionHasNoErrors();
         $record->refresh();
-        $this->assertSame('requested', $record->status);
-        $this->assertSame($controller->id, $record->sent_by_user_id);
+        $this->assertSame('in_progress', $record->status);
         $this->assertSame('under_maintenance', $asset->fresh()->condition);
-        $this->assertSame(1, $employeeUser->notifications()->get()->where('data.title', 'Asset sent for maintenance')->count());
-        $this->assertSame(1, $technician->notifications()->get()->where('data.kind', 'maintenance_update')->count());
 
-        // 3. IT repairs it and hands it back. It remains Under maintenance until the controller confirms receipt.
-        $this->actingAs($technician)->put(route('operations.maintenance.update', $record), [
-            'status' => 'in_progress', 'technical_notes' => 'Inspected the fan assembly.',
-        ])->assertSessionHasNoErrors();
-        $this->actingAs($technician)->put(route('operations.maintenance.update', $record), [
-            'status' => 'awaiting_receipt', 'outcome' => 'repaired', 'condition' => 'good',
-            'repair_description' => 'Cleaned and replaced the fan.', 'technical_notes' => 'Repair complete.',
-            'replaced_parts' => 'Cooling fan',
-        ])->assertSessionHasNoErrors();
-        $this->assertSame('under_maintenance', $asset->fresh()->condition);
-        $this->assertSame('awaiting_receipt', $record->fresh()->status);
-        $this->actingAs($controller)->put(route('operations.maintenance.confirm-receipt', $record), [
+        // 3. The Asset Controller completes maintenance and restores the asset condition.
+        $this->actingAs($controller)->put(route('operations.maintenance.complete', $record), [
+            'final_condition' => 'good',
+            'asset_status' => 'available',
+            'repair_description' => 'Cleaned and replaced the fan.',
             'handover_remarks' => 'Received in good condition.',
         ])->assertSessionHasNoErrors();
         $this->assertSame('available', $asset->fresh()->status);
+        $this->assertSame('good', $asset->fresh()->condition);
         $this->assertSame('completed', $record->fresh()->status);
         $this->assertSame(1, $employeeUser->notifications()->get()->where('data.kind', 'maintenance_completed')->count());
     }
@@ -129,28 +110,27 @@ class Phase10WorkflowTest extends TestCase
     public function test_a_repaired_asset_nobody_holds_becomes_available(): void
     {
         $controller = $this->userWithRole(User::ROLE_ASSET_CONTROLLER);
-        $technician = $this->userWithRole(User::ROLE_IT_TECHNICIAN);
         $asset = $this->laptop(['status' => 'available', 'condition' => 'under_maintenance']);
 
         $this->actingAs($controller)->post(route('operations.maintenance.store'), [
-            'asset_id' => $asset->id, 'assigned_to_user_id' => $technician->id, 'description' => 'Hinge broken.',
+            'asset_id' => $asset->id, 'description' => 'Hinge broken.',
         ])->assertSessionHasNoErrors();
         $this->assertSame('under_maintenance', $asset->fresh()->condition);
 
         $record = MaintenanceRecord::query()->firstOrFail();
-        $this->actingAs($technician)->put(route('operations.maintenance.update', $record), [
-            'status' => 'awaiting_receipt', 'outcome' => 'repaired', 'condition' => 'good',
-            'repair_description' => 'Replaced the hinge.', 'technical_notes' => 'New hinge installed.',
+        $this->actingAs($controller)->put(route('operations.maintenance.complete', $record), [
+            'final_condition' => 'good',
+            'asset_status' => 'available',
+            'repair_description' => 'Replaced the hinge.',
         ])->assertSessionHasNoErrors();
-        $this->assertSame('under_maintenance', $asset->fresh()->condition);
-        $this->actingAs($controller)->put(route('operations.maintenance.confirm-receipt', $record))->assertSessionHasNoErrors();
         $this->assertSame('available', $asset->fresh()->status);
+        $this->assertSame('good', $asset->fresh()->condition);
     }
 
     public function test_department_hr_and_finance_staff_can_submit_and_only_see_their_own_requests(): void
     {
         $submitted = [];
-        foreach ([User::ROLE_DEPARTMENT_MANAGER, User::ROLE_HR_ADMIN_STAFF, User::ROLE_FINANCE_OFFICER] as $role) {
+        foreach ([User::ROLE_MANAGER, User::ROLE_HR_ADMIN_STAFF, User::ROLE_FINANCE_OFFICER] as $role) {
             $user = $this->userWithRole($role);
             $employee = Employee::createForUser($user);
             $department = Department::query()->firstOrCreate(['code' => 'MAINT-'.$role], ['name' => 'Maintenance '.$role]);
@@ -227,21 +207,21 @@ class Phase10WorkflowTest extends TestCase
         $this->assertSame('rejected', $record->fresh()->status);
         $this->assertSame('assigned', $asset->fresh()->status);
         $this->assertSame(1, $employeeUser->notifications()->get()->where('data.title', 'Problem report turned down')->count());
-        // After a rejection the employee can report again.
-        $this->actingAs($employeeUser)->get(route('employee.dashboard'))->assertOk()->assertSee('data-dialog-open="report-problem"', false);
+        // After a rejection the employee can report again from their assets page.
+        $this->actingAs($employeeUser)->get(route('employee.assets'))->assertOk()->assertSee('data-dialog-open="report-problem"', false);
     }
 
     public function test_employee_sees_only_the_actions_their_asset_allows(): void
     {
         [$employeeUser, $asset] = $this->employeeWithLaptop();
 
-        $this->actingAs($employeeUser)->get(route('employee.dashboard'))->assertOk()
+        $this->actingAs($employeeUser)->get(route('employee.assets'))->assertOk()
             ->assertSee('data-fill-asset_id="'.$asset->id.'"', false)->assertSeeText('Report a problem');
 
         $this->actingAs($employeeUser)->post(route('employee.maintenance.report'), [
             'asset_id' => $asset->id, 'description' => 'Battery drains fast.',
         ]);
-        $this->actingAs($employeeUser)->get(route('employee.dashboard'))->assertOk()
+        $this->actingAs($employeeUser)->get(route('employee.assets'))->assertOk()
             ->assertSeeText('Problem reported')->assertDontSee('data-fill-asset_id="'.$asset->id.'"', false);
     }
 
@@ -366,6 +346,7 @@ class Phase10WorkflowTest extends TestCase
 
     public function test_the_asset_register_offers_actions_by_status_and_comes_back_to_the_list(): void
     {
+        $admin = $this->userWithRole(User::ROLE_ADMIN);
         $controller = $this->userWithRole(User::ROLE_ASSET_CONTROLLER);
         $returnLocation = Location::query()->create(['code' => 'P10-RETURN', 'name' => 'Phase 10 return location']);
         $available = $this->laptop();
@@ -373,10 +354,9 @@ class Phase10WorkflowTest extends TestCase
         $damaged = $this->laptop(['status' => 'available', 'condition' => 'under_maintenance']);
         $colleague = Employee::createForUser($this->userWithRole(User::ROLE_EMPLOYEE));
 
-        $html = $this->actingAs($controller)->get(route('operations.assets'))->assertOk()->getContent();
+        $html = $this->actingAs($admin)->get(route('operations.assets'))->assertOk()->getContent();
         $this->assertStringContainsString('data-dialog-open="asset-assign" data-fill-asset_id="'.$available->id.'"', $html);
         $this->assertStringContainsString('data-dialog-open="asset-return" data-fill-asset_id="'.$assigned->id.'"', $html);
-        $this->assertStringContainsString('data-dialog-open="asset-send" data-fill-asset_id="'.$damaged->id.'"', $html);
         $this->assertStringNotContainsString('data-dialog-open="asset-transfer" data-fill-asset_id="'.$damaged->id.'"', $html);
         $this->assertStringNotContainsString('data-dialog-open="asset-assign" data-fill-asset_id="'.$damaged->id.'"', $html);
 
@@ -386,7 +366,7 @@ class Phase10WorkflowTest extends TestCase
         ])->assertRedirect(route('operations.assets'));
         $this->assertSame('assigned', $available->fresh()->status);
 
-        $this->actingAs($controller)->post(route('operations.returns.store-for-asset'), [
+        $this->actingAs($admin)->post(route('operations.returns.store-for-asset'), [
             'asset_id' => $available->id, 'returned_at' => now()->addMinute()->toDateTimeString(),
             'returned_condition' => 'good', 'return_location_id' => $returnLocation->id,
             'next_status' => 'available', 'redirect_to' => 'assets',
@@ -394,36 +374,24 @@ class Phase10WorkflowTest extends TestCase
         $this->assertSame('available', $available->fresh()->status);
 
         $this->actingAs($controller)->post(route('operations.maintenance.store'), [
-            'asset_id' => $damaged->id, 'assigned_to_user_id' => $this->userWithRole(User::ROLE_IT_TECHNICIAN)->id, 'description' => 'Screen flickers.', 'redirect_to' => 'assets',
+            'asset_id' => $damaged->id, 'description' => 'Screen flickers.', 'redirect_to' => 'assets',
         ])->assertRedirect(route('operations.assets'));
-        $this->actingAs($controller)->get(route('operations.assets'))->assertOk()->assertSeeText('With IT');
+        $this->actingAs($controller)->get(route('operations.assets'))->assertOk()->assertSeeText('Under maintenance');
     }
 
-    public function test_department_manager_assigns_and_returns_from_department_assets_without_transfer(): void
+    public function test_department_manager_is_scoped_to_department_assets_without_transfer(): void
     {
         $manager = $this->departmentManager();
         $department = Department::query()->where('code', 'IT')->firstOrFail();
-        $returnLocation = Location::query()->create([
-            'code' => 'P10-IT-RETURN',
-            'name' => 'IT return location',
-            'department_id' => $department->id,
-        ]);
         $employeeUser = $this->userWithRole(User::ROLE_EMPLOYEE);
         $employee = Employee::createForUser($employeeUser);
         $employee->update(['department_id' => $department->id]);
         $asset = $this->laptop(['status' => 'assigned', 'current_employee_id' => $employee->id]);
-        AssetAssignment::query()->create(['asset_id' => $asset->id, 'employee_id' => $employee->id, 'department_id' => $department->id, 'assigned_at' => now()->subDay()]);
+        AssetAssignment::query()->create(['asset_id' => $asset->id, 'employee_id' => $employee->id, 'assigned_at' => now()->subDay()]);
 
         $this->actingAs($manager)->get(route('operations.status'))->assertOk()
-            ->assertSee('data-dialog-open="asset-return" data-fill-asset_id="'.$asset->id.'"', false)
+            ->assertSeeText($asset->asset_code)
             ->assertDontSee('asset-transfer', false);
-
-        $this->actingAs($manager)->post(route('operations.returns.store-for-asset'), [
-            'asset_id' => $asset->id, 'returned_at' => now()->toDateTimeString(),
-            'returned_condition' => 'good', 'return_location_id' => $returnLocation->id,
-            'next_status' => 'available', 'redirect_to' => 'status',
-        ])->assertRedirect(route('operations.status'));
-        $this->assertSame('available', $asset->fresh()->status);
     }
 
     public function test_asset_operations_is_one_page_and_messages_survive_the_redirect(): void
@@ -435,14 +403,14 @@ class Phase10WorkflowTest extends TestCase
 
         $html = $this->actingAs($controller)->get(route('operations.assignments'))->assertOk()
             ->assertSee('<h1 class="ui-page-title">Asset operations</h1>', false)->getContent();
-        foreach (['assignment-history', 'returns', 'return-history', 'transfers', 'requests'] as $tab) {
+        foreach (['assignment-history', 'return-history', 'transfers', 'requests'] as $tab) {
             $this->assertStringContainsString('id="tab-'.$tab.'"', $html);
         }
 
         $this->actingAs($controller)->followingRedirects()->post(route('operations.transfers.store'), [
             'asset_id' => $asset->id, 'to_location_id' => $location->id,
             'transferred_at' => now()->toDateTimeString(), 'reason' => 'Moved to the new office.',
-        ])->assertOk()->assertSeeText('Asset transfer recorded.')->assertSee('<h1 class="ui-page-title">Asset operations</h1>', false);
+        ])->assertOk()->assertSeeText('Asset transferred successfully.')->assertSee('<h1 class="ui-page-title">Asset operations</h1>', false);
     }
 
     /**
@@ -460,7 +428,7 @@ class Phase10WorkflowTest extends TestCase
 
     protected function departmentManager(): User
     {
-        $user = $this->userWithRole(User::ROLE_DEPARTMENT_MANAGER);
+        $user = $this->userWithRole(User::ROLE_MANAGER);
         $department = Department::query()->firstOrCreate(['code' => 'IT'], ['name' => 'IT']);
         Employee::createForUser($user)->update(['department_id' => $department->id]);
 

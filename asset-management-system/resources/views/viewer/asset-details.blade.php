@@ -38,7 +38,7 @@
                                 <span class="ui-cell-sub">{{ ucfirst(str_replace('_', ' ', $history->old_status)) }} / {{ ucfirst(str_replace('_', ' ', $history->old_condition)) }} → {{ ucfirst(str_replace('_', ' ', $history->new_status)) }} / {{ ucfirst(str_replace('_', ' ', $history->new_condition)) }}</span>
                                 @if ($history->remarks)<span class="ui-cell-sub">{{ $history->remarks }}</span>@endif
                             </div>
-                            <time>{{ $history->changed_at?->format('M j, Y · g:i A') }}</time>
+                            <time>{{ $history->changed_at?->format('M j, Y') }}</time>
                         </li>
                     @endforeach
                 </ul>
@@ -48,7 +48,7 @@
                         <li>
                             <span class="ui-feed-dot" aria-hidden="true"></span>
                             <div><span class="ui-cell-main">{{ ucfirst(str_replace('_', ' ', $activity->action_type)) }}</span><span class="ui-cell-sub">{{ \App\Support\ActivityText::description($activity->description, $activity->details) ?: 'Asset activity recorded.' }}</span></div>
-                            <time>{{ $activity->occurred_at?->format('M j, Y · g:i A') }}</time>
+                            <time>{{ $activity->occurred_at?->format('M j, Y') }}</time>
                         </li>
                     @endforeach
                 </ul>

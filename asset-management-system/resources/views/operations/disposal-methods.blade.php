@@ -68,17 +68,6 @@
                                     >
                                         <x-icon name="edit" />
                                     </button>
-                                    <form method="POST" action="{{ route('operations.disposal-methods.toggle', $method) }}">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button
-                                            class="ui-btn ui-btn-ghost ui-btn-sm ui-icon-btn {{ $method->is_active ? 'is-danger' : 'is-success' }}"
-                                            type="submit"
-                                            aria-label="{{ $method->is_active ? 'Deactivate' : 'Activate' }}"
-                                        >
-                                            <x-icon :name="$method->is_active ? 'close' : 'check-circle'" />
-                                        </button>
-                                    </form>
                                 </div>
                             </td>
                         @endif

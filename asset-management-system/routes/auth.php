@@ -1,12 +1,10 @@
 <?php
 
 use App\Http\Controllers\AccountController;
-use App\Http\Controllers\AssetLifecycleController;
 use App\Http\Controllers\Auth\AuthenticationController;
 use App\Http\Controllers\Auth\FirstPasswordController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\TwoFactorController;
-use App\Http\Controllers\BrandController;
 use Illuminate\Support\Facades\Route;
 
 // Guest authentication, 2FA verification, and password reset
@@ -25,12 +23,10 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:password-reset')->name('password.update');
 });
 
-// Shared authenticated routes (all signed-in users)
+// Shared authenticated account & password routes
 Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [AuthenticationController::class, 'destroy'])->name('logout');
     Route::get('/account', AccountController::class)->name('account');
     Route::get('/change-password', [FirstPasswordController::class, 'show'])->name('password.change');
     Route::post('/change-password', [FirstPasswordController::class, 'update'])->name('password.change.update');
-    Route::get('/assets/{asset}/lifecycle', [AssetLifecycleController::class, 'show'])->name('assets.lifecycle');
-    Route::get('/operations/brands/options', [BrandController::class, 'options'])->name('operations.brands.options');
 });

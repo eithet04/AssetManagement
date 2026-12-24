@@ -10,6 +10,7 @@ use App\Models\Supplier;
 use App\Models\User;
 use App\Notifications\AssetOperationNotification;
 use App\Support\AuditLogger;
+use App\Support\TextLimits;
 use App\Support\XlsxTemplateBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -66,15 +67,15 @@ class PurchaseCsvImportController extends Controller
             guideTitle: 'Purchase Import — Format Guide & Validation Rules',
             columnGuide: [
                 ['column' => 'Item Name', 'required' => 'Required', 'format' => 'Product or equipment name, max 255 chars. Cannot start with = or @.', 'example' => 'Latitude 5440'],
-                ['column' => 'Item', 'required' => 'Required', 'format' => 'Case-sensitive! Must match exact capitalization of an active Item listed below.', 'example' => $sampleItem],
-                ['column' => 'Brand', 'required' => 'Optional', 'format' => 'Case-sensitive! Must match exact capitalization of an active Brand listed below, or leave blank.', 'example' => $sampleBrand ?: 'Dell'],
+                ['column' => 'Item', 'required' => 'Required', 'format' => 'Matched case-insensitively against active Items listed below.', 'example' => $sampleItem],
+                ['column' => 'Brand', 'required' => 'Optional', 'format' => 'Matched case-insensitively against active Brands listed below, or leave blank.', 'example' => $sampleBrand ?: 'Dell'],
                 ['column' => 'Model', 'required' => 'Optional', 'format' => 'Model name/number, max 255 chars.', 'example' => 'Latitude 5440'],
                 ['column' => 'Quantity', 'required' => 'Required', 'format' => 'Whole number greater than 0 (e.g. 1, 5, 10).', 'example' => '2'],
                 ['column' => 'Unit Cost', 'required' => 'Required', 'format' => 'Non-negative amount with up to 2 decimals (no currency symbol).', 'example' => '850.00'],
-                ['column' => 'Supplier', 'required' => 'Required', 'format' => 'Case-sensitive for existing active Suppliers (new supplier names are created automatically; inactive suppliers are rejected).', 'example' => $sampleSupplier],
+                ['column' => 'Supplier', 'required' => 'Required', 'format' => 'Matched case-insensitively against active Suppliers (new supplier names are created automatically; inactive suppliers are rejected).', 'example' => $sampleSupplier],
                 ['column' => 'Purchase Order Reference', 'required' => 'Optional', 'format' => 'Voucher / PO number. Rows sharing Supplier + PO Reference + Received Date are grouped into one voucher.', 'example' => 'PO-2026-001'],
                 ['column' => 'Received Date', 'required' => 'Required', 'format' => 'Valid date in YYYY-MM-DD format; cannot be in the future.', 'example' => now()->subMonth()->toDateString()],
-                ['column' => 'Description', 'required' => 'Optional', 'format' => 'Additional purchase notes, max '.\App\Support\TextLimits::NOTE_MAX.' chars.', 'example' => '14-inch business laptop'],
+                ['column' => 'Description', 'required' => 'Optional', 'format' => 'Additional purchase notes, max '.TextLimits::NOTE_MAX.' chars.', 'example' => '14-inch business laptop'],
             ],
             referenceLists: [
                 'Active Items' => $items,

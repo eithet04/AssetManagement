@@ -2,22 +2,26 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\MasterData\SaveCatalogEntryRequest;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\Admin\MasterDataService;
+use App\Support\RecordDeletionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class SupplierController extends Controller
 {
+    public function __construct(private readonly MasterDataService $masterData) {}
+
     public function index(Request $request): View
     {
-        $this->authorizeManage($request);
+        abort_unless($request->user()->hasPermission('assets.manage'), 403);
         $supplierId = $request->query('supplier_id');
-        abort_if($supplierId !== null && $supplierId !== '' && (! \is_string($supplierId) || ! ctype_digit($supplierId) || ! Supplier::query()->whereKey($supplierId)->exists()), 404);
+        abort_if($supplierId !== null && $supplierId !== '' && (! is_string($supplierId) || ! ctype_digit($supplierId) || ! Supplier::query()->whereKey($supplierId)->exists()), 404);
         $status = $request->query('status', 'all');
-        abort_unless(\in_array($status, ['all', 'active', 'inactive'], true), 404);
+        abort_unless(in_array($status, ['all', 'active', 'inactive'], true), 404);
 
         return view('operations.suppliers', [
             'suppliers' => Supplier::query()->withCount('purchaseMasters')
@@ -30,18 +34,36 @@ class SupplierController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(SaveCatalogEntryRequest $request): RedirectResponse
     {
-        $this->authorizeManage($request);
-        Supplier::query()->create($this->validated($request));
+        $data = $request->validated();
+        [$data['name'], $data['normalized_name']] = $this->masterData->ensureUniqueNormalizedName(
+            Supplier::class,
+            $data['name'],
+            'Enter a supplier name.',
+            'This supplier already exists.',
+        );
+        Supplier::query()->create($data);
 
         return to_route('operations.suppliers')->with('status', 'Supplier created.');
     }
 
-    public function update(Request $request, Supplier $supplier): RedirectResponse
+    public function update(SaveCatalogEntryRequest $request, Supplier $supplier): RedirectResponse
     {
         abort_unless($request->user()->role?->slug === User::ROLE_ADMIN, 403);
-        $supplier->update($this->validated($request, $supplier));
+        $data = $request->validated();
+        [$data['name'], $data['normalized_name']] = $this->masterData->ensureUniqueNormalizedName(
+            Supplier::class,
+            $data['name'],
+            'Enter a supplier name.',
+            'This supplier already exists.',
+            $supplier->getKey(),
+        );
+
+        if ($supplier->is_active && ! (bool) $data['is_active']) {
+            $this->masterData->assertCanDeactivate(RecordDeletionGuard::supplierBlockingReason($supplier));
+        }
+        $supplier->update($data);
 
         return to_route('operations.suppliers')->with('status', 'Supplier updated.');
     }
@@ -49,33 +71,11 @@ class SupplierController extends Controller
     public function toggle(Request $request, Supplier $supplier): RedirectResponse
     {
         abort_unless($request->user()->role?->slug === User::ROLE_ADMIN, 403);
+        if ($supplier->is_active) {
+            $this->masterData->assertCanDeactivate(RecordDeletionGuard::supplierBlockingReason($supplier));
+        }
         $supplier->update(['is_active' => ! $supplier->is_active]);
 
         return to_route('operations.suppliers')->with('status', $supplier->is_active ? 'Supplier activated.' : 'Supplier deactivated.');
-    }
-
-    private function validated(Request $request, ?Supplier $supplier = null): array
-    {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:'.\App\Support\TextLimits::NOTE_MAX],
-            'is_active' => ['required', 'boolean'],
-        ]);
-        $data['name'] = trim(preg_replace('/\s+/u', ' ', $data['name']));
-        $data['normalized_name'] = Supplier::normalize($data['name']);
-        if ($data['normalized_name'] === '') {
-            throw ValidationException::withMessages(['name' => 'Enter a supplier name.']);
-        }
-        if (Supplier::query()->where('normalized_name', $data['normalized_name'])
-            ->when($supplier, fn ($query) => $query->where('id', '!=', $supplier->getKey()))->exists()) {
-            throw ValidationException::withMessages(['name' => 'This supplier already exists.']);
-        }
-
-        return $data;
-    }
-
-    private function authorizeManage(Request $request): void
-    {
-        abort_unless($request->user()->hasPermission('assets.manage'), 403);
     }
 }

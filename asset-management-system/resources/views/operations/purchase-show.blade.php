@@ -148,7 +148,7 @@
                                             @endif
                                             <button class="ui-btn ui-btn-secondary ui-btn-sm purchase-action-icon" type="button" data-dialog-open="edit-purchase-{{ $purchase->id }}" title="Edit purchase item" aria-label="Edit purchase item"><x-icon name="edit" /></button>
                                             @if ($role !== 'finance_officer' && $purchase->receivedConsumableQuantity() === 0)
-                                                <x-delete-button :action="route('operations.records.destroy', ['type' => 'purchase', 'record' => $purchase->id])" confirm="Delete this purchase item? It will be soft-deleted; registered assets and invoice references remain available in history." icon="disposals" tooltip="Delete purchase item" aria-label="Delete purchase item" class="purchase-action-icon" />
+                                                <x-delete-button :action="route('operations.records.destroy', ['type' => 'purchase', 'record' => $purchase->id])" confirm="Delete this purchase item? It will be soft-deleted; registered assets and invoice references remain available in history." icon="trash" tooltip="Delete purchase item" aria-label="Delete purchase item" class="purchase-action-icon" />
                                             @endif
                                         </div>
                                     </td>
