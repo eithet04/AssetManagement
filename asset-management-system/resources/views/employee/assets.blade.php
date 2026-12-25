@@ -46,11 +46,13 @@
                         <td class="emp-date">{{ $asset->assignments->first()?->assigned_at?->format('M j, Y') ?? '—' }}</td>
                         <td>{{ $asset->location?->name ?? '—' }}</td>
                         <td>
-                            <x-badge :status="$asset->display_status" />
-                            <span class="ui-cell-sub">{{ ucfirst(str_replace('_', ' ', $asset->condition)) }}</span>
-                            @if ($openRepair = $asset->maintenanceRecords->first())
-                                <x-badge tone="warning">{{ $openRepair->status === 'reported' ? 'Problem reported' : 'Under maintenance' }}</x-badge>
-                            @endif
+                            <div class="emp-status-group">
+                                <x-badge :status="$asset->display_status" />
+                                <x-badge :status="$asset->condition" />
+                                @if ($openRepair = $asset->maintenanceRecords->first())
+                                    <x-badge tone="warning">{{ $openRepair->status === 'reported' ? 'Problem reported' : 'Under maintenance' }}</x-badge>
+                                @endif
+                            </div>
                         </td>
                         <td class="emp-col-actions">
                             <div class="emp-actions">
@@ -146,6 +148,15 @@
             align-items: center;
             justify-content: flex-start;
             gap: 6px;
+        }
+        .emp-status-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 5px;
+        }
+        @media (max-width: 760px) {
+            .emp-assets-table .ui-table { min-width: 720px; }
         }
     </style>
 </x-layouts.app>

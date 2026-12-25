@@ -621,17 +621,13 @@
         justify-content: center;
         width: 26px;
         height: 26px;
+        border: 1px solid var(--color-border);
         border-radius: 7px;
+        background: var(--color-surface-muted);
+        color: var(--color-icon-strong);
         flex-shrink: 0;
     }
     .rbac-mod-icon .icon { width: 13px; height: 13px; }
-    .rbac-mod-icon.is-blue { background: #e8f1ff; color: #1d4ed8; }
-    .rbac-mod-icon.is-indigo { background: #eef2ff; color: #4338ca; }
-    .rbac-mod-icon.is-amber { background: #fef3c7; color: #b45309; }
-    .rbac-mod-icon.is-emerald { background: #d1fae5; color: #047857; }
-    .rbac-mod-icon.is-rose { background: #ffe4e6; color: #be123c; }
-    .rbac-mod-icon.is-violet { background: #f3e8ff; color: #7e22ce; }
-    .rbac-mod-icon.is-slate { background: #e2e8f0; color: #334155; }
 
     .rbac-mod-name {
         display: flex;
@@ -686,8 +682,8 @@
         box-shadow: 0 1px 2px rgb(15 23 42 / 14%);
     }
     .rbac-seg button.is-custom {
-        background: #fff6e0;
-        color: #8a5300;
+        background: var(--color-primary-soft);
+        color: var(--color-primary-ink);
     }
     .rbac-seg button:disabled { cursor: default; }
 
@@ -720,7 +716,7 @@
         cursor: pointer;
         transition: border-color 0.12s ease, background-color 0.12s ease;
     }
-    .rbac-perm-tile:hover { border-color: var(--color-border-strong, #cbd5e1); }
+    .rbac-perm-tile:hover { border-color: var(--color-border-strong); }
     .rbac-perm-tile.is-on {
         border-color: color-mix(in srgb, var(--color-primary) 40%, var(--color-border));
         background: color-mix(in srgb, var(--color-primary-soft) 50%, var(--color-surface));
@@ -750,7 +746,7 @@
         width: 32px;
         height: 18px;
         border-radius: 999px;
-        background: var(--color-border-strong, #cbd5e1);
+        background: var(--color-border-strong);
         position: relative;
         transition: background-color 0.14s ease;
     }
@@ -762,7 +758,7 @@
         width: 14px;
         height: 14px;
         border-radius: 50%;
-        background: #fff;
+        background: var(--color-surface);
         box-shadow: 0 1px 2px rgb(15 23 42 / 25%);
         transition: transform 0.14s ease;
     }
@@ -848,9 +844,10 @@
         justify-content: center;
         width: 36px;
         height: 36px;
+        border: 1px solid var(--color-border);
         border-radius: 10px;
-        background: var(--color-primary-soft);
-        color: var(--color-primary);
+        background: var(--color-surface-muted);
+        color: var(--color-icon-strong);
         flex-shrink: 0;
     }
     .rbac-review-icon .icon { width: 18px; height: 18px; }

@@ -116,7 +116,7 @@
         }
         .catalog-actions form { display: inline-flex; margin: 0; }
         .catalog-actions .is-deactivate:hover { color: var(--color-danger); background: var(--color-danger-soft); }
-        .catalog-actions .is-activate:hover { color: #047857; background: #ecfdf5; }
+        .catalog-actions .is-activate:hover { color: var(--color-primary-ink); background: var(--color-primary-soft); }
         .catalog-count-pill {
             display: inline-flex;
             align-items: center;

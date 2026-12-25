@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Operations\Concerns\InteractsWithAssetOperations;
 use App\Models\MaintenanceRecord;
 use App\Models\PurchaseMaster;
-use App\Models\SupportConversation;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,12 +26,6 @@ class NotificationAttachmentController extends Controller
             'pageTitle' => 'Notifications',
             'reportType' => 'assets',
             'maintenanceStatus' => null,
-            'supportConversations' => $request->user()->role?->slug === User::ROLE_ADMIN
-                ? SupportConversation::query()->with('messages')->latest('updated_at')->limit(5)->get()
-                : collect(),
-            'openSupportCount' => $request->user()->role?->slug === User::ROLE_ADMIN
-                ? SupportConversation::query()->where('status', 'open')->count()
-                : 0,
             'notifications' => $request->user()->notifications()->latest()->paginate(20),
             'unreadNotificationCount' => $request->user()->unreadNotifications()->count(),
         ]);

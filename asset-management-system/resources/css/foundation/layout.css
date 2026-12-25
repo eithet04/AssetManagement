@@ -78,9 +78,9 @@
     height: 32px;
     place-items: center;
     border-radius: var(--radius-md);
-    color: #fff;
-    background: linear-gradient(135deg, #3a6cf0 0%, #1c46b3 100%);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 2px rgb(15 23 38 / 0.25);
+    color: var(--color-on-primary);
+    background: var(--color-primary);
+    box-shadow: var(--shadow-sm);
 }
 
 .app-brand-mark .app-logo {
@@ -234,7 +234,7 @@
     min-width: 20px;
     padding: 0 6px;
     border-radius: var(--radius-full);
-    color: #fff;
+    color: var(--color-on-primary);
     background: var(--color-primary);
     font-size: var(--text-xs);
     font-weight: 600;
@@ -275,8 +275,8 @@
     padding: 0 4px;
     border: 2px solid var(--color-surface);
     border-radius: var(--radius-full);
-    color: #fff;
-    background: var(--color-danger);
+    color: var(--color-on-primary);
+    background: var(--color-primary);
     font-size: 10px;
     font-weight: 700;
     line-height: 12px;
@@ -587,21 +587,21 @@
     box-shadow: var(--focus-ring);
 }
 
-/* Destructive-looking close affordance, limited to X controls. */
+/* Close buttons stay clean monochrome until hovered */
 .ui-dialog-head [data-dialog-close],
 .app-sidebar .app-sidebar-close {
-    color: var(--color-danger);
+    color: var(--color-muted);
 }
 
 .ui-dialog-head [data-dialog-close]:hover,
 .app-sidebar .app-sidebar-close:hover {
-    color: var(--color-danger);
-    background: var(--color-danger-soft);
+    color: var(--color-ink);
+    background: var(--color-surface-hover);
 }
 
 .ui-dialog-head [data-dialog-close]:focus-visible,
 .app-sidebar .app-sidebar-close:focus-visible {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 25%, transparent);
+    box-shadow: var(--focus-ring);
 }
 
 [data-theme-toggle] [data-theme-icon='sun'],
@@ -674,18 +674,35 @@ html[data-theme='dark'] [data-theme-toggle] [data-theme-icon='sun'] {
 }
 
 @media (max-width: 640px) {
+    .app-topbar {
+        flex-wrap: wrap;
+        height: auto;
+        min-height: var(--topbar-height);
+        padding: 8px var(--space-4);
+        row-gap: 8px;
+    }
+
     .app-breadcrumb span,
     .app-breadcrumb .app-breadcrumb-sep {
         display: none;
     }
 
     .app-search {
-        width: auto;
-        flex: 1;
+        order: 10;
+        flex: 1 0 100%;
+        width: 100%;
+        max-width: none;
+        margin: 0;
     }
 
-    .app-search input::placeholder {
-        color: transparent;
+    .app-search + .app-topbar-actions {
+        margin-left: auto;
+    }
+
+    .app-search input {
+        height: 36px;
+        padding-left: 34px;
+        font-size: 0.82rem;
     }
 }
 

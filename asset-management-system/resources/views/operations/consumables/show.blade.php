@@ -174,9 +174,9 @@
             font-size: 0.75rem;
             font-weight: 650;
         }
-        .consumable-hero-status.is-healthy { background: #e2f4eb; color: #14633e; }
-        .consumable-hero-status.is-low { background: #fff1d6; color: #8e5900; }
-        .consumable-hero-status.is-out { background: #fce5e5; color: #a52727; }
+        .consumable-hero-status.is-healthy { background: var(--color-primary-soft); color: var(--color-primary-ink); }
+        .consumable-hero-status.is-low { background: var(--color-warning-soft); color: var(--color-warning); }
+        .consumable-hero-status.is-out { background: var(--color-danger-soft); color: var(--color-danger); }
         .consumable-hero-id {
             padding: 3px 9px;
             border: 1px solid var(--color-border);
@@ -223,13 +223,9 @@
             justify-items: end;
             gap: 4px;
             padding: 18px 20px;
-            border: 1px solid color-mix(in srgb, var(--color-primary) 20%, var(--color-border));
+            border: 1px solid var(--color-border);
             border-radius: 14px;
-            background: linear-gradient(
-                135deg,
-                color-mix(in srgb, var(--color-primary-soft) 65%, var(--color-surface)) 0%,
-                var(--color-surface) 100%
-            );
+            background: var(--color-surface-muted);
             text-align: right;
         }
         .consumable-hero-metric-label {
@@ -303,17 +299,17 @@
             font-weight: 650;
             white-space: nowrap;
         }
-        .consumable-tx-type.is-in { background: #e4f5ed; color: #137047; }
-        .consumable-tx-type.is-out { background: #fff0df; color: #a75314; }
-        .consumable-tx-type.is-adjustment { background: #eaf0ff; color: #365cba; }
+        .consumable-tx-type.is-in { background: var(--color-primary-soft); color: var(--color-primary-ink); }
+        .consumable-tx-type.is-out { background: var(--color-surface-muted); color: var(--color-ink); border: 1px solid var(--color-border); }
+        .consumable-tx-type.is-adjustment { background: var(--color-surface-muted); color: var(--color-muted); border: 1px solid var(--color-border); }
         .consumable-tx-change {
             font-weight: 750;
             font-variant-numeric: tabular-nums;
             white-space: nowrap;
         }
-        .consumable-tx-change.is-in { color: #137047; }
-        .consumable-tx-change.is-out { color: #b45309; }
-        .consumable-tx-change.is-adjustment { color: #365cba; }
+        .consumable-tx-change.is-in { color: var(--color-primary-ink); }
+        .consumable-tx-change.is-out { color: var(--color-ink); }
+        .consumable-tx-change.is-adjustment { color: var(--color-muted); }
         .consumable-tx-ref {
             display: block;
             font-weight: 500;

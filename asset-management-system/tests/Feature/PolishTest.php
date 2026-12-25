@@ -33,8 +33,7 @@ class PolishTest extends TestCase
 
         $this->get(route('login', ['effects' => 1]))
             ->assertOk()
-            ->assertSee('data-auth-effect-preview', false)
-            ->assertSee('data-effect-choice="glass" aria-pressed="true"', false);
+            ->assertDontSee('data-auth-effect-preview', false);
     }
 
     public function test_password_reset_pages_use_the_shared_design(): void
@@ -101,6 +100,7 @@ class PolishTest extends TestCase
     {
         $this->assertFileDoesNotExist(resource_path('views/welcome.blade.php'));
         $this->assertFileDoesNotExist(resource_path('views/components/theme-toggle.blade.php'));
+        $this->assertFileDoesNotExist(resource_path('css/foundation/glass.css'));
         $this->assertFileDoesNotExist(public_path('css/general-user.css'));
     }
 

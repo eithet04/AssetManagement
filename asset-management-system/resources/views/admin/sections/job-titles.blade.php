@@ -44,19 +44,10 @@
                             type="button"
                             data-dialog-open="edit-job-title-{{ $jobTitle->id }}"
                             aria-label="Edit"
+                            title="Edit"
                         >
                             <x-icon name="edit" />
                         </button>
-                        @php($jobTitleInUse = $jobTitle->employees_count > 0)
-                        <x-delete-button
-                            :action="route('admin.job-titles.destroy', $jobTitle)"
-                            confirm="Deactivate this job title from active use?"
-                            icon="ban"
-                            class="ui-icon-btn is-danger"
-                            aria-label="Deactivate"
-                            :disabled="$jobTitleInUse"
-                            :tooltip="$jobTitleInUse ? 'In use — cannot be deactivated' : null"
-                        />
                     </div>
                 </td>
             </tr>
@@ -91,7 +82,7 @@
     }
     .admin-list-table .ui-table th,
     .admin-list-table .ui-table td { padding: 12px 14px; }
-    .admin-col-actions { text-align: left !important; width: 104px; }
+    .admin-col-actions { text-align: left !important; width: 76px; }
     .admin-actions { display: flex; align-items: center; justify-content: flex-start; gap: 6px; }
     .admin-actions form { display: inline-flex; margin: 0; }
     .admin-count-pill {

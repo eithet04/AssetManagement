@@ -1,8 +1,8 @@
 @extends('it-technician.layout')
 
-@section('breadcrumb', 'IT reports')
+@section('breadcrumb', 'Maintenance reports')
 @section('content')
-    <x-page-header title="IT Reports" description="Search, filter, print or export IT inventory and activity.">
+    <x-page-header title="Maintenance reports" description="Search, filter, print or export maintainable inventory and service activity.">
         <x-slot:actions>
             <a class="ui-btn ui-btn-secondary" href="{{ route('it.reports.export', request()->query()) }}" target="_blank" rel="noopener"><x-icon name="download" /> Export PDF</a>
             <button class="ui-btn ui-btn-secondary" type="button" onclick="window.print()"><x-icon name="printer" /> Print report</button>
@@ -26,7 +26,7 @@
         </x-slot:toolbar>
 
         @if (in_array($reportType, ['department', 'location', 'condition'], true))
-            <thead><tr><th>{{ $reportType === 'department' ? 'Department' : ($reportType === 'location' ? 'Location' : 'Condition') }}</th><th class="ui-col-num">IT assets</th>@if ($reportType === 'department')<th class="ui-col-num">Assigned</th><th class="ui-col-num">Available</th>@endif</tr></thead>
+            <thead><tr><th>{{ $reportType === 'department' ? 'Department' : ($reportType === 'location' ? 'Location' : 'Condition') }}</th><th class="ui-col-num">Maintainable assets</th>@if ($reportType === 'department')<th class="ui-col-num">Assigned</th><th class="ui-col-num">Available</th>@endif</tr></thead>
             <tbody>
                 @forelse ($rows as $row)
                     <tr><td>{{ $row->label }}</td><td class="ui-col-num">{{ number_format($row->total) }}</td>@if ($reportType === 'department')<td class="ui-col-num">{{ number_format($row->assigned) }}</td><td class="ui-col-num">{{ number_format($row->available) }}</td>@endif</tr>
@@ -78,7 +78,7 @@
                         <td><x-badge :status="$row->display_status" /><span class="ui-cell-sub">Condition: {{ ucfirst(str_replace('_', ' ', $row->condition)) }}</span></td>
                     </tr>
                 @empty
-                    <x-table.empty colspan="6" title="No IT assets found." />
+                    <x-table.empty colspan="6" title="No maintainable assets found." />
                 @endforelse
             </tbody>
         @endif

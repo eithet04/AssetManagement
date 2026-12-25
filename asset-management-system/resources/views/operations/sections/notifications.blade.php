@@ -161,9 +161,9 @@
     }
 
     .notif-row.is-unread .notif-icon {
-        border-color: color-mix(in srgb, var(--color-primary) 26%, var(--color-border));
-        background: var(--color-primary-soft);
-        color: var(--color-primary);
+        border-color: var(--color-border-strong);
+        background: var(--color-surface-muted);
+        color: var(--color-icon-strong);
     }
 
     .notif-icon .icon {

@@ -102,9 +102,10 @@
         width: 34px;
         height: 34px;
         flex: none;
+        border: 1px solid var(--color-border);
         border-radius: 999px;
-        background: var(--color-primary-soft);
-        color: var(--color-primary-ink);
+        background: var(--color-surface-muted);
+        color: var(--color-ink);
         font-size: 0.82rem;
         font-weight: 700;
     }

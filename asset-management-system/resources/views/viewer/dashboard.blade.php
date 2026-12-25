@@ -15,7 +15,7 @@
             <h1 class="dash-hero-title">Good {{ $greeting }}, {{ $user->name }}</h1>
         </div>
         <div class="dash-hero-actions">
-            <x-badge tone="info">Read-only access</x-badge>
+            <x-badge tone="neutral">Read-only access</x-badge>
             <a class="ui-btn ui-btn-secondary" href="{{ route('viewer.assets') }}"><x-icon name="assets" /> All assets</a>
         </div>
     </header>
@@ -23,8 +23,9 @@
     <x-flash-messages />
 
     @if ($canViewStatistics)
-        <section class="dash-kpi-grid" aria-label="Asset statistics">
-            <div class="dash-kpi ui-tone-primary is-featured">
+        {{-- Balanced 4-card top row + 3-card bottom row (zero orphan empty grid cell) --}}
+        <section class="dash-kpi-grid" aria-label="Primary asset statistics">
+            <div class="dash-kpi is-featured">
                 <div class="dash-kpi-top">
                     <span class="dash-kpi-label">Total assets</span>
                     <span class="dash-kpi-icon" aria-hidden="true"><x-icon name="assets" /></span>
@@ -35,7 +36,7 @@
                 </div>
             </div>
 
-            <div class="dash-kpi ui-tone-success">
+            <div class="dash-kpi">
                 <div class="dash-kpi-top">
                     <span class="dash-kpi-label">Available</span>
                     <span class="dash-kpi-icon" aria-hidden="true"><x-icon name="check-circle" /></span>
@@ -45,7 +46,7 @@
                 </div>
             </div>
 
-            <div class="dash-kpi ui-tone-info">
+            <div class="dash-kpi">
                 <div class="dash-kpi-top">
                     <span class="dash-kpi-label">Assigned</span>
                     <span class="dash-kpi-icon" aria-hidden="true"><x-icon name="assignments" /></span>
@@ -55,17 +56,19 @@
                 </div>
             </div>
 
-            <div class="dash-kpi ui-tone-primary">
+            <div class="dash-kpi">
                 <div class="dash-kpi-top">
                     <span class="dash-kpi-label">Recorded value</span>
                     <span class="dash-kpi-icon" aria-hidden="true"><x-icon name="wallet" /></span>
                 </div>
                 <div class="dash-kpi-bottom">
-                    <strong class="dash-kpi-value" style="font-size: 1.35rem;">{{ $dashboardInsights['currency'].' '.number_format($dashboardInsights['assetValue'], 2) }}</strong>
+                    <strong class="dash-kpi-value" style="font-size: 1.3rem;">{{ $dashboardInsights['currency'].' '.number_format($dashboardInsights['assetValue'], 2) }}</strong>
                 </div>
             </div>
+        </section>
 
-            <div class="dash-kpi ui-tone-warning">
+        <section class="dash-kpi-grid dash-kpi-grid--3" aria-label="Condition and utilization statistics">
+            <div class="dash-kpi">
                 <div class="dash-kpi-top">
                     <span class="dash-kpi-label">Under maintenance</span>
                     <span class="dash-kpi-icon" aria-hidden="true"><x-icon name="maintenance" /></span>
@@ -75,7 +78,7 @@
                 </div>
             </div>
 
-            <div class="dash-kpi ui-tone-danger">
+            <div class="dash-kpi">
                 <div class="dash-kpi-top">
                     <span class="dash-kpi-label">Damaged condition</span>
                     <span class="dash-kpi-icon" aria-hidden="true"><x-icon name="alert" /></span>
@@ -85,7 +88,7 @@
                 </div>
             </div>
 
-            <div class="dash-kpi ui-tone-neutral">
+            <div class="dash-kpi">
                 <div class="dash-kpi-top">
                     <span class="dash-kpi-label">Utilization rate</span>
                     <span class="dash-kpi-icon" aria-hidden="true"><x-icon name="reports" /></span>
@@ -157,12 +160,6 @@
         <script>
             window.addEventListener('load', () => {
                 if (!window.Chart) return;
-                const isDark = document.documentElement.dataset.theme === 'dark';
-                const tickColor = isDark ? '#94a3b8' : '#64748b';
-                const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.06)';
-                Chart.defaults.color = tickColor;
-                Chart.defaults.borderColor = gridColor;
-
                 const dashboardCharts = {
                     departmentValue: {{ Illuminate\Support\Js::from($dashboardInsights['departmentValueChart']) }},
                     category: {{ Illuminate\Support\Js::from($dashboardInsights['categoryChart']) }},
@@ -173,37 +170,71 @@
                     maintenance: {{ Illuminate\Support\Js::from($dashboardInsights['maintenanceChart']) }},
                 };
                 const currency = {{ Illuminate\Support\Js::from($dashboardInsights['currency']) }};
-                const colors = ['#335cff', '#10b981', '#f59e0b', '#ef4444', '#6366f1', '#0ea5e9', '#ec4899', '#64748b'];
-                const moneyAxis = () => ({ beginAtZero: true, grid: { color: gridColor }, ticks: { callback: (value) => `${currency} ${Number(value).toLocaleString()}` } });
-                const moneyTooltip = (context) => `${context.dataset.label}: ${currency} ${Number(context.raw).toLocaleString()}`;
-                const createChart = (id, type, labels, datasets, options = {}) => {
-                    const canvas = document.getElementById(id);
-                    if (canvas) new Chart(canvas, { type, data: { labels, datasets }, options: { responsive: true, maintainAspectRatio: false, ...options } });
+                const instances = [];
+
+                const paletteFor = (isDark) => isDark
+                    ? {
+                        tick: '#b7b0ac',
+                        grid: 'rgba(183, 176, 172, 0.14)',
+                        primary: '#e0606f',
+                        primarySoft: 'rgba(224, 96, 111, 0.18)',
+                        charcoal: '#ccc6c2',
+                        mid: '#9a928e',
+                        muted: '#6d6561',
+                        series: ['#e0606f', '#b93a49', '#ccc6c2', '#9a928e', '#f08a95', '#6d6561', '#e4deda', '#941b2a'],
+                    }
+                    : {
+                        tick: '#524b48',
+                        grid: 'rgba(30, 27, 26, 0.08)',
+                        primary: '#b42334',
+                        primarySoft: 'rgba(180, 35, 52, 0.13)',
+                        charcoal: '#3a3431',
+                        mid: '#6e6662',
+                        muted: '#a69e99',
+                        series: ['#b42334', '#d15664', '#3a3431', '#6e6662', '#e28892', '#a69e99', '#8f1a28', '#c9c2bc'],
+                    };
+
+                const renderCharts = () => {
+                    while (instances.length) instances.pop().destroy();
+                    const isDark = document.documentElement.dataset.theme === 'dark';
+                    const p = paletteFor(isDark);
+                    Chart.defaults.color = p.tick;
+                    Chart.defaults.borderColor = p.grid;
+
+                    const moneyAxis = () => ({ beginAtZero: true, grid: { color: p.grid }, ticks: { color: p.tick, callback: (value) => `${currency} ${Number(value).toLocaleString()}` } });
+                    const moneyTooltip = (context) => `${context.dataset.label}: ${currency} ${Number(context.raw).toLocaleString()}`;
+                    const createChart = (id, type, labels, datasets, options = {}) => {
+                        const canvas = document.getElementById(id);
+                        if (canvas) instances.push(new Chart(canvas, { type, data: { labels, datasets }, options: { responsive: true, maintainAspectRatio: false, ...options } }));
+                    };
+
+                    createChart('viewer-department-value', 'bar', dashboardCharts.departmentValue.labels, [{ label: 'Recorded acquisition value', data: dashboardCharts.departmentValue.values, backgroundColor: p.primary, borderRadius: 7 }], {
+                        indexAxis: 'y', plugins: { legend: { display: false }, tooltip: { callbacks: { label: moneyTooltip } } }, scales: { x: moneyAxis(), y: { grid: { display: false }, ticks: { color: p.tick } } },
+                    });
+                    createChart('viewer-category-distribution', 'doughnut', dashboardCharts.category.labels, [{ data: dashboardCharts.category.values, backgroundColor: p.series, borderWidth: 0 }], {
+                        cutout: '66%', plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14, color: p.tick } } },
+                    });
+                    createChart('viewer-location-distribution', 'bar', dashboardCharts.location.labels, [{ label: 'Assets', data: dashboardCharts.location.values, backgroundColor: p.charcoal, borderRadius: 7 }], {
+                        indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, grid: { color: p.grid }, ticks: { precision: 0, color: p.tick } }, y: { grid: { display: false }, ticks: { color: p.tick } } },
+                    });
+                    createChart('viewer-department-comparison', 'bar', dashboardCharts.department.labels, [
+                        { label: 'Available', data: dashboardCharts.department.available, backgroundColor: p.primary, borderRadius: 4 },
+                        { label: 'Assigned', data: dashboardCharts.department.assigned, backgroundColor: p.charcoal, borderRadius: 4 },
+                        { label: 'Other statuses', data: dashboardCharts.department.other, backgroundColor: p.muted, borderRadius: 4 },
+                    ], { indexAxis: 'y', plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, color: p.tick } } }, scales: { x: { stacked: true, beginAtZero: true, grid: { color: p.grid }, ticks: { precision: 0, color: p.tick } }, y: { stacked: true, grid: { display: false }, ticks: { color: p.tick } } } });
+                    createChart('viewer-lifecycle', 'bar', dashboardCharts.lifecycle.labels, [{ label: 'Assets', data: dashboardCharts.lifecycle.values, backgroundColor: p.mid, borderRadius: 7 }], {
+                        plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: p.grid }, ticks: { precision: 0, color: p.tick } }, x: { grid: { display: false }, ticks: { color: p.tick } } },
+                    });
+                    createChart('viewer-expenditure', 'bar', dashboardCharts.expenditure.labels, [{ label: 'Purchase expenditure', data: dashboardCharts.expenditure.values, backgroundColor: p.primary, borderRadius: 7 }], {
+                        plugins: { legend: { display: false }, tooltip: { callbacks: { label: moneyTooltip } } }, scales: { y: moneyAxis(), x: { grid: { display: false }, ticks: { color: p.tick } } },
+                    });
+                    createChart('viewer-maintenance-cost', 'line', dashboardCharts.maintenance.labels, [{ label: 'Maintenance cost', data: dashboardCharts.maintenance.values, borderColor: p.primary, backgroundColor: p.primarySoft, fill: true, tension: 0.32, pointRadius: 3 }], {
+                        plugins: { legend: { display: false }, tooltip: { callbacks: { label: moneyTooltip } } }, scales: { y: moneyAxis(), x: { grid: { display: false }, ticks: { color: p.tick } } },
+                    });
                 };
 
-                createChart('viewer-department-value', 'bar', dashboardCharts.departmentValue.labels, [{ label: 'Recorded acquisition value', data: dashboardCharts.departmentValue.values, backgroundColor: '#335cff', borderRadius: 8 }], {
-                    indexAxis: 'y', plugins: { legend: { display: false }, tooltip: { callbacks: { label: moneyTooltip } } }, scales: { x: moneyAxis(), y: { grid: { display: false } } },
-                });
-                createChart('viewer-category-distribution', 'doughnut', dashboardCharts.category.labels, [{ data: dashboardCharts.category.values, backgroundColor: colors, borderWidth: 0 }], {
-                    cutout: '66%', plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14 } } },
-                });
-                createChart('viewer-location-distribution', 'bar', dashboardCharts.location.labels, [{ label: 'Assets', data: dashboardCharts.location.values, backgroundColor: '#10b981', borderRadius: 8 }], {
-                    indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, grid: { color: gridColor }, ticks: { precision: 0 } }, y: { grid: { display: false } } },
-                });
-                createChart('viewer-department-comparison', 'bar', dashboardCharts.department.labels, [
-                    { label: 'Assigned', data: dashboardCharts.department.assigned, backgroundColor: '#335cff', borderRadius: 4 },
-                    { label: 'Available', data: dashboardCharts.department.available, backgroundColor: '#10b981', borderRadius: 4 },
-                    { label: 'Other statuses', data: dashboardCharts.department.other, backgroundColor: '#f59e0b', borderRadius: 4 },
-                ], { indexAxis: 'y', plugins: { legend: { position: 'bottom', labels: { usePointStyle: true } } }, scales: { x: { stacked: true, beginAtZero: true, grid: { color: gridColor }, ticks: { precision: 0 } }, y: { stacked: true, grid: { display: false } } } });
-                createChart('viewer-lifecycle', 'bar', dashboardCharts.lifecycle.labels, [{ label: 'Assets', data: dashboardCharts.lifecycle.values, backgroundColor: '#6366f1', borderRadius: 8 }], {
-                    plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: gridColor }, ticks: { precision: 0 } }, x: { grid: { display: false } } },
-                });
-                createChart('viewer-expenditure', 'bar', dashboardCharts.expenditure.labels, [{ label: 'Purchase expenditure', data: dashboardCharts.expenditure.values, backgroundColor: '#f59e0b', borderRadius: 8 }], {
-                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: moneyTooltip } } }, scales: { y: moneyAxis(), x: { grid: { display: false } } },
-                });
-                createChart('viewer-maintenance-cost', 'line', dashboardCharts.maintenance.labels, [{ label: 'Maintenance cost', data: dashboardCharts.maintenance.values, borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.12)', fill: true, tension: 0.35, pointRadius: 3 }], {
-                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: moneyTooltip } } }, scales: { y: moneyAxis(), x: { grid: { display: false } } },
-                });
+                renderCharts();
+                window.addEventListener('axora:theme-change', renderCharts);
             });
         </script>
     @else

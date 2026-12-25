@@ -64,7 +64,7 @@
 </x-table>
 
 <x-dialog-form id="add-location" class="asset-action-form" title="Add location" :action="route('admin.locations.store')" submit="Add location" size="sm">
-    <x-form.field scope="add-location" name="name" label="Location name" required maxlength="255" placeholder="e.g. Insein Godown or Meeting Room 1" :wide="true" />
+    <x-form.field scope="add-location" name="name" label="Location name" required maxlength="255" placeholder="e.g. Main Office, Storage Room A, Branch 2" :wide="true" />
 </x-dialog-form>
 
 @foreach ($locations as $location)

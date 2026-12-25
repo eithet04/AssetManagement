@@ -15,13 +15,13 @@ html[data-look='enterprise'] .purchase-drafts {
     gap: 0;
     padding: 0;
     overflow: hidden;
-    border-top: 3px solid var(--color-warning);
+    border-top: 3px solid var(--color-primary);
 }
 
 html[data-look='enterprise'] .purchase-drafts-head {
     padding: 10px 16px;
     border-bottom: 1px solid var(--color-border);
-    background: color-mix(in srgb, var(--color-warning-soft) 35%, var(--color-surface));
+    background: var(--color-surface-muted);
 }
 
 html[data-look='enterprise'] .purchase-drafts-icon {
@@ -81,7 +81,7 @@ html[data-look='enterprise'] .purchase-voucher-card {
 html[data-look='enterprise'] .purchase-voucher-top {
     padding: 18px 22px;
     gap: 16px;
-    background: radial-gradient(28rem 14rem at 100% 0%, color-mix(in srgb, var(--color-primary) 9%, transparent), transparent 68%);
+    background: var(--color-surface-muted);
 }
 
 html[data-look='enterprise'] .purchase-voucher-supplier {
@@ -121,7 +121,9 @@ html[data-look='enterprise'] .purchase-import-card {
 }
 
 html[data-look='enterprise'] .purchase-import-upload-card {
-    max-width: 720px;
+    width: 100%;
+    max-width: 780px;
+    margin-inline: auto;
 }
 
 html[data-look='enterprise'] .purchase-import-body,

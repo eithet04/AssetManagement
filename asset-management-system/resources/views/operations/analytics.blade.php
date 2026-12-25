@@ -3,16 +3,16 @@
     $assignPct = $totalAssets > 0 ? number_format(($assignedAssets / $totalAssets) * 100, 1).'%' : '0%';
 @endphp
 
-<x-layouts.app title="Reports" section="Reports">
+<x-layouts.app title="Analytics" section="Reports">
     <x-slot:head>
         <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js" defer></script>
     </x-slot:head>
 
     <div class="ui-page analytics-page">
-        <x-page-header title="Reports">
+        <x-page-header title="Analytics">
             <x-slot:actions>
                 <a class="ui-btn ui-btn-secondary" href="{{ route('operations.reports') }}">
-                    <x-icon name="file-text" /> Report records
+                    <x-icon name="file-text" /> Reports
                 </a>
             </x-slot:actions>
         </x-page-header>
@@ -285,9 +285,10 @@
             place-items: center;
             width: 32px;
             height: 32px;
+            border: 1px solid var(--color-border);
             border-radius: 9px;
-            color: var(--tone, var(--color-primary));
-            background: var(--tone-soft, var(--color-primary-soft));
+            color: var(--color-icon-strong);
+            background: var(--color-surface-muted);
             flex: none;
         }
         .analytics-kpi-icon .icon { width: 16px; height: 16px; }
@@ -307,9 +308,10 @@
         }
         .analytics-kpi-pill {
             padding: 2px 8px;
+            border: 1px solid var(--color-border);
             border-radius: 999px;
-            background: var(--tone-soft, var(--color-surface-muted));
-            color: var(--tone, var(--color-muted));
+            background: var(--color-surface-muted);
+            color: var(--color-muted);
             font-size: 0.72rem;
             font-weight: 650;
             font-variant-numeric: tabular-nums;
@@ -426,12 +428,32 @@
         });
         document.querySelector('[data-report-date]')?.addEventListener('change', () => reportFilters.requestSubmit());
 
-        window.addEventListener('load', () => {
-            if (window.Chart) {
-                const isDark = document.documentElement.dataset.theme === 'dark';
-                Chart.defaults.color = isDark ? '#94a3b8' : '#64748b';
-                Chart.defaults.borderColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.06)';
+        const analyticsChartInstances = [];
+
+        const renderAnalyticsCharts = () => {
+            if (!window.Chart) return;
+            while (analyticsChartInstances.length) {
+                analyticsChartInstances.pop()?.destroy();
             }
+
+            const isDark = document.documentElement.dataset.theme === 'dark';
+            const styles = getComputedStyle(document.documentElement);
+            const ink = styles.getPropertyValue('--color-ink').trim() || (isDark ? '#E9EDF0' : '#1B1F23');
+            const muted = styles.getPropertyValue('--color-muted').trim() || (isDark ? '#B0B8C1' : '#525A62');
+            const gridColor = isDark ? 'rgba(176, 184, 193, 0.14)' : 'rgba(27, 31, 35, 0.08)';
+
+            const tealMain = isDark ? '#E0606F' : '#B42334';
+            const tealDeep = isDark ? '#F08A95' : '#941B2A';
+            const tealSoft = isDark ? '#B93A49' : '#D15664';
+            const charcoalMain = isDark ? '#CCC6C2' : '#3A3431';
+            const charcoalMid = isDark ? '#9A928E' : '#6E6662';
+            const charcoalSoft = isDark ? '#6D6561' : '#A69E99';
+            const dangerMuted = isDark ? '#F08A95' : '#8F1A28';
+            const areaFill = isDark ? 'rgba(224, 96, 111, 0.18)' : 'rgba(180, 35, 52, 0.13)';
+
+            Chart.defaults.color = muted;
+            Chart.defaults.borderColor = gridColor;
+
             const reportCharts = {
                 condition: {{ Illuminate\Support\Js::from($conditionChart) }},
                 category: {{ Illuminate\Support\Js::from($categoryChart) }},
@@ -443,20 +465,27 @@
                 maintenanceExpense: {{ Illuminate\Support\Js::from($maintenanceExpenseChart) }},
                 repairCategory: {{ Illuminate\Support\Js::from($repairCategoryChart) }},
             };
-            const chartColors = ['#335cff', '#10b981', '#f59e0b', '#ef4444', '#6366f1', '#0ea5e9', '#ec4899', '#64748b'];
+            const conditionColors = reportCharts.condition.labels.map((label, idx) => {
+                const lower = String(label || '').toLowerCase();
+                if (lower.includes('damaged')) return dangerMuted;
+                const cycle = [tealMain, charcoalMain, tealSoft, charcoalMid, charcoalSoft, tealDeep];
+                return cycle[idx % cycle.length];
+            });
             const currency = {{ Illuminate\Support\Js::from($currency) }};
             const moneyLabel = (value) => `${currency} ${Number(value).toLocaleString()}`;
             const moneyTooltip = (context) => `${context.dataset.label}: ${moneyLabel(context.raw)}`;
             const showChart = (id, config) => {
                 const canvas = document.getElementById(id);
-                if (canvas && window.Chart) new Chart(canvas, config);
+                if (canvas && window.Chart) {
+                    analyticsChartInstances.push(new Chart(canvas, config));
+                }
             };
             const doughnutOptions = {
                 responsive: true,
                 maintainAspectRatio: false,
                 cutout: '66%',
                 plugins: {
-                    legend: { position: 'bottom', labels: { usePointStyle: true, padding: 18 } },
+                    legend: { position: 'bottom', labels: { usePointStyle: true, padding: 18, color: ink } },
                     tooltip: { callbacks: { label: (context) => {
                         const values = context.dataset.data;
                         const total = values.reduce((sum, value) => sum + Number(value), 0);
@@ -466,23 +495,26 @@
                 },
             };
 
-            showChart('report-condition', { type: 'doughnut', data: { labels: reportCharts.condition.labels, datasets: [{ data: reportCharts.condition.values, backgroundColor: chartColors, borderWidth: 0 }] }, options: doughnutOptions });
-            showChart('report-category', { type: 'bar', data: { labels: reportCharts.category.labels, datasets: [{ label: 'Assets', data: reportCharts.category.values, backgroundColor: '#5d7dea', borderRadius: 7, maxBarThickness: 32 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } } });
-            showChart('report-brand', { type: 'bar', data: { labels: reportCharts.brand.labels, datasets: [{ label: 'Assets', data: reportCharts.brand.values, backgroundColor: '#8a70d6', borderRadius: 7, maxBarThickness: 32 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { afterLabel: (context) => `Purchase value: ${moneyLabel(reportCharts.brand.costs[context.dataIndex] || 0)}` } } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } } });
-            showChart('report-department', { type: 'bar', data: { labels: reportCharts.department.labels, datasets: [{ label: 'Assigned assets', data: reportCharts.department.values, backgroundColor: '#22a882', borderRadius: 7, maxBarThickness: 32 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } } });
+            showChart('report-condition', { type: 'doughnut', data: { labels: reportCharts.condition.labels, datasets: [{ data: reportCharts.condition.values, backgroundColor: conditionColors, borderWidth: 0 }] }, options: doughnutOptions });
+            showChart('report-category', { type: 'bar', data: { labels: reportCharts.category.labels, datasets: [{ label: 'Assets', data: reportCharts.category.values, backgroundColor: tealMain, borderRadius: 7, maxBarThickness: 32 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } } });
+            showChart('report-brand', { type: 'bar', data: { labels: reportCharts.brand.labels, datasets: [{ label: 'Assets', data: reportCharts.brand.values, backgroundColor: charcoalMain, borderRadius: 7, maxBarThickness: 32 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { afterLabel: (context) => `Purchase value: ${moneyLabel(reportCharts.brand.costs[context.dataIndex] || 0)}` } } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } } });
+            showChart('report-department', { type: 'bar', data: { labels: reportCharts.department.labels, datasets: [{ label: 'Assigned assets', data: reportCharts.department.values, backgroundColor: tealSoft, borderRadius: 7, maxBarThickness: 32 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } } });
             showChart('report-trends', { type: 'line', data: { labels: reportCharts.trend.labels, datasets: [
-                { label: 'Requests', data: reportCharts.trend.requests, borderColor: '#e2a13b', backgroundColor: '#e2a13b', tension: .35 },
-                { label: 'Maintenance', data: reportCharts.trend.maintenance, borderColor: '#df6f82', backgroundColor: '#df6f82', tension: .35 },
-                { label: 'Assignments', data: reportCharts.trend.assignments, borderColor: '#22a882', backgroundColor: '#22a882', tension: .35 },
-                { label: 'Returns', data: reportCharts.trend.returns, borderColor: '#8a70d6', backgroundColor: '#8a70d6', tension: .35 },
-                { label: 'Disposals', data: reportCharts.trend.disposals, borderColor: '#3ca8bd', backgroundColor: '#3ca8bd', tension: .35 },
-            ] }, options: { responsive: true, maintainAspectRatio: false, interaction: { intersect: false, mode: 'index' }, plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 18 } } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false }, ticks: { maxTicksLimit: 14 } } } } });
+                { label: 'Assignments', data: reportCharts.trend.assignments, borderColor: tealMain, backgroundColor: tealMain, tension: .35, borderWidth: 2 },
+                { label: 'Requests', data: reportCharts.trend.requests, borderColor: charcoalMain, backgroundColor: charcoalMain, tension: .35, borderWidth: 2 },
+                { label: 'Returns', data: reportCharts.trend.returns, borderColor: tealSoft, backgroundColor: tealSoft, tension: .35, borderDash: [5, 4], borderWidth: 2 },
+                { label: 'Maintenance', data: reportCharts.trend.maintenance, borderColor: charcoalMid, backgroundColor: charcoalMid, tension: .35, borderDash: [2, 3], borderWidth: 2 },
+                { label: 'Disposals', data: reportCharts.trend.disposals, borderColor: dangerMuted, backgroundColor: dangerMuted, tension: .35, borderWidth: 1.75 },
+            ] }, options: { responsive: true, maintainAspectRatio: false, interaction: { intersect: false, mode: 'index' }, plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 18, color: ink } } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false }, ticks: { maxTicksLimit: 14 } } } } });
             const moneyAxis = () => ({ beginAtZero: true, ticks: { callback: (value) => `${currency} ${Number(value).toLocaleString()}` } });
             const moneyChartOptions = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: moneyTooltip } } } };
-            showChart('report-purchase-cost', { type: 'bar', data: { labels: reportCharts.purchaseCost.labels, datasets: [{ label: 'Purchase cost', data: reportCharts.purchaseCost.values, backgroundColor: '#5d7dea', borderRadius: 7, maxBarThickness: 36 }] }, options: { ...moneyChartOptions, scales: { y: moneyAxis(), x: { grid: { display: false } } } } });
-            showChart('report-department-value', { type: 'bar', data: { labels: reportCharts.departmentValue.labels, datasets: [{ label: 'Recorded acquisition value', data: reportCharts.departmentValue.values, backgroundColor: '#22a882', borderRadius: 7, maxBarThickness: 30 }] }, options: { ...moneyChartOptions, indexAxis: 'y', scales: { x: moneyAxis(), y: { grid: { display: false } } } } });
-            showChart('report-maintenance-expense', { type: 'line', data: { labels: reportCharts.maintenanceExpense.labels, datasets: [{ label: 'Maintenance expenses', data: reportCharts.maintenanceExpense.values, borderColor: '#df6f82', backgroundColor: 'rgb(223 111 130 / 16%)', fill: true, tension: .3 }] }, options: { ...moneyChartOptions, scales: { y: moneyAxis(), x: { grid: { display: false } } } } });
-            showChart('report-repair-category', { type: 'bar', data: { labels: reportCharts.repairCategory.labels, datasets: [{ label: 'Repair cost', data: reportCharts.repairCategory.values, backgroundColor: '#e2a13b', borderRadius: 7, maxBarThickness: 32 }] }, options: { ...moneyChartOptions, scales: { y: moneyAxis(), x: { grid: { display: false } } } } });
-        });
+            showChart('report-purchase-cost', { type: 'bar', data: { labels: reportCharts.purchaseCost.labels, datasets: [{ label: 'Purchase cost', data: reportCharts.purchaseCost.values, backgroundColor: tealMain, borderRadius: 7, maxBarThickness: 36 }] }, options: { ...moneyChartOptions, scales: { y: moneyAxis(), x: { grid: { display: false } } } } });
+            showChart('report-department-value', { type: 'bar', data: { labels: reportCharts.departmentValue.labels, datasets: [{ label: 'Recorded acquisition value', data: reportCharts.departmentValue.values, backgroundColor: charcoalMain, borderRadius: 7, maxBarThickness: 30 }] }, options: { ...moneyChartOptions, indexAxis: 'y', scales: { x: moneyAxis(), y: { grid: { display: false } } } } });
+            showChart('report-maintenance-expense', { type: 'line', data: { labels: reportCharts.maintenanceExpense.labels, datasets: [{ label: 'Maintenance expenses', data: reportCharts.maintenanceExpense.values, borderColor: tealMain, backgroundColor: areaFill, fill: true, tension: .3 }] }, options: { ...moneyChartOptions, scales: { y: moneyAxis(), x: { grid: { display: false } } } } });
+            showChart('report-repair-category', { type: 'bar', data: { labels: reportCharts.repairCategory.labels, datasets: [{ label: 'Repair cost', data: reportCharts.repairCategory.values, backgroundColor: charcoalMid, borderRadius: 7, maxBarThickness: 32 }] }, options: { ...moneyChartOptions, scales: { y: moneyAxis(), x: { grid: { display: false } } } } });
+        };
+
+        window.addEventListener('load', renderAnalyticsCharts);
+        window.addEventListener('axora:theme-change', renderAnalyticsCharts);
     </script>
 </x-layouts.app>

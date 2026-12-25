@@ -14,7 +14,7 @@
     $voucherRemaining = max(0, $voucherUnits - $voucherAllocated);
     $voucherPercent = $voucherUnits > 0 ? min(100, (int) round(($voucherAllocated / $voucherUnits) * 100)) : 0;
     $voucherTone = $voucherRemaining === 0 ? 'success' : ($voucherAllocated === 0 ? 'neutral' : 'warning');
-    $voucherStatusLabel = $voucherRemaining === 0 ? 'Fully Allocated' : ($voucherAllocated === 0 ? 'Pending Intake' : 'Partially Allocated');
+    $voucherStatusLabel = $voucherRemaining === 0 ? 'All registered' : ($voucherAllocated === 0 ? 'Not registered' : 'Partially registered');
 @endphp
 
 <x-layouts.app :title="$voucherCode" section="Purchases" contentClass="purchase-show-content">
@@ -68,7 +68,7 @@
                 </div>
                 <div class="purchase-voucher-rail-item">
                     <div class="purchase-voucher-rail-progress-head">
-                        <span class="purchase-voucher-rail-label">Allocation</span>
+                        <span class="purchase-voucher-rail-label">Registration</span>
                         <strong class="purchase-voucher-rail-value">{{ $voucherAllocated }} / {{ $voucherUnits }} {{ \Illuminate\Support\Str::plural('unit', $voucherUnits) }}</strong>
                     </div>
                     <div class="purchase-progress-bar purchase-voucher-rail-bar" aria-hidden="true">

@@ -12,10 +12,10 @@
         $totalAssigned = $activeMaint + $completedWork;
 
         $statusRows = [
-            ['label' => 'Waiting to start', 'count' => $pendingWork, 'color' => '#f59e0b'],
-            ['label' => 'In progress', 'count' => $workInProgress, 'color' => '#335cff'],
-            ['label' => 'Awaiting receipt', 'count' => $awaitingReceipt, 'color' => '#6366f1'],
-            ['label' => 'Completed', 'count' => $completedWork, 'color' => '#10b981'],
+            ['label' => 'Waiting to start', 'count' => $pendingWork, 'tone' => 'is-warning'],
+            ['label' => 'In progress', 'count' => $workInProgress, 'tone' => 'is-info'],
+            ['label' => 'Awaiting receipt', 'count' => $awaitingReceipt, 'tone' => 'is-neutral'],
+            ['label' => 'Completed', 'count' => $completedWork, 'tone' => 'is-success'],
         ];
     @endphp
 
@@ -95,11 +95,11 @@
                     @php($pct = $totalAssigned > 0 ? round(($row['count'] / $totalAssigned) * 100, 1) : 0)
                     <div class="dash-bar-row">
                         <span class="dash-bar-label">
-                            <i class="dash-dot" style="background: {{ $row['color'] }};"></i>
+                            <i class="dash-dot {{ $row['tone'] }}"></i>
                             {{ $row['label'] }}
                         </span>
                         <div class="dash-bar-track" role="img" aria-label="{{ $row['label'] }}: {{ $row['count'] }}">
-                            <span style="width: {{ $pct }}%; background: {{ $row['color'] }};"></span>
+                            <span class="dash-bar-fill {{ $row['tone'] }}" style="width: {{ $pct }}%;"></span>
                         </div>
                         <span class="dash-bar-metric">
                             <strong>{{ number_format($row['count']) }}</strong>

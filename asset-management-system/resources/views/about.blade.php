@@ -49,11 +49,4 @@
             <li><strong>Dispose</strong></li>
         </ol>
     </section>
-
-    <section class="about-support" aria-labelledby="support-title">
-        <div>
-            <h2 id="support-title">Need a hand?</h2>
-        </div>
-        <a class="ui-btn ui-btn-secondary" href="{{ route('support.index') }}">Contact support</a>
-    </section>
 </x-layouts.auth>

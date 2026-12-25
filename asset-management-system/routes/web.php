@@ -9,7 +9,6 @@ Route::get('/about', [AuthenticationController::class, 'about'])->name('about');
 
 // Modular domain route files
 require __DIR__.'/auth.php';
-require __DIR__.'/support.php';
 require __DIR__.'/admin.php';
 require __DIR__.'/master-data.php';
 require __DIR__.'/assets.php';

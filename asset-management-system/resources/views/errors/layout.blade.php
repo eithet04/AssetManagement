@@ -1,5 +1,5 @@
 <x-layouts.auth :title="trim($__env->yieldContent('title'))" aria-labelledby="error-title">
-    <div class="auth-card-icon ui-tone-warning"><x-icon name="alert" /></div>
+    <div class="auth-card-icon"><x-icon name="alert" /></div>
     <p class="auth-code">Error @yield('code')</p>
     <h1 class="auth-title" id="error-title">@yield('title')</h1>
     <p class="auth-subtitle">@yield('message')</p>

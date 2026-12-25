@@ -8,7 +8,9 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Schema;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -185,6 +187,18 @@ class AuthenticationTest extends TestCase
             'password' => 'Another-secure-password3!',
             'password_confirmation' => 'Another-secure-password3!',
         ])->assertSessionHasErrors('email');
+    }
+
+    public function test_forgot_password_shows_inline_error_when_smtp_connection_fails(): void
+    {
+        Password::shouldReceive('sendResetLink')
+            ->twice()
+            ->andThrow(new TransportException('Connection to "smtp.gmail.com:587" has been closed unexpectedly.'));
+
+        $this->from(route('password.request'))
+            ->post(route('password.email'), ['email' => 'reset.user@gmail.com'])
+            ->assertRedirect(route('password.request'))
+            ->assertSessionHasErrors('email');
     }
 
     public function test_inactive_accounts_cannot_sign_in(): void

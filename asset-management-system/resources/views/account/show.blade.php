@@ -58,41 +58,41 @@
 
     <style>
         .account-page {
-            max-width: 860px;
+            max-width: 960px;
             margin-inline: auto;
-            gap: 16px;
+            gap: 14px;
         }
         .account-hero {
             position: relative;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 20px;
+            gap: 18px;
+            flex-wrap: wrap;
             overflow: hidden;
-            padding: 22px 26px;
-            border-radius: 16px;
-            border-color: color-mix(in srgb, var(--color-primary) 18%, var(--color-border));
-            background: linear-gradient(115deg, var(--color-surface) 35%, var(--color-primary-soft));
+            padding: 18px 22px;
+            border-radius: var(--radius-lg);
+            border-color: var(--color-border);
+            background: var(--color-surface);
         }
         .account-identity {
             display: flex;
             align-items: center;
-            gap: 16px;
+            gap: 14px;
             min-width: 0;
         }
         .account-avatar {
             display: grid;
             flex: none;
             place-items: center;
-            width: 58px;
-            height: 58px;
-            border: 2px solid var(--color-surface);
-            border-radius: 16px;
-            color: var(--color-primary-ink);
-            background: var(--color-primary-soft);
-            box-shadow: var(--shadow-sm);
-            font-size: 1.45rem;
-            font-weight: 750;
+            width: 52px;
+            height: 52px;
+            border: 1px solid var(--color-border);
+            border-radius: 14px;
+            color: var(--color-on-primary);
+            background: var(--color-primary);
+            font-size: 1.35rem;
+            font-weight: 700;
         }
         .account-identity-copy h1 {
             margin: 0 0 3px;

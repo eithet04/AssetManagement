@@ -218,10 +218,10 @@
     </div>
 
     <style>
-        .audit-summary .ui-stat.ui-tone-success .ui-stat-value { color: #047857; }
-        .audit-summary .ui-stat.ui-tone-danger .ui-stat-value { color: #b91c1c; }
-        .audit-summary .ui-stat.ui-tone-info .ui-stat-value { color: #1d4ed8; }
-        .audit-summary .ui-stat.ui-tone-warning .ui-stat-value { color: #b45309; }
+        .audit-summary .ui-stat.ui-tone-success .ui-stat-value { color: var(--color-primary-ink); }
+        .audit-summary .ui-stat.ui-tone-danger .ui-stat-value { color: var(--color-danger); }
+        .audit-summary .ui-stat.ui-tone-info .ui-stat-value { color: var(--color-ink); }
+        .audit-summary .ui-stat.ui-tone-warning .ui-stat-value { color: var(--color-ink); }
         .audit-filter-modern {
             display: grid;
             gap: 12px;
@@ -250,7 +250,7 @@
         }
         .audit-search-wrap:focus-within {
             border-color: var(--color-primary);
-            box-shadow: 0 0 0 3px rgb(79 119 232 / 14%);
+            box-shadow: var(--focus-ring);
         }
         .audit-search-wrap .icon {
             width: 16px;
@@ -324,9 +324,9 @@
         .audit-table-modern .ui-table th:nth-child(2) { width: 22%; }
         .audit-table-modern .ui-table th:nth-child(3) { width: 15%; }
         .audit-table-modern .ui-table th:nth-child(4) { width: 9%; }
-        .audit-table-modern .ui-table th:nth-child(5) { width: 23%; }
+        .audit-table-modern .ui-table th:nth-child(5) { width: 21%; }
         .audit-table-modern .ui-table th:nth-child(6) { width: 10%; }
-        .audit-table-modern .ui-table th:nth-child(7) { width: 8%; }
+        .audit-table-modern .ui-table th:nth-child(7) { width: 10%; white-space: nowrap; }
         .audit-date-cell { font-variant-numeric: tabular-nums; }
         .audit-user-head {
             display: flex;
@@ -378,13 +378,9 @@
             justify-content: space-between;
             gap: 12px;
             padding: 12px 14px;
-            border: 1px solid color-mix(in srgb, var(--color-primary) 16%, var(--color-border));
+            border: 1px solid var(--color-border);
             border-radius: var(--radius-md);
-            background: linear-gradient(
-                135deg,
-                color-mix(in srgb, var(--color-primary-soft) 50%, var(--color-surface)) 0%,
-                var(--color-surface-muted) 100%
-            );
+            background: var(--color-surface-muted);
         }
         .audit-modal-banner-text {
             display: grid;

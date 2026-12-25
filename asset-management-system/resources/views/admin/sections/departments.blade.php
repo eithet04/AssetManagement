@@ -119,6 +119,6 @@
         font-variant-numeric: tabular-nums;
     }
     .admin-count-pill.is-primary { background: var(--color-primary-soft); color: var(--color-primary-ink); }
-    .admin-count-pill.is-success { background: #e2f4eb; color: #14633e; }
+    .admin-count-pill.is-success { background: var(--color-surface-muted); color: var(--color-ink); border: 1px solid var(--color-border); }
     .admin-zero { color: var(--color-subtle); font-variant-numeric: tabular-nums; }
 </style>

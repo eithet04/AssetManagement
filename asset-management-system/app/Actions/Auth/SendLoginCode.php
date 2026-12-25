@@ -6,7 +6,9 @@ use App\Models\User;
 use App\Notifications\LoginCodeNotification;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
  * Starts (or restarts) the second sign-in step: makes a new 6-digit code,
@@ -22,8 +24,14 @@ class SendLoginCode
     {
         $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $minutesValid = (int) config('auth.two_factor.code_lifetime_minutes');
+        $notification = new LoginCodeNotification($code, $minutesValid);
 
-        $user->notify(new LoginCodeNotification($code, $minutesValid));
+        try {
+            $user->notify($notification);
+        } catch (TransportExceptionInterface) {
+            Mail::purge();
+            $user->notify($notification);
+        }
 
         $session->put(self::SESSION_KEY, [
             'user_id' => $user->id,

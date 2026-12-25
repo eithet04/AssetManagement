@@ -1,18 +1,10 @@
 /*
- * Smooth motion: page cross-fades, sliding menu groups, messages that slide in,
- * dialogs that fade out, buttons that answer a press.
- * Chosen by the user on 2026-11-16 (Phase 7). On for every signed-in page through
- * <html data-motion="smooth"> in components/layouts/app.blade.php.
- * Everything sits inside (prefers-reduced-motion: no-preference), so people who
- * turned animations off on their device get none of it.
+ * Axora Smooth Motion System — Purposeful, Calm, Cross-Browser Animations.
  *
- * To turn it off: delete this file's @import in resources/css/app.css
- * (removing data-motion="smooth" alone still leaves the plain page cross-fade).
+ * Active via <html data-motion="smooth">. Respects prefers-reduced-motion: reduce.
  */
 
 @media (prefers-reduced-motion: no-preference) {
-    /* Page changes: sidebar and top bar stay put, the page content fades and rises a little.
-       Works in Chrome, Edge and Safari 18.2+; other browsers change pages as before. */
     @view-transition {
         navigation: auto;
     }
@@ -34,14 +26,31 @@
     }
 
     ::view-transition-old(app-content) {
-        animation: motion-fade-out 0.12s ease-in both;
+        animation: motion-fade-out 0.14s ease-in both;
     }
 
     ::view-transition-new(app-content) {
-        animation: motion-rise-in 0.26s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+        animation: motion-rise-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
-    /* Menu groups slide open and closed */
+    /* Subtle entrance on every page load for cards, tables, and headers */
+    html[data-motion='smooth'] .ui-page > * {
+        animation: motion-rise-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    html[data-motion='smooth'] .ui-page > *:nth-child(1) { animation-delay: 0ms; }
+    html[data-motion='smooth'] .ui-page > *:nth-child(2) { animation-delay: 35ms; }
+    html[data-motion='smooth'] .ui-page > *:nth-child(3) { animation-delay: 70ms; }
+    html[data-motion='smooth'] .ui-page > *:nth-child(4) { animation-delay: 105ms; }
+    html[data-motion='smooth'] .ui-page > *:nth-child(n+5) { animation-delay: 130ms; }
+
+    /* Auth cards gentle fade-rise */
+    .auth-card,
+    .auth-intro {
+        animation: motion-rise-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* Sidebar menu groups slide open and closed smoothly */
     html[data-motion='smooth'] {
         interpolate-size: allow-keywords;
     }
@@ -49,17 +58,17 @@
     html[data-motion='smooth'] .app-nav-group::details-content {
         height: 0;
         overflow: clip;
-        transition: height 0.24s cubic-bezier(0.2, 0.7, 0.2, 1), content-visibility 0.24s allow-discrete;
+        transition: height 0.24s cubic-bezier(0.22, 1, 0.36, 1), content-visibility 0.24s allow-discrete;
     }
 
     html[data-motion='smooth'] .app-nav-group[open]::details-content {
         height: auto;
     }
 
-    /* Success and error messages slide in */
+    /* Flash alerts & notifications slide in */
     html[data-motion='smooth'] .ui-alert {
-        animation: motion-drop-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-        transition: opacity 0.3s ease, transform 0.3s ease;
+        animation: motion-drop-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+        transition: opacity 0.25s ease, transform 0.25s ease;
     }
 
     html[data-motion='smooth'] .ui-alert.is-leaving {
@@ -67,75 +76,101 @@
         transform: translateY(-4px);
     }
 
-    /* Dialogs fade out as well as in, and the dark backdrop fades */
-    html[data-motion='smooth'] .ui-dialog {
+    /* Dialogs ease smoothly in and out */
+    html[data-motion='smooth'] .ui-dialog,
+    html[data-motion='smooth'] .rbac-review-dialog {
         opacity: 0;
-        transform: translateY(8px) scale(0.98);
-        transition: opacity 0.18s ease, transform 0.18s ease, overlay 0.18s allow-discrete, display 0.18s allow-discrete;
+        transform: translateY(8px) scale(0.985);
+        transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), overlay 0.18s allow-discrete, display 0.18s allow-discrete;
     }
 
-    html[data-motion='smooth'] .ui-dialog[open] {
+    html[data-motion='smooth'] .ui-dialog[open],
+    html[data-motion='smooth'] .rbac-review-dialog[open] {
         opacity: 1;
         transform: none;
         animation: none;
     }
 
     @starting-style {
-        html[data-motion='smooth'] .ui-dialog[open] {
+        html[data-motion='smooth'] .ui-dialog[open],
+        html[data-motion='smooth'] .rbac-review-dialog[open] {
             opacity: 0;
-            transform: translateY(8px) scale(0.98);
+            transform: translateY(8px) scale(0.985);
         }
     }
 
-    html[data-motion='smooth'] .ui-dialog::backdrop {
+    html[data-motion='smooth'] .ui-dialog::backdrop,
+    html[data-motion='smooth'] .rbac-review-dialog::backdrop {
         opacity: 0;
         transition: opacity 0.18s ease, overlay 0.18s allow-discrete, display 0.18s allow-discrete;
     }
 
-    html[data-motion='smooth'] .ui-dialog[open]::backdrop {
+    html[data-motion='smooth'] .ui-dialog[open]::backdrop,
+    html[data-motion='smooth'] .rbac-review-dialog[open]::backdrop {
         opacity: 1;
     }
 
     @starting-style {
-        html[data-motion='smooth'] .ui-dialog[open]::backdrop {
+        html[data-motion='smooth'] .ui-dialog[open]::backdrop,
+        html[data-motion='smooth'] .rbac-review-dialog[open]::backdrop {
             opacity: 0;
         }
     }
 
-    /* Buttons answer a press; clickable number cards lift */
-    html[data-motion='smooth'] .ui-btn {
+    /* Tactile micro-interactions */
+    html[data-motion='smooth'] .ui-btn,
+    html[data-motion='smooth'] .ui-icon-btn {
         transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
     }
 
-    html[data-motion='smooth'] .ui-btn:active:not(:disabled) {
-        transform: translateY(1px) scale(0.99);
+    html[data-motion='smooth'] .ui-btn:active:not(:disabled),
+    html[data-motion='smooth'] .ui-icon-btn:active:not(:disabled) {
+        transform: translateY(1px) scale(0.98);
     }
 
-    html[data-motion='smooth'] a.ui-stat {
-        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    html[data-motion='smooth'] a.ui-stat,
+    html[data-motion='smooth'] a.dash-kpi,
+    html[data-motion='smooth'] .dash-quick-item {
+        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.18s ease, background-color 0.18s ease;
     }
 
-    html[data-motion='smooth'] a.ui-stat:hover {
+    html[data-motion='smooth'] a.ui-stat:hover,
+    html[data-motion='smooth'] a.dash-kpi:hover {
         transform: translateY(-2px);
     }
 
     html[data-motion='smooth'] .ui-table tbody td {
-        transition: background-color 0.12s ease;
+        transition: background-color 0.14s ease;
     }
 
-    /* A tab's panel eases in when you switch to it */
-    html[data-motion='smooth'] [data-tab-panel]:not([hidden]) {
-        animation: motion-rise-in 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    /* Tab panel smooth switch across all tabs */
+    html[data-motion='smooth'] [data-tab-panel]:not([hidden]),
+    html[data-motion='smooth'] [data-roles-panel]:not([hidden]),
+    html[data-motion='smooth'] [data-edit-panel]:not([hidden]) {
+        animation: motion-rise-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
-    /* Phone menu: a softer slide and a fading backdrop */
+    /* Collapsible accordion panels (Role edit & filter drawers) */
+    html[data-motion='smooth'] .rbac-mod-body:not([hidden]),
+    html[data-motion='smooth'] [data-filters-more]:not([hidden]) {
+        animation: motion-drop-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* Smooth Dark <-> Light theme color transitions */
+    html[data-theme-transitioning] *,
+    html[data-theme-transitioning] *::before,
+    html[data-theme-transitioning] *::after {
+        transition: background-color 0.22s ease, border-color 0.22s ease, color 0.18s ease !important;
+    }
+
+    /* Mobile sidebar drawer slide */
     @media (max-width: 960px) {
         html[data-motion='smooth'] .app-sidebar {
-            transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0.3s;
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.28s;
         }
 
         html[data-motion='smooth'] .app-backdrop:not([hidden]) {
-            animation: motion-fade-in 0.25s ease both;
+            animation: motion-fade-in 0.22s ease both;
         }
     }
 }
@@ -149,9 +184,11 @@
 }
 
 @keyframes motion-rise-in {
-    from { opacity: 0; transform: translateY(8px); }
+    from { opacity: 0; transform: translateY(7px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes motion-drop-in {
-    from { opacity: 0; transform: translateY(-8px); }
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
 }

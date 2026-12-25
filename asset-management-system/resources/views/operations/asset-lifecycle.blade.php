@@ -192,18 +192,18 @@
             display: flex;
             align-items: center;
             gap: 14px;
-            padding: 18px 20px;
+            padding: 16px 20px;
             border-bottom: 1px solid var(--color-border);
-            background: linear-gradient(110deg, var(--color-primary-soft), transparent 70%);
+            background: var(--color-surface-muted);
         }
         .lifecycle-asset-icon {
             display: grid;
             place-items: center;
-            flex: 0 0 46px;
-            height: 46px;
-            border: 1px solid color-mix(in srgb, var(--color-primary) 22%, var(--color-border));
-            border-radius: 12px;
-            color: var(--color-primary);
+            flex: 0 0 44px;
+            height: 44px;
+            border: 1px solid var(--color-border);
+            border-radius: 11px;
+            color: var(--color-icon-strong);
             background: var(--color-surface);
         }
         .lifecycle-asset-icon .icon { width: 22px; height: 22px; }
@@ -367,9 +367,10 @@
             place-items: center;
             width: 32px;
             height: 32px;
-            border-radius: 10px;
-            color: var(--tone, var(--color-primary));
-            background: var(--tone-soft, var(--color-primary-soft));
+            border: 1px solid var(--color-border);
+            border-radius: 9px;
+            color: var(--color-icon-strong);
+            background: var(--color-surface-muted);
             flex: none;
         }
         .lifecycle-dot .icon { width: 15px; height: 15px; }

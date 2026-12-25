@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Asset;
 use App\Models\Category;
-use App\Models\CompanySetting;
 use App\Models\Employee;
 use App\Models\Role;
 use App\Models\User;
@@ -116,24 +115,29 @@ class BusinessRuleFeedbackTest extends TestCase
         $this->assertSame(1, substr_count($response->getContent(), 'aria-label="Deactivate employee"'));
     }
 
-    public function test_support_is_available_on_about_when_a_contact_email_is_saved(): void
+    public function test_support_inbox_is_permanently_removed_from_public_and_admin_pages(): void
     {
         $this->get(route('login'))
             ->assertOk()
             ->assertSee('href="'.route('about').'"', false)
             ->assertDontSeeText('Contact support')
+            ->assertDontSeeText('Support inbox')
             ->assertDontSeeText('Privacy Policy')
             ->assertDontSeeText('Terms of Service');
 
-        $this->get(route('about'))->assertOk()->assertSeeText('A clearer view of your company assets.')->assertSeeText('Contact support');
-
-        CompanySetting::query()->create(['id' => 1, 'contact_email' => 'support@gmail.com']);
-
-        $this->get(route('login'))->assertOk()->assertDontSeeText('Contact support')->assertSeeText('Forgot password?');
-
         $this->get(route('about'))
             ->assertOk()
-            ->assertSee('href="'.route('support.index').'"', false);
+            ->assertSeeText('A clearer view of your company assets.')
+            ->assertDontSeeText('Contact support')
+            ->assertDontSeeText('Support inbox');
+
+        $this->get('/support')->assertNotFound();
+
+        $admin = $this->createUserWithRole(User::ROLE_ADMIN);
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertDontSeeText('Support inbox');
     }
 
     private function createUserWithRole(string $slug): User

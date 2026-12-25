@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\AssetRequest;
-use App\Models\SupportConversation;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -113,8 +112,8 @@ final class Navigation
             self::link('Asset history', 'history', 'operations.history'),
         ]);
         $adminReports = self::group('Reports', 'reports', [
-            self::link('Reports', 'reports', 'operations.analytics'),
-            self::link('Report records', 'file-text', 'operations.reports'),
+            self::link('Analytics', 'reports', 'operations.analytics'),
+            self::link('Reports', 'file-text', 'operations.reports'),
             self::link('Asset history', 'history', 'operations.history'),
         ]);
         // Phase 11: assignments, returns, transfers and requests are one page (tabs by role).
@@ -159,7 +158,6 @@ final class Navigation
                     self::link('Audit Logs', 'file-text', 'audit-logs'),
                     self::link('Settings', 'settings', 'admin.settings'),
                 ]),
-                self::link('Support inbox', 'inbox', 'support.index', ['active' => ['support.show'], 'badge' => 'openSupport']),
             ],
             User::ROLE_MANAGER => [
                 $dashboard('manager.dashboard'),
@@ -473,10 +471,6 @@ final class Navigation
 
         if ($wanted->contains('pendingRequests')) {
             $counts['pendingRequests'] = AssetRequest::query()->where('status', 'pending')->count();
-        }
-
-        if ($wanted->contains('openSupport')) {
-            $counts['openSupport'] = SupportConversation::query()->where('status', 'open')->count();
         }
 
         return $counts;

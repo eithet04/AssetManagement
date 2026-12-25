@@ -101,19 +101,27 @@
                     <td><span class="ui-cell-main">{{ $assignment->assignment_type === 'location' ? $assignment->location?->name : $formatName($assignment->employee) }}</span><span class="ui-cell-sub">{{ $assignment->source_action === 'TRANSFER' ? 'Transfer' : 'Initial' }} · {{ ucfirst($assignment->assignment_type ?? 'employee') }}</span></td>
                     <td class="ops-date"><span class="ui-cell-main">{{ $assignment->assigned_at?->format('M j, Y') }}</span><span class="ui-cell-sub">by {{ $assignment->assignedBy?->name ?? '—' }}</span></td>
                     <td>
-                        @if ($next = $assignment->nextAssignments->first())
-                            <x-badge tone="info">Transferred out</x-badge>
-                            <span class="ui-cell-sub">To {{ $next->employee ? $formatName($next->employee) : $next->location?->name }} · {{ $assignment->closed_at?->format('M j, Y') }}</span>
-                        @elseif ($assignment->closed_at)
-                            <x-badge tone="neutral">{{ $assignment->assetReturn ? 'Returned' : 'Closed' }}</x-badge>
-                            <span class="ui-cell-sub">{{ $assignment->closed_at->format('M j, Y') }}</span>
-                        @else
-                            <x-badge tone="primary">Active</x-badge>
-                        @endif
-                        @if ($assignment->source_action === 'TRANSFER')
-                            <span class="ui-cell-sub">From {{ $assignment->previousAssignment?->employee ? $formatName($assignment->previousAssignment->employee) : ($assignment->previousAssignment?->location?->name ?? 'Unassigned') }}</span>
-                            <span class="ui-cell-sub">{{ $assignment->transfer_reason }}</span>
-                        @endif
+                        <div class="ops-state-stack">
+                            <div class="ops-state-top">
+                                @if ($next = $assignment->nextAssignments->first())
+                                    <x-badge tone="info">Transferred out</x-badge>
+                                    <span class="ops-state-meta">To {{ $next->employee ? $formatName($next->employee) : $next->location?->name }} · {{ $assignment->closed_at?->format('M j, Y') }}</span>
+                                @elseif ($assignment->closed_at)
+                                    <x-badge tone="neutral">{{ $assignment->assetReturn ? 'Returned' : 'Closed' }}</x-badge>
+                                    <span class="ops-state-meta">{{ $assignment->closed_at->format('M j, Y') }}</span>
+                                @else
+                                    <x-badge tone="primary">Active</x-badge>
+                                @endif
+                            </div>
+                            @if ($assignment->source_action === 'TRANSFER')
+                                <div class="ops-state-note">
+                                    <span>From {{ $assignment->previousAssignment?->employee ? $formatName($assignment->previousAssignment->employee) : ($assignment->previousAssignment?->location?->name ?? 'Unassigned') }}</span>
+                                    @if (filled($assignment->transfer_reason))
+                                        <span>· {{ $assignment->transfer_reason }}</span>
+                                    @endif
+                                </div>
+                            @endif
+                        </div>
                     </td>
                     @if ($canAssignAssets)
                         <td class="ops-col-actions">

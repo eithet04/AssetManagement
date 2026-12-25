@@ -206,7 +206,9 @@ html[data-look='enterprise'] #user-filters > .ui-filters-actions {
    ========================================================================== */
 
 html[data-look='enterprise'] .settings-card {
-    max-width: 720px;
+    width: 100%;
+    max-width: 780px;
+    margin-inline: auto;
     border-radius: var(--radius-lg);
 }
 

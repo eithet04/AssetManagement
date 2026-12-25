@@ -18,7 +18,7 @@ class BusinessSnapshotSeeder extends Seeder
         'maintenance_records', 'maintenance_histories', 'asset_verification_sessions',
         'asset_verification_items', 'asset_disposals', 'asset_replacement_reviews',
         'consumable_items', 'consumable_transactions', 'asset_status_histories',
-        'asset_activities', 'audit_logs', 'support_conversations', 'support_messages',
+        'asset_activities', 'audit_logs',
         'notifications',
     ];
 

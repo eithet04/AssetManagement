@@ -31,15 +31,22 @@
     $chartMaximum = max(1, (int) $chartItems->max());
     $chartTotal = max(1, (int) $chartItems->sum());
 
-    $barPalette = ['#3b82f6', '#10b981', '#8b5cf6', '#f59e0b', '#ef4444', '#06b6d4'];
+    $barPalette = [
+        'var(--color-primary)',
+        'color-mix(in srgb, var(--color-ink) 74%, var(--color-surface))',
+        'color-mix(in srgb, var(--color-primary) 68%, var(--color-surface))',
+        'var(--color-muted)',
+        'var(--color-subtle)',
+        'var(--color-border-strong)',
+    ];
     $barColorFor = function (string $label, int $index) use ($barPalette): string {
         $lower = strtolower($label);
         return match (true) {
-            str_contains($lower, 'available'), str_contains($lower, 'good') => '#10b981',
-            str_contains($lower, 'assigned'), str_contains($lower, 'employee') => '#3b82f6',
-            str_contains($lower, 'maintenance'), str_contains($lower, 'fair') => '#f59e0b',
-            str_contains($lower, 'damaged') => '#ef4444',
-            str_contains($lower, 'disposed'), str_contains($lower, 'retired') => '#64748b',
+            str_contains($lower, 'available'), str_contains($lower, 'good') => 'var(--color-primary)',
+            str_contains($lower, 'assigned'), str_contains($lower, 'employee') => 'color-mix(in srgb, var(--color-ink) 78%, var(--color-surface))',
+            str_contains($lower, 'maintenance'), str_contains($lower, 'fair') => 'var(--color-muted)',
+            str_contains($lower, 'damaged') => 'var(--color-danger)',
+            str_contains($lower, 'disposed'), str_contains($lower, 'retired') => 'var(--color-subtle)',
             default => $barPalette[$index % count($barPalette)],
         };
     };

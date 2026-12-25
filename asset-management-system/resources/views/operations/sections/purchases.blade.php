@@ -76,7 +76,7 @@
             <th>Supplier</th>
             <th class="ui-col-num">Items</th>
             <th class="ui-col-num">Total ({{ $currencyCode }})</th>
-            <th>Intake progress</th>
+            <th>Registration progress</th>
             <th>Invoice</th>
             <th class="ui-col-actions">Actions</th>
         </tr>
@@ -90,7 +90,7 @@
             @php($voucherRemaining = max(0, $voucherUnits - $voucherAllocated))
             @php($voucherPercent = $voucherUnits > 0 ? min(100, (int) round(($voucherAllocated / $voucherUnits) * 100)) : 0)
             @php($voucherTone = $voucherRemaining === 0 ? 'success' : ($voucherAllocated === 0 ? 'neutral' : 'warning'))
-            @php($voucherStatusLabel = $voucherRemaining === 0 ? 'Fully Allocated' : ($voucherAllocated === 0 ? 'Pending Intake' : 'Partially Allocated'))
+            @php($voucherStatusLabel = $voucherRemaining === 0 ? 'All registered' : ($voucherAllocated === 0 ? 'Not registered' : 'Partially registered'))
             @php($paymentLabel = $master->payment_method ? ($paymentLabels[$master->payment_method] ?? ucfirst(str_replace('_', ' ', $master->payment_method))) : null)
             @php($voucherCode = $master->purchase_order_reference ?: 'PUR-'.str_pad((string) $master->id, 3, '0', STR_PAD_LEFT))
             <tr class="purchase-voucher-row">

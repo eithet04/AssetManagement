@@ -62,7 +62,7 @@
 .ui-btn-primary:hover { background: var(--color-primary-hover); }
 .ui-btn-secondary { border-color: var(--color-border-strong); color: var(--color-ink); background: var(--color-surface); }
 .ui-btn-secondary:hover { background: var(--color-surface-hover); }
-.ui-btn-danger { color: #fff; background: var(--color-danger); }
+.ui-btn-danger { color: var(--color-on-primary); background: var(--color-danger); }
 .ui-btn-danger:hover { background: color-mix(in srgb, var(--color-danger) 88%, #000); }
 .ui-btn-ghost { color: var(--color-muted); background: transparent; }
 .ui-btn-ghost:hover { color: var(--color-ink); background: var(--color-surface-hover); }
@@ -1461,25 +1461,15 @@ a.ui-stat:focus-visible {
     width: fit-content;
     align-self: flex-start;
     padding: 3px 10px;
-    border: 1px solid #a7d8bb;
-    background: #eaf7ef;
-    color: #176b3b;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 30%, var(--color-border));
+    background: var(--color-primary-soft);
+    color: var(--color-primary-ink);
     font-weight: 600;
 }
 
 .ui-badge[data-status="open"]::before {
-    background: #23864d;
+    background: var(--color-primary);
     box-shadow: none;
-}
-
-html[data-theme="dark"] .ui-badge[data-status="open"] {
-    border-color: #295f43;
-    background: #142e22;
-    color: #80d9a3;
-}
-
-html[data-theme="dark"] .ui-badge[data-status="open"]::before {
-    background: #63cd91;
 }
 
 /* Table */
@@ -2448,55 +2438,6 @@ textarea.ui-control { min-height: 88px; line-height: 1.5; }
     padding-top: 0;
 }
 
-.ui-feed .support-message-row {
-    display: block;
-}
-
-.support-message-link {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-4);
-    padding: var(--space-4);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    color: var(--color-ink);
-    text-decoration: none;
-    overflow-wrap: anywhere;
-}
-
-.support-message-link:hover,
-.support-message-link:focus-visible {
-    background: var(--color-primary-soft);
-    border-color: var(--color-primary);
-    box-shadow: inset 3px 0 var(--color-primary);
-}
-
-.support-inbox-toggle {
-    margin-bottom: var(--space-6);
-}
-
-.support-inbox-toggle > summary {
-    width: fit-content;
-    cursor: pointer;
-    list-style: none;
-}
-
-.support-inbox-toggle > summary::-webkit-details-marker {
-    display: none;
-}
-
-.support-inbox-toggle[open] > summary {
-    margin-bottom: var(--space-4);
-    border-color: var(--color-primary);
-    background: var(--color-primary-soft);
-}
-
-.support-message-link:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 3px;
-}
-
 .ui-feed li:last-child {
     padding-bottom: 0;
     border-bottom: 0;
@@ -2537,18 +2478,18 @@ textarea.ui-control { min-height: 88px; line-height: 1.5; }
 .ui-feed-marker {
     z-index: 1;
     display: grid;
-    width: 38px;
-    height: 38px;
+    width: 34px;
+    height: 34px;
     place-items: center;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
-    color: var(--tone);
-    background: var(--tone-soft);
+    color: var(--color-icon-strong);
+    background: var(--color-surface-muted);
 }
 
 .ui-feed-marker .icon {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
 }
 
 .ui-feed-entry {
@@ -3004,11 +2945,11 @@ textarea.ui-control { min-height: 88px; line-height: 1.5; }
     right: 0;
     bottom: calc(100% + 7px);
     padding: 5px 8px;
-    border: 1px solid rgb(148 163 184 / 24%);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
-    color: #f8fafc;
-    background: #0f172a;
-    box-shadow: 0 6px 16px rgb(15 23 42 / 28%);
+    color: var(--color-surface);
+    background: var(--color-ink);
+    box-shadow: var(--shadow-md);
     content: attr(aria-label);
     font-size: var(--text-xs);
     font-weight: 500;
@@ -3325,7 +3266,7 @@ textarea.ui-control { min-height: 88px; line-height: 1.5; }
     justify-content: space-between;
     gap: var(--space-6);
     padding: var(--space-6) var(--space-8);
-    background: radial-gradient(32rem 18rem at 100% 0%, color-mix(in srgb, var(--color-primary) 12%, transparent), transparent 65%);
+    background: var(--color-surface-muted);
 }
 
 .purchase-voucher-identity {
@@ -3832,11 +3773,11 @@ textarea.ui-control { min-height: 88px; line-height: 1.5; }
     right: 0;
     bottom: calc(100% + 7px);
     padding: 4px 8px;
-    border: 1px solid rgb(148 163 184 / 24%);
+    border: 1px solid var(--color-border-strong);
     border-radius: var(--radius-sm);
-    color: #f8fafc;
-    background: #0f172a;
-    box-shadow: 0 6px 16px rgb(15 23 42 / 28%);
+    color: var(--color-surface);
+    background: var(--color-ink);
+    box-shadow: var(--shadow-md);
     content: attr(aria-label);
     font-size: var(--text-xs);
     font-weight: 500;
@@ -4093,11 +4034,11 @@ dialog.ui-dialog:has(.user-modal-form) .ui-dialog-body > form > .ui-form-actions
     right: 0;
     bottom: calc(100% + 7px);
     padding: 5px 8px;
-    border: 1px solid rgb(148 163 184 / 24%);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
-    color: #f8fafc;
-    background: #0f172a;
-    box-shadow: 0 6px 16px rgb(15 23 42 / 28%);
+    color: var(--color-surface);
+    background: var(--color-ink);
+    box-shadow: var(--shadow-md);
     content: attr(aria-label);
     font-size: var(--text-xs);
     font-weight: 500;
@@ -4272,11 +4213,11 @@ dialog.ui-dialog:has(.user-modal-form) .ui-dialog-body > form > .ui-form-actions
     right: 0;
     bottom: calc(100% + 7px);
     padding: 5px 8px;
-    border: 1px solid rgb(148 163 184 / 24%);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
-    color: #f8fafc;
-    background: #0f172a;
-    box-shadow: 0 6px 16px rgb(15 23 42 / 28%);
+    color: var(--color-surface);
+    background: var(--color-ink);
+    box-shadow: var(--shadow-md);
     content: attr(aria-label);
     font-size: var(--text-xs);
     font-weight: 500;
@@ -4477,27 +4418,22 @@ dialog.ui-dialog:has(.user-modal-form) .ui-dialog-body > form > .ui-form-actions
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 9px 12px;
-    border: 1px solid color-mix(in srgb, var(--color-primary) 16%, var(--color-border));
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
-    background: linear-gradient(
-        135deg,
-        color-mix(in srgb, var(--color-primary-soft) 55%, var(--color-surface)) 0%,
-        var(--color-surface-muted) 100%
-    );
+    background: var(--color-surface-muted);
 }
 
 .asset-action-target-icon {
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     flex: none;
     border-radius: var(--radius-md);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
-    color: var(--color-primary-ink);
-    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+    color: var(--color-icon-strong);
 }
 
 .asset-action-target-icon .icon {

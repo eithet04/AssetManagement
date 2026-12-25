@@ -223,13 +223,13 @@
             font-variant-numeric: tabular-nums;
         }
         .stock-num-pill.is-success,
-        .stock-status-pill.is-healthy { background: #e2f4eb; color: #14633e; }
-        .stock-num-pill.is-info { background: #eff6ff; color: #1d4ed8; }
+        .stock-status-pill.is-healthy { background: var(--color-primary-soft); color: var(--color-primary-ink); border: 1px solid color-mix(in srgb, var(--color-primary) 22%, var(--color-border)); }
+        .stock-num-pill.is-info { background: var(--color-surface-muted); color: var(--color-ink); border: 1px solid var(--color-border); }
         .stock-num-pill.is-warning,
-        .stock-status-pill.is-low { background: #fff1d6; color: #8e5900; }
+        .stock-status-pill.is-low { background: var(--color-surface-muted); color: var(--color-ink); border: 1px solid var(--color-border-strong); }
         .stock-num-pill.is-danger,
-        .stock-status-pill.is-out { background: #fce5e5; color: #a52727; }
-        .stock-num-pill.is-neutral { background: #f1f5f9; color: #475569; }
+        .stock-status-pill.is-out { background: var(--color-danger-soft); color: var(--color-danger); border: 1px solid color-mix(in srgb, var(--color-danger) 28%, var(--color-border)); }
+        .stock-num-pill.is-neutral { background: var(--color-surface-muted); color: var(--color-muted); border: 1px solid var(--color-border); }
         .stock-status-pill {
             display: inline-flex;
             align-items: center;
@@ -238,6 +238,9 @@
             font-size: 0.75rem;
             font-weight: 650;
             white-space: nowrap;
+        }
+        @media (max-width: 760px) {
+            .stock-model-table .ui-table { min-width: 680px; }
         }
     </style>
 </x-layouts.app>

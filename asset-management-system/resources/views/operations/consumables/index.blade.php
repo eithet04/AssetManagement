@@ -566,25 +566,17 @@
             background: var(--color-primary-soft);
             color: var(--color-primary-ink);
         }
-        .consumables-icon-btn.is-in {
-            border-color: color-mix(in srgb, var(--color-success) 32%, var(--color-border));
-            background: var(--color-success-soft);
-            color: var(--color-success);
-        }
-        .consumables-icon-btn.is-in:hover:not(:disabled) {
-            border-color: var(--color-success);
-            background: color-mix(in srgb, var(--color-success) 18%, var(--color-surface));
-            color: var(--color-success);
-        }
+        .consumables-icon-btn.is-in,
         .consumables-icon-btn.is-out {
-            border-color: color-mix(in srgb, var(--color-warning) 32%, var(--color-border));
-            background: var(--color-warning-soft);
-            color: var(--color-warning);
+            border-color: var(--color-border);
+            background: var(--color-surface);
+            color: var(--color-icon);
         }
+        .consumables-icon-btn.is-in:hover:not(:disabled),
         .consumables-icon-btn.is-out:hover:not(:disabled) {
-            border-color: var(--color-warning);
-            background: color-mix(in srgb, var(--color-warning) 18%, var(--color-surface));
-            color: var(--color-warning);
+            border-color: var(--color-primary);
+            background: var(--color-primary-soft);
+            color: var(--color-primary-ink);
         }
         .consumables-icon-btn:disabled {
             opacity: 0.42;
@@ -599,8 +591,8 @@
             transform: translateX(-50%);
             padding: 4px 8px;
             border-radius: 6px;
-            background: #0f172a;
-            color: #ffffff;
+            background: var(--color-ink);
+            color: var(--color-surface);
             font-size: 11px;
             font-weight: 600;
             line-height: 1.2;
@@ -699,8 +691,8 @@
             height: 8px;
             border-radius: 999px;
         }
-        .consumables-legend .is-in::before { background: #17875c; }
-        .consumables-legend .is-out::before { background: #d48a2c; }
+        .consumables-legend .is-in::before { background: var(--color-primary); }
+        .consumables-legend .is-out::before { background: var(--color-muted); }
         .consumables-bar,
         .consumables-month {
             display: grid;
@@ -713,13 +705,13 @@
         .consumables-bar > div {
             height: 8px;
             border-radius: 999px;
-            background: #e5eaf3;
+            background: var(--color-surface-muted);
             overflow: hidden;
         }
-        .consumables-bar i { display: block; height: 100%; border-radius: inherit; background: #4569db; }
-        .consumables-bar .consumables-bar-healthy { background: #16835a; }
-        .consumables-bar .consumables-bar-low { background: #d78a19; }
-        .consumables-bar .consumables-bar-out { background: #c84a4a; }
+        .consumables-bar i { display: block; height: 100%; border-radius: inherit; background: var(--color-primary); }
+        .consumables-bar .consumables-bar-healthy { background: var(--color-primary); }
+        .consumables-bar .consumables-bar-low { background: var(--color-muted); }
+        .consumables-bar .consumables-bar-out { background: var(--color-danger); }
         .consumables-bar b,
         .consumables-month b {
             text-align: right;
@@ -728,8 +720,8 @@
         }
         .consumables-month { grid-template-columns: 74px 1fr 96px; }
         .consumables-month-bars { display: grid; gap: 3px; }
-        .consumables-month-bars i { height: 6px; border-radius: 999px; background: #17875c; }
-        .consumables-month-bars i:last-child { background: #d48a2c; }
+        .consumables-month-bars i { height: 6px; border-radius: 999px; background: var(--color-primary); }
+        .consumables-month-bars i:last-child { background: var(--color-muted); }
 
         /* Recent transactions */
         .consumables-recent {
@@ -767,13 +759,19 @@
             place-items: center;
             width: 36px;
             height: 36px;
+            border: 1px solid var(--color-border);
             border-radius: 10px;
-            font-size: 1.15rem;
+            color: var(--color-icon-strong);
+            background: var(--color-surface-muted);
+            font-size: 1.05rem;
             font-weight: 700;
         }
-        .consumables-activity-icon-in { color: #16805a; background: #e4f5ed; }
-        .consumables-activity-icon-out { color: #c56c22; background: #fff0df; }
-        .consumables-activity-icon-adjustment { color: #4266cb; background: #eaf0ff; }
+        .consumables-activity-icon-in,
+        .consumables-activity-icon-out,
+        .consumables-activity-icon-adjustment {
+            color: var(--color-icon-strong);
+            background: var(--color-surface-muted);
+        }
         .consumables-activity-main,
         .consumables-activity-date,
         .consumables-activity-amount { display: grid; gap: 3px; min-width: 0; }
@@ -801,9 +799,9 @@
             font-weight: 750;
             font-variant-numeric: tabular-nums;
         }
-        .consumables-activity-change-in { color: #137047; background: #e4f5ed; }
-        .consumables-activity-change-out { color: #a75314; background: #fff0df; }
-        .consumables-activity-change-adjustment { color: #365cba; background: #eaf0ff; }
+        .consumables-activity-change-in { color: var(--color-primary-ink); background: var(--color-primary-soft); }
+        .consumables-activity-change-out { color: var(--color-ink); background: var(--color-surface-muted); border: 1px solid var(--color-border); }
+        .consumables-activity-change-adjustment { color: var(--color-muted); background: var(--color-surface-muted); border: 1px solid var(--color-border); }
         .consumables-activity-empty {
             display: grid;
             justify-items: center;
@@ -811,20 +809,20 @@
             padding: 32px 20px;
             text-align: center;
         }
-        .consumables-activity-empty > span { font-size: 1.4rem; color: var(--color-primary); }
+        .consumables-activity-empty > span { font-size: 1.4rem; color: var(--color-icon); }
         .consumables-preview {
             padding: 10px 13px;
-            border: 1px solid #b7e4cf;
+            border: 1px solid color-mix(in srgb, var(--color-primary) 28%, var(--color-border));
             border-radius: 10px;
-            background: #edf8f3;
-            color: #11684a;
+            background: var(--color-primary-soft);
+            color: var(--color-primary-ink);
             font-weight: 650;
             font-size: 0.83rem;
         }
         .consumables-preview.is-error {
-            border-color: #f5c2bc;
-            background: #fff1ef;
-            color: #a43628;
+            border-color: color-mix(in srgb, var(--color-danger) 30%, var(--color-border));
+            background: var(--color-danger-soft);
+            color: var(--color-danger);
         }
 
         /* Consumable modal forms (Stock in, Give out, Adjust stock, Add/Edit item) */
@@ -880,21 +878,15 @@
             align-items: center;
             gap: 12px;
             padding: 10px 13px;
-            border: 1px solid color-mix(in srgb, var(--color-primary) 16%, var(--color-border));
+            border: 1px solid var(--color-border);
             border-radius: var(--radius-md);
-            background: linear-gradient(
-                135deg,
-                color-mix(in srgb, var(--color-primary-soft) 55%, var(--color-surface)) 0%,
-                var(--color-surface-muted) 100%
-            );
+            background: var(--color-surface-muted);
         }
         .consumable-modal-banner.is-in {
-            border-color: color-mix(in srgb, #16835a 22%, var(--color-border));
-            background: linear-gradient(135deg, #ecfdf5 0%, var(--color-surface-muted) 100%);
+            border-left: 3px solid var(--color-primary);
         }
         .consumable-modal-banner.is-out {
-            border-color: color-mix(in srgb, #d97706 24%, var(--color-border));
-            background: linear-gradient(135deg, #fffbeb 0%, var(--color-surface-muted) 100%);
+            border-left: 3px solid var(--color-ink);
         }
         .consumable-modal-banner-icon {
             display: grid;
@@ -905,10 +897,12 @@
             border-radius: var(--radius-md);
             background: var(--color-surface);
             border: 1px solid var(--color-border);
-            color: var(--color-primary-ink);
+            color: var(--color-icon-strong);
         }
-        .consumable-modal-banner.is-in .consumable-modal-banner-icon { color: #047857; }
-        .consumable-modal-banner.is-out .consumable-modal-banner-icon { color: #b45309; }
+        .consumable-modal-banner.is-in .consumable-modal-banner-icon,
+        .consumable-modal-banner.is-out .consumable-modal-banner-icon {
+            color: var(--color-icon-strong);
+        }
         .consumable-modal-banner-icon .icon { width: 17px; height: 17px; }
         .consumable-modal-banner-meta {
             display: grid;

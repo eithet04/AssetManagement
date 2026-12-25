@@ -255,9 +255,10 @@
         place-items: center;
         width: 26px;
         height: 26px;
+        border: 1px solid var(--color-border);
         border-radius: 999px;
-        background: #ecfdf5;
-        color: #047857;
+        background: var(--color-surface-muted);
+        color: var(--color-icon-strong);
         flex: none;
     }
     .maint-pending-empty-icon .icon { width: 15px; height: 15px; }
@@ -289,8 +290,9 @@
         font-variant-numeric: tabular-nums;
     }
     .maint-count-pill.is-warning {
-        background: #fff1d6;
-        color: #8e5900;
+        background: var(--color-surface-muted);
+        color: var(--color-ink);
+        border: 1px solid var(--color-border-strong);
     }
     .maint-table {
         border-radius: 14px;

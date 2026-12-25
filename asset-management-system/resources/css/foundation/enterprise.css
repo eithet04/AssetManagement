@@ -1,57 +1,46 @@
 /*
- * Axora Enterprise SaaS Theme (Step 1 — Foundation, Shell & Core Components).
+ * Axora Editorial Enterprise Theme — 3-Color Monochrome Icons, Crisp Surfaces.
  *
- * Clean, high-contrast Linear / Stripe aesthetic with Royal Blue / Indigo accents,
- * crisp 1px borders, layered elevation shadows, and refined micro-interactions.
  * Active on all signed-in pages via <html data-look="enterprise">.
+ * Zero pure #ffffff, zero purple/indigo gradients, 100% monochrome icons.
  */
 
 html[data-look='enterprise'] .app-body {
-    background:
-        radial-gradient(64rem 24rem at 50% -12rem, rgb(51 92 255 / 0.055), transparent 70%),
-        var(--color-canvas);
-    background-attachment: fixed;
+    background: var(--color-canvas);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-}
-
-html[data-look='enterprise'][data-theme='dark'] .app-body {
-    background:
-        radial-gradient(64rem 26rem at 50% -12rem, rgb(91 124 255 / 0.11), transparent 70%),
-        var(--color-canvas);
+    transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 /* ==========================================================================
-   Sidebar — Crisp executive navigation rail
+   Sidebar — Calm, structured navigation rail
    ========================================================================== */
 
 html[data-look='enterprise'] .app-sidebar {
     background: var(--color-sidebar);
     border-right: 1px solid var(--color-sidebar-border);
-    box-shadow: 1px 0 0 rgb(15 23 42 / 0.02);
 }
 
 html[data-look='enterprise'] .app-sidebar-head {
     padding: 0 var(--space-4) 0 var(--space-5);
-    border-bottom: 1px solid color-mix(in srgb, var(--color-sidebar-border) 75%, transparent);
+    border-bottom: 1px solid var(--color-sidebar-border);
 }
 
 html[data-look='enterprise'] .app-brand {
-    gap: 11px;
+    gap: 10px;
 }
 
 html[data-look='enterprise'] .app-brand-mark {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, #4b70ff 0%, #2744c4 100%);
-    box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.28),
-        0 2px 8px rgb(51 92 255 / 0.32);
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    color: var(--color-on-primary);
+    background: var(--color-primary);
+    box-shadow: var(--shadow-sm);
 }
 
 html[data-look='enterprise'] .app-brand-name {
-    font-size: 1.0625rem;
+    font-size: 1.05rem;
     font-weight: 700;
     letter-spacing: -0.025em;
     color: var(--color-sidebar-ink-strong);
@@ -62,24 +51,25 @@ html[data-look='enterprise'] .app-nav {
 }
 
 html[data-look='enterprise'] .app-nav ul {
-    gap: 3px;
+    gap: 2px;
 }
 
 html[data-look='enterprise'] .app-nav-link {
-    min-height: 38px;
-    padding: 0 12px;
-    border-radius: 10px;
-    font-size: 0.875rem;
+    min-height: 36px;
+    padding: 0 11px;
+    border-radius: 9px;
+    font-size: 0.85625rem;
     font-weight: 500;
     color: var(--color-sidebar-ink);
-    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
 html[data-look='enterprise'] .app-nav-link .icon {
-    width: 17px;
-    height: 17px;
-    opacity: 0.82;
-    transition: color 0.15s ease, opacity 0.15s ease;
+    width: 16px;
+    height: 16px;
+    color: var(--color-sidebar-ink);
+    opacity: 0.85;
+    transition: color 0.16s ease, opacity 0.16s ease;
 }
 
 html[data-look='enterprise'] .app-nav-link:hover {
@@ -88,6 +78,7 @@ html[data-look='enterprise'] .app-nav-link:hover {
 }
 
 html[data-look='enterprise'] .app-nav-link:hover .icon {
+    color: var(--color-sidebar-ink-strong);
     opacity: 1;
 }
 
@@ -95,20 +86,21 @@ html[data-look='enterprise'] .app-nav-link.is-active {
     color: var(--color-primary-ink);
     background: var(--color-sidebar-active);
     font-weight: 600;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 16%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 22%, transparent);
 }
 
 html[data-look='enterprise'] .app-nav-link.is-active::before {
-    top: 9px;
-    bottom: 9px;
+    top: 8px;
+    bottom: 8px;
     left: 0;
     width: 3px;
     border-radius: 0 3px 3px 0;
-    background: var(--color-primary);
+    background: var(--color-sidebar-accent);
 }
 
-html[data-look='enterprise'] .app-nav-link.is-active .icon {
-    color: var(--color-primary);
+html[data-look='enterprise'] .app-nav-link.is-active .icon,
+html[data-look='enterprise'] .app-nav-summary.has-active .icon {
+    color: var(--color-sidebar-ink-strong);
     opacity: 1;
 }
 
@@ -117,50 +109,45 @@ html[data-look='enterprise'] .app-nav-summary.has-active {
     font-weight: 600;
 }
 
-html[data-look='enterprise'] .app-nav-summary.has-active .icon {
-    color: var(--color-primary);
-    opacity: 1;
-}
-
 html[data-look='enterprise'] .app-nav-sublist {
-    margin: 4px 0 var(--space-2) !important;
-    padding-left: 30px !important;
+    margin: 3px 0 var(--space-2) !important;
+    padding-left: 28px !important;
 }
 
 html[data-look='enterprise'] .app-nav-sublist::before {
-    left: 19px;
+    left: 18px;
     background: var(--color-border);
 }
 
 html[data-look='enterprise'] .app-nav-sublink {
-    min-height: 34px;
+    min-height: 33px;
     font-size: 0.8125rem;
 }
 
 html[data-look='enterprise'] .app-nav-sublink.is-active::before {
-    left: -11px;
-    top: 7px;
-    bottom: 7px;
+    left: -10px;
+    top: 6px;
+    bottom: 6px;
 }
 
 html[data-look='enterprise'] .app-nav-badge {
     min-width: 20px;
     padding: 0 6px;
+    color: var(--color-on-primary);
     background: var(--color-primary);
     font-size: 0.6875rem;
     font-weight: 700;
-    box-shadow: 0 1px 3px rgb(51 92 255 / 0.28);
 }
 
 /* ==========================================================================
-   Topbar — Sleek frosted header with command-style search & profile pill
+   Topbar — Crisp header with search & profile menu
    ========================================================================== */
 
 html[data-look='enterprise'] .app-topbar {
-    background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+    background: color-mix(in srgb, var(--color-surface) 92%, transparent);
     border-bottom: 1px solid var(--color-border);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
     padding: 0 var(--space-6);
 }
 
@@ -176,35 +163,34 @@ html[data-look='enterprise'] .app-breadcrumb strong {
 }
 
 html[data-look='enterprise'] .app-search {
-    width: min(380px, 100%);
+    width: min(360px, 100%);
 }
 
 html[data-look='enterprise'] .app-search input {
-    height: 38px;
-    padding: 0 14px 0 38px;
+    height: 36px;
+    padding: 0 14px 0 36px;
     border: 1px solid var(--color-border);
-    border-radius: 10px;
-    background: var(--color-surface-muted);
-    box-shadow: inset 0 1px 2px rgb(15 23 42 / 0.03);
-    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    border-radius: 9px;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 html[data-look='enterprise'] .app-search input:hover {
     border-color: var(--color-border-strong);
-    background: var(--color-surface);
 }
 
 html[data-look='enterprise'] .app-search input:focus {
     border-color: var(--color-primary);
     background: var(--color-surface);
-    box-shadow: var(--focus-ring), var(--shadow-sm);
+    box-shadow: var(--focus-ring);
 }
 
 html[data-look='enterprise'] .app-icon-button {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     border: 1px solid transparent;
-    border-radius: 10px;
+    border-radius: 9px;
     color: var(--color-muted);
 }
 
@@ -215,18 +201,17 @@ html[data-look='enterprise'] .app-icon-button:hover {
 }
 
 html[data-look='enterprise'] .app-avatar {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
     border-radius: 999px;
-    color: #ffffff;
-    background: linear-gradient(135deg, #4b70ff 0%, #2744c4 100%);
-    font-size: 0.8125rem;
+    color: var(--color-on-primary);
+    background: var(--color-primary);
+    font-size: 0.8rem;
     font-weight: 700;
-    box-shadow: 0 2px 6px rgb(51 92 255 / 0.25);
 }
 
 html[data-look='enterprise'] .app-user-button {
-    padding: 4px 10px 4px 4px;
+    padding: 3px 10px 3px 3px;
     border: 1px solid transparent;
     border-radius: 999px;
     transition: background-color 0.15s ease, border-color 0.15s ease;
@@ -241,6 +226,7 @@ html[data-look='enterprise'] .app-user-menu[open] > .app-user-button {
 html[data-look='enterprise'] .app-user-panel {
     border-radius: var(--radius-lg);
     border-color: var(--color-border);
+    background: var(--color-surface);
     box-shadow: var(--shadow-lg);
     padding: 6px;
 }
@@ -251,12 +237,12 @@ html[data-look='enterprise'] .app-user-item {
 }
 
 /* ==========================================================================
-   Page Header & Compact Executive Rhythm
+   Page Header & Balanced Rhythm
    ========================================================================== */
 
 html[data-look='enterprise'] .ui-page {
     gap: 14px;
-    padding: 18px 22px 32px;
+    padding: 18px 24px 32px;
 }
 
 html[data-look='enterprise'] .ui-page-header {
@@ -266,20 +252,20 @@ html[data-look='enterprise'] .ui-page-header {
 }
 
 html[data-look='enterprise'] .ui-page-title {
-    font-size: clamp(1.3rem, 1.65vw, 1.5rem);
+    font-size: clamp(1.25rem, 1.6vw, 1.45rem);
     font-weight: 700;
     letter-spacing: -0.025em;
     color: var(--color-ink);
 }
 
 html[data-look='enterprise'] .ui-page-description {
-    margin-top: 3px;
-    font-size: 0.84375rem;
+    margin-top: 2px;
+    font-size: 0.84rem;
     color: var(--color-muted);
 }
 
 /* ==========================================================================
-   Buttons — Tactile, crisp depth
+   Buttons — Crisp solid editorial controls (no glossy gradients)
    ========================================================================== */
 
 html[data-look='enterprise'] .ui-btn {
@@ -289,7 +275,7 @@ html[data-look='enterprise'] .ui-btn {
     font-size: 0.8375rem;
     font-weight: 600;
     letter-spacing: -0.005em;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
 }
 
 html[data-look='enterprise'] .ui-btn-sm {
@@ -300,21 +286,16 @@ html[data-look='enterprise'] .ui-btn-sm {
 }
 
 html[data-look='enterprise'] .ui-btn-primary {
-    border: 1px solid #2849d6;
-    color: #ffffff;
-    background: linear-gradient(180deg, #4368ff 0%, #2c50e6 100%);
-    box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.22),
-        0 1px 2px rgb(37 71 217 / 0.28),
-        0 3px 10px rgb(51 92 255 / 0.18);
+    border: 1px solid var(--color-primary);
+    color: var(--color-on-primary);
+    background: var(--color-primary);
+    box-shadow: var(--shadow-sm);
 }
 
 html[data-look='enterprise'] .ui-btn-primary:hover:not(:disabled) {
-    background: linear-gradient(180deg, #355bf7 0%, #2244d4 100%);
-    box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.24),
-        0 2px 4px rgb(37 71 217 / 0.32),
-        0 6px 16px rgb(51 92 255 / 0.24);
+    border-color: var(--color-primary-hover);
+    background: var(--color-primary-hover);
+    box-shadow: var(--shadow-md);
 }
 
 html[data-look='enterprise'] .ui-btn-secondary {
@@ -325,36 +306,83 @@ html[data-look='enterprise'] .ui-btn-secondary {
 }
 
 html[data-look='enterprise'] .ui-btn-secondary:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--color-primary) 35%, var(--color-border-strong));
+    border-color: var(--color-ink);
     background: var(--color-surface-hover);
 }
 
 html[data-look='enterprise'] .ui-btn-danger {
-    border: 1px solid #b91c1c;
-    color: #ffffff;
-    background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
-    box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.2),
-        0 2px 6px rgb(220 38 38 / 0.24);
+    border: 1px solid var(--color-danger);
+    color: var(--color-on-primary);
+    background: var(--color-danger);
+    box-shadow: var(--shadow-sm);
 }
 
 html[data-look='enterprise'] .ui-btn-danger:hover:not(:disabled) {
-    background: linear-gradient(180deg, #dc2626 0%, #b91c1c 100%);
+    background: color-mix(in srgb, var(--color-danger) 88%, var(--color-ink));
 }
 
+/* Unified Monochrome Icon Button (all tables & toolbars — strictly monochrome) */
 html[data-look='enterprise'] .ui-icon-btn,
-html[data-look='enterprise'] .users-table .users-action-icon {
+html[data-look='enterprise'] .users-table .users-action-icon,
+html[data-look='enterprise'] .consumables-icon-btn,
+html[data-look='enterprise'] .asset-register-table .asset-action-icon,
+html[data-look='enterprise'] .purchase-vouchers-table .purchase-action-icon,
+html[data-look='enterprise'] .purchase-voucher-items-table .purchase-action-icon {
     width: 32px;
     min-width: 32px;
     height: 32px;
+    padding: 0;
+    border: 1px solid var(--color-border);
     border-radius: 8px;
+    color: var(--color-icon);
+    background: var(--color-surface);
+    box-shadow: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+html[data-look='enterprise'] .ui-icon-btn .icon,
+html[data-look='enterprise'] .consumables-icon-btn .icon {
+    width: 15px;
+    height: 15px;
+}
+
+html[data-look='enterprise'] .ui-icon-btn:hover:not(:disabled),
+html[data-look='enterprise'] .consumables-icon-btn:hover:not(:disabled) {
+    border-color: var(--color-border-strong);
+    color: var(--color-icon-strong);
+    background: var(--color-surface-hover);
+}
+
+/* Override all legacy colored action icon modifiers to stay 100% monochrome */
+html[data-look='enterprise'] .ui-icon-btn.is-danger,
+html[data-look='enterprise'] .ui-icon-btn.is-success,
+html[data-look='enterprise'] .ui-icon-btn.is-warning,
+html[data-look='enterprise'] .ui-icon-btn.is-primary,
+html[data-look='enterprise'] .consumables-icon-btn.is-in,
+html[data-look='enterprise'] .consumables-icon-btn.is-out {
     border-color: var(--color-border);
     background: var(--color-surface);
-    box-shadow: 0 1px 1px rgb(15 23 42 / 0.03);
+    color: var(--color-icon);
+}
+
+html[data-look='enterprise'] .ui-icon-btn.is-danger:hover:not(:disabled) {
+    border-color: var(--color-danger);
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+}
+
+html[data-look='enterprise'] .ui-icon-btn.is-success:hover:not(:disabled),
+html[data-look='enterprise'] .ui-icon-btn.is-warning:hover:not(:disabled),
+html[data-look='enterprise'] .ui-icon-btn.is-primary:hover:not(:disabled),
+html[data-look='enterprise'] .consumables-icon-btn.is-in:hover:not(:disabled),
+html[data-look='enterprise'] .consumables-icon-btn.is-out:hover:not(:disabled) {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+    color: var(--color-primary-ink);
 }
 
 /* ==========================================================================
-   Cards & KPI Stat Tiles
+   Cards & KPI Stat Tiles (100% Monochrome Icons)
    ========================================================================== */
 
 html[data-look='enterprise'] .ui-card {
@@ -368,7 +396,7 @@ html[data-look='enterprise'] .ui-stat {
     position: relative;
     overflow: hidden;
     gap: 8px;
-    padding: 18px 20px;
+    padding: 16px 18px;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     background: var(--color-surface);
@@ -376,24 +404,10 @@ html[data-look='enterprise'] .ui-stat {
     transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
-html[data-look='enterprise'] .ui-stat::before {
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 3px;
-    background: color-mix(in srgb, var(--tone, var(--color-primary)) 75%, transparent);
-    opacity: 0;
-    transition: opacity 0.18s ease;
-    content: '';
-}
-
 html[data-look='enterprise'] a.ui-stat:hover {
-    border-color: color-mix(in srgb, var(--tone, var(--color-primary)) 32%, var(--color-border));
+    border-color: var(--color-primary);
     box-shadow: var(--shadow-md);
     transform: translateY(-2px);
-}
-
-html[data-look='enterprise'] a.ui-stat:hover::before {
-    opacity: 1;
 }
 
 html[data-look='enterprise'] .ui-stat-label {
@@ -402,22 +416,40 @@ html[data-look='enterprise'] .ui-stat-label {
     color: var(--color-muted);
 }
 
+/* Monochrome icon containers globally */
+html[data-look='enterprise'] .ui-stat-icon,
+html[data-look='enterprise'] .ui-asset-icon,
+html[data-look='enterprise'] .dash-kpi-icon,
+html[data-look='enterprise'] .dash-quick-icon,
+html[data-look='enterprise'] .analytics-kpi-icon,
+html[data-look='enterprise'] .pending-reg-icon,
+html[data-look='enterprise'] .purchase-drafts-icon,
+html[data-look='enterprise'] .purchase-entry-section-icon,
+html[data-look='enterprise'] .settings-section-icon,
+html[data-look='enterprise'] .account-panel-icon,
+html[data-look='enterprise'] .asset-action-target-icon,
+html[data-look='enterprise'] .lifecycle-asset-icon,
+html[data-look='enterprise'] .consumable-modal-banner-icon,
+html[data-look='enterprise'] .rbac-mod-icon,
+html[data-look='enterprise'] .rbac-review-icon {
+    border: 1px solid var(--color-border);
+    color: var(--color-icon-strong) !important;
+    background: var(--color-icon-bg) !important;
+}
+
 html[data-look='enterprise'] .ui-stat-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    border: 1px solid color-mix(in srgb, var(--tone) 16%, transparent);
-    color: var(--tone);
-    background: var(--tone-soft);
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
 }
 
 html[data-look='enterprise'] .ui-stat-icon .icon {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
 }
 
 html[data-look='enterprise'] .ui-stat-value {
-    font-size: 1.75rem;
+    font-size: 1.65rem;
     font-weight: 700;
     line-height: 1.15;
     letter-spacing: -0.03em;
@@ -430,7 +462,7 @@ html[data-look='enterprise'] .ui-stat-hint {
 }
 
 /* ==========================================================================
-   Tables — Clean enterprise data grids
+   Tables — Clean editorial data grids
    ========================================================================== */
 
 html[data-look='enterprise'] .ui-table-card {
@@ -441,16 +473,16 @@ html[data-look='enterprise'] .ui-table-card {
 }
 
 html[data-look='enterprise'] .ui-table-toolbar {
-    padding: 11px 14px;
+    padding: 12px 16px;
     background: var(--color-surface);
     border-bottom: 1px solid var(--color-border);
 }
 
 html[data-look='enterprise'] .ui-table th {
-    padding: 9px 14px;
+    padding: 10px 14px;
     background: var(--color-surface-muted);
     border-bottom: 1px solid var(--color-border);
-    color: var(--color-subtle);
+    color: var(--color-muted);
     font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.055em;
@@ -458,38 +490,34 @@ html[data-look='enterprise'] .ui-table th {
 }
 
 html[data-look='enterprise'] .ui-table td {
-    padding: 10px 14px;
-    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 78%, transparent);
+    padding: 11px 14px;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
     font-size: 0.85625rem;
     color: var(--color-ink);
 }
 
 html[data-look='enterprise'] .ui-table tbody tr:hover td {
-    background: color-mix(in srgb, var(--color-primary-soft) 40%, var(--color-surface));
-}
-
-html[data-look='enterprise'][data-theme='dark'] .ui-table tbody tr:hover td {
     background: var(--color-surface-hover);
 }
 
 html[data-look='enterprise'] .ui-table-footer {
-    padding: 10px 14px;
+    padding: 10px 16px;
     background: var(--color-surface-muted);
     border-top: 1px solid var(--color-border);
 }
 
 /* ==========================================================================
-   Status Badges — Crisp ringed pills
+   Status Badges — Calm 3-Color Typographic Pills
    ========================================================================== */
 
 html[data-look='enterprise'] .ui-badge {
     gap: 5px;
     padding: 2px 9px;
-    border: 1px solid color-mix(in srgb, var(--tone) 20%, transparent);
+    border: 1px solid color-mix(in srgb, var(--tone) 24%, var(--color-border));
     border-radius: 999px;
     font-size: 0.74rem;
     font-weight: 600;
-    line-height: 1.2;
+    line-height: 1.25;
 }
 
 html[data-look='enterprise'] .ui-badge::before {
@@ -527,7 +555,7 @@ html[data-look='enterprise'] .ui-char-count {
 }
 
 html[data-look='enterprise'] .ui-char-count.is-near-limit {
-    color: var(--color-warning);
+    color: var(--color-ink);
 }
 
 html[data-look='enterprise'] .ui-char-count.is-at-limit {
@@ -551,7 +579,7 @@ html[data-look='enterprise'] .ui-control {
     border: 1px solid var(--color-border-strong);
     border-radius: 9px;
     background: var(--color-surface);
-    box-shadow: 0 1px 1px rgb(15 23 42 / 0.025);
+    color: var(--color-ink);
     font-size: 0.85625rem;
     transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
@@ -581,7 +609,7 @@ html[data-look='enterprise'] .ui-filters.is-live .ui-filters-actions:not(:has(a,
 }
 
 html[data-look='enterprise'] .ui-control:hover:not(:disabled):not(:focus) {
-    border-color: color-mix(in srgb, var(--color-muted) 55%, var(--color-border-strong));
+    border-color: var(--color-muted);
 }
 
 html[data-look='enterprise'] .ui-control:focus {
@@ -590,14 +618,13 @@ html[data-look='enterprise'] .ui-control:focus {
 }
 
 html[data-look='enterprise'] .ui-searchable-select {
-    border-radius: 10px;
+    border-radius: 9px;
     border: 1px solid var(--color-border-strong);
     background: var(--color-surface);
-    box-shadow: 0 1px 1px rgb(15 23 42 / 0.025);
 }
 
 html[data-look='enterprise'] .ui-searchable-select:hover {
-    border-color: color-mix(in srgb, var(--color-muted) 55%, var(--color-border-strong));
+    border-color: var(--color-muted);
 }
 
 html[data-look='enterprise'] .ui-searchable-select:focus-within {
@@ -609,7 +636,7 @@ html[data-look='enterprise'] .ui-searchable-select .ui-select-search,
 html[data-look='enterprise'] .ui-searchable-select .ui-select-search:hover,
 html[data-look='enterprise'] .ui-searchable-select .ui-select-search:focus {
     border: 0;
-    border-radius: 9px 0 0 9px;
+    border-radius: 8px 0 0 8px;
     background: transparent;
     box-shadow: none;
     outline: none;
@@ -620,7 +647,7 @@ html[data-look='enterprise'] .ui-searchable-select .ui-searchable-select-toggle:
 html[data-look='enterprise'] .ui-searchable-select .ui-searchable-select-toggle:focus {
     border: 0;
     border-left: 1px solid var(--color-border);
-    border-radius: 0 9px 9px 0;
+    border-radius: 0 8px 8px 0;
     background: transparent;
     box-shadow: none;
     height: 100%;
@@ -641,16 +668,20 @@ html[data-look='enterprise'] .ui-field.is-open .ui-searchable-select .ui-searcha
 
 html[data-look='enterprise'] .ui-alert {
     border-radius: 12px;
-    border-width: 1px;
-    border-left: 4px solid var(--tone);
+    border: 1px solid var(--color-border);
+    border-left: 3px solid var(--tone);
     padding: 12px 16px;
     box-shadow: var(--shadow-sm);
+}
+
+html[data-look='enterprise'] .ui-alert .icon {
+    color: var(--color-icon-strong);
 }
 
 html[data-look='enterprise'] .ui-tabs {
     padding: 4px;
     border: 1px solid var(--color-border);
-    border-radius: 12px;
+    border-radius: 11px;
     background: var(--color-surface-muted);
     gap: 4px;
 }
@@ -659,7 +690,7 @@ html[data-look='enterprise'] .ui-tabs a,
 html[data-look='enterprise'] .ui-tabs button {
     border-radius: 8px;
     font-weight: 500;
-    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
 html[data-look='enterprise'] .ui-tabs a.is-active,
@@ -687,8 +718,9 @@ html[data-look='enterprise'] .ui-tab[aria-selected='true'] {
 }
 
 html[data-look='enterprise'] .ui-tab::after {
-    height: 2.5px;
+    height: 2px;
     border-radius: 999px;
+    background: var(--color-primary);
 }
 
 html[data-look='enterprise'] .ui-dialog {
@@ -700,29 +732,29 @@ html[data-look='enterprise'] .ui-dialog {
 
 html[data-look='enterprise'] .ui-dialog::backdrop {
     background: var(--overlay);
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
 }
 
 html[data-look='enterprise'] .ui-dialog-head {
-    padding: 20px 22px 14px 24px;
+    padding: 18px 20px 14px 22px;
     border-bottom: 1px solid var(--color-border);
 }
 
 html[data-look='enterprise'] .ui-dialog-title {
-    font-size: 1.0625rem;
+    font-size: 1.05rem;
     font-weight: 700;
     letter-spacing: -0.015em;
 }
 
 html[data-look='enterprise'] .ui-dialog-foot {
-    padding: 14px 24px;
+    padding: 13px 22px;
     background: var(--color-surface-muted);
     border-top: 1px solid var(--color-border);
 }
 
 /* ==========================================================================
-   Responsive refinements
+   Responsive Mobile & Tablet Refinements
    ========================================================================== */
 
 @media (max-width: 960px) {
@@ -731,6 +763,40 @@ html[data-look='enterprise'] .ui-dialog-foot {
     }
 
     html[data-look='enterprise'] .ui-page {
-        padding: var(--space-4) var(--space-4) var(--space-8);
+        padding: 14px 14px 28px;
+        gap: 12px;
+    }
+}
+
+@media (max-width: 640px) {
+    html[data-look='enterprise'] .ui-page-header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    html[data-look='enterprise'] .ui-page-actions {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    html[data-look='enterprise'] .ui-filters .ui-field,
+    html[data-look='enterprise'] .ui-filters > .ui-field:first-child,
+    html[data-look='enterprise'] .ui-filters .ui-field-wide {
+        flex: 1 1 100%;
+        max-width: none;
+        min-width: 0;
+    }
+
+    html[data-look='enterprise'] .ui-table th,
+    html[data-look='enterprise'] .ui-table td {
+        padding: 9px 11px;
+        font-size: 0.8125rem;
+    }
+
+    html[data-look='enterprise'] .ui-dialog {
+        width: calc(100vw - 20px) !important;
+        max-height: 92dvh;
+        border-radius: 14px;
     }
 }

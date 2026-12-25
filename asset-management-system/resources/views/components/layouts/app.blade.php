@@ -9,6 +9,8 @@
     $role = $user->role?->slug;
     $searchUrl = match ($role) {
         \App\Models\User::ROLE_ADMIN, \App\Models\User::ROLE_ASSET_CONTROLLER => route('operations.assets'),
+        \App\Models\User::ROLE_MANAGEMENT_VIEWER => route('viewer.assets'),
+        \App\Models\User::ROLE_MANAGER => route('operations.status'),
         default => null,
     };
 
@@ -31,7 +33,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#0f1726">
+    <meta name="theme-color" content="#efedea">
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="alternate icon" href="{{ asset('favicon.ico') }}">
     <title>{{ $title }} · Axora</title>

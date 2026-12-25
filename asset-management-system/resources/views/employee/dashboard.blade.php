@@ -5,10 +5,10 @@
     $isEmployee = $user->role?->slug === \App\Models\User::ROLE_EMPLOYEE;
     $assetCount = $assignedAssets->count();
     $conditionCounts = [
-        ['label' => 'Good', 'count' => $assignedAssets->where('condition', 'good')->count(), 'color' => '#10b981'],
-        ['label' => 'Fair', 'count' => $assignedAssets->where('condition', 'fair')->count(), 'color' => '#f59e0b'],
-        ['label' => 'Damaged', 'count' => $assignedAssets->where('condition', 'damaged')->count(), 'color' => '#ef4444'],
-        ['label' => 'Under maintenance', 'count' => $assignedAssets->where('condition', 'under_maintenance')->count(), 'color' => '#6366f1'],
+        ['label' => 'Good', 'count' => $assignedAssets->where('condition', 'good')->count(), 'tone' => 'is-success'],
+        ['label' => 'Fair', 'count' => $assignedAssets->where('condition', 'fair')->count(), 'tone' => 'is-info'],
+        ['label' => 'Under maintenance', 'count' => $assignedAssets->where('condition', 'under_maintenance')->count(), 'tone' => 'is-warning'],
+        ['label' => 'Damaged', 'count' => $assignedAssets->where('condition', 'damaged')->count(), 'tone' => 'is-danger'],
     ];
     $openMaintenanceCount = $assignedAssets->filter(fn ($asset) => $asset->maintenanceRecords->isNotEmpty())->count();
 @endphp
@@ -96,11 +96,11 @@
                             @php($pct = round(($row['count'] / $assetCount) * 100, 1))
                             <div class="dash-bar-row">
                                 <span class="dash-bar-label">
-                                    <i class="dash-dot" style="background: {{ $row['color'] }};"></i>
+                                    <i class="dash-dot {{ $row['tone'] }}"></i>
                                     {{ $row['label'] }}
                                 </span>
                                 <div class="dash-bar-track" role="img" aria-label="{{ $row['label'] }}: {{ $row['count'] }}">
-                                    <span style="width: {{ $pct }}%; background: {{ $row['color'] }};"></span>
+                                    <span class="dash-bar-fill {{ $row['tone'] }}" style="width: {{ $pct }}%;"></span>
                                 </div>
                                 <span class="dash-bar-metric">
                                     <strong>{{ $row['count'] }}</strong>

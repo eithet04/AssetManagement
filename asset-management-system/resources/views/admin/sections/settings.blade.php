@@ -63,7 +63,9 @@
 
 <style>
     .settings-card {
-        max-width: 720px;
+        width: 100%;
+        max-width: 780px;
+        margin-inline: auto;
         padding: 0;
         border-radius: 16px;
         overflow: hidden;
@@ -87,9 +89,10 @@
         place-items: center;
         width: 32px;
         height: 32px;
+        border: 1px solid var(--color-border);
         border-radius: 9px;
-        background: var(--color-primary-soft);
-        color: var(--color-primary-ink);
+        background: var(--color-surface-muted);
+        color: var(--color-icon-strong);
         flex: none;
     }
     .settings-section-icon .icon { width: 16px; height: 16px; }
@@ -134,5 +137,9 @@
         padding: 14px 24px;
         border-top: 1px solid var(--color-border);
         background: var(--color-surface-muted);
+    }
+    @media (max-width: 640px) {
+        .settings-section { padding: 16px; }
+        .settings-footer { padding: 12px 16px; }
     }
 </style>

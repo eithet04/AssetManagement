@@ -14,18 +14,17 @@
 @source '../../storage/framework/views/*.php';
 
 /*
- * Base element styles left over from the old design. Every page-specific
- * rule was removed in Phase 5. They sit in a lower-priority cascade layer,
- * so the foundation styles above always win over them.
+ * Base element reset sitting in a lower-priority cascade layer so foundation
+ * styles always win cleanly without specificity wars.
  */
 @layer theme, base, components, utilities, legacy;
 
 @layer legacy {
 :root {
-    font-family: 'Instrument Sans', Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: var(--font-sans);
     font-size: 16px;
-    color: #17243b;
-    background: #f3f6fb;
+    color: var(--color-ink);
+    background: var(--color-canvas);
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -35,8 +34,8 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; min-height: 100vh; color: #17243b; line-height: 1.55; background: #f3f6fb; }
-button, input, select { font: inherit; }
+body { margin: 0; min-width: 320px; min-height: 100vh; color: var(--color-ink); line-height: 1.55; background: var(--color-canvas); }
+button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 svg { width: 20px; height: 20px; }
@@ -48,15 +47,20 @@ html, body {
 }
 
 h1, h2, p { margin-top: 0; }
-h1 { margin-bottom: 7px; font-size: clamp(28px, 2.5vw, 36px); font-weight: 650; letter-spacing: -1.1px; line-height: 1.2; }
+h1 { margin-bottom: 7px; font-size: clamp(24px, 2.2vw, 32px); font-weight: 650; letter-spacing: -0.025em; line-height: 1.22; }
 
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-    outline: 3px solid #6792f4;
-    outline-offset: 3px;
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+    *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+    }
 }
 
 html[data-theme="dark"] {
@@ -64,7 +68,7 @@ html[data-theme="dark"] {
 }
 
 html[data-theme="dark"] body {
-    color: #d7e0ee;
-    background: #0b1220;
+    color: var(--color-ink);
+    background: var(--color-canvas);
 }
 }
