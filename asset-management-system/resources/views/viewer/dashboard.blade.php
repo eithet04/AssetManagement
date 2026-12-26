@@ -175,23 +175,25 @@
                 const paletteFor = (isDark) => isDark
                     ? {
                         tick: '#b7b0ac',
+                        surface: '#1b1817',
                         grid: 'rgba(183, 176, 172, 0.14)',
                         primary: '#e0606f',
                         primarySoft: 'rgba(224, 96, 111, 0.18)',
-                        charcoal: '#ccc6c2',
+                        charcoal: '#efece9',
                         mid: '#9a928e',
-                        muted: '#6d6561',
-                        series: ['#e0606f', '#b93a49', '#ccc6c2', '#9a928e', '#f08a95', '#6d6561', '#e4deda', '#941b2a'],
+                        muted: '#59524f',
+                        series: ['#e0606f', '#efece9', '#9a928e', '#7a2531', '#c7c0bc', '#564f4c', '#f5a5ae', '#78706c'],
                     }
                     : {
                         tick: '#524b48',
+                        surface: '#f7f6f4',
                         grid: 'rgba(30, 27, 26, 0.08)',
                         primary: '#b42334',
                         primarySoft: 'rgba(180, 35, 52, 0.13)',
-                        charcoal: '#3a3431',
-                        mid: '#6e6662',
-                        muted: '#a69e99',
-                        series: ['#b42334', '#d15664', '#3a3431', '#6e6662', '#e28892', '#a69e99', '#8f1a28', '#c9c2bc'],
+                        charcoal: '#262220',
+                        mid: '#8a817c',
+                        muted: '#d4cdc6',
+                        series: ['#b42334', '#262220', '#928a84', '#e3969f', '#5c5552', '#cfc8c1', '#7d1623', '#a89f99'],
                     };
 
                 const renderCharts = () => {
@@ -211,7 +213,7 @@
                     createChart('viewer-department-value', 'bar', dashboardCharts.departmentValue.labels, [{ label: 'Recorded acquisition value', data: dashboardCharts.departmentValue.values, backgroundColor: p.primary, borderRadius: 7 }], {
                         indexAxis: 'y', plugins: { legend: { display: false }, tooltip: { callbacks: { label: moneyTooltip } } }, scales: { x: moneyAxis(), y: { grid: { display: false }, ticks: { color: p.tick } } },
                     });
-                    createChart('viewer-category-distribution', 'doughnut', dashboardCharts.category.labels, [{ data: dashboardCharts.category.values, backgroundColor: p.series, borderWidth: 0 }], {
+                    createChart('viewer-category-distribution', 'doughnut', dashboardCharts.category.labels, [{ data: dashboardCharts.category.values, backgroundColor: p.series, borderColor: p.surface, borderWidth: 2 }], {
                         cutout: '66%', plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14, color: p.tick } } },
                     });
                     createChart('viewer-location-distribution', 'bar', dashboardCharts.location.labels, [{ label: 'Assets', data: dashboardCharts.location.values, backgroundColor: p.charcoal, borderRadius: 7 }], {
