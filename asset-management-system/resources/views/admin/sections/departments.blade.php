@@ -1,80 +1,82 @@
-﻿<x-page-header :title="$pageTitle">
-    <x-slot:actions>
-        <button class="ui-btn ui-btn-primary" type="button" data-dialog-open="add-department"><x-icon name="plus" /> Add department</button>
-    </x-slot:actions>
-</x-page-header>
+﻿<div class="admin-narrow-shell admin-narrow-shell--wide">
+    <x-page-header :title="$pageTitle">
+        <x-slot:actions>
+            <button class="ui-btn ui-btn-primary" type="button" data-dialog-open="add-department"><x-icon name="plus" /> Add department</button>
+        </x-slot:actions>
+    </x-page-header>
 
-<x-flash-messages />
+    <x-flash-messages />
 
-<x-table caption="Departments" class="admin-list-table">
-    <thead>
-        <tr>
-            <th>Department</th>
-            <th class="ui-col-num">Employees</th>
-            <th class="ui-col-num">Assignments</th>
-            <th>Status</th>
-            <th class="admin-col-actions">Actions</th>
-        </tr>
-    </thead>
-    <tbody>
-        @forelse ($departments as $department)
+    <x-table caption="Departments" class="admin-list-table admin-departments-table">
+        <thead>
             <tr>
-                <td>
-                    <div class="ui-asset-cell">
-                        <span class="ui-asset-icon"><x-icon name="departments" /></span>
-                        <span>
-                            <span class="ui-cell-main">{{ $department->name }}</span>
-                            @if ($department->description)
-                                <span class="ui-cell-sub">{{ $department->description }}</span>
-                            @endif
-                        </span>
-                    </div>
-                </td>
-                <td class="ui-col-num">
-                    @if ($department->employees_count > 0)
-                        <span class="admin-count-pill is-primary">{{ number_format($department->employees_count) }}</span>
-                    @else
-                        <span class="admin-zero">0</span>
-                    @endif
-                </td>
-                <td class="ui-col-num">
-                    @if ($department->asset_assignments_count > 0)
-                        <span class="admin-count-pill is-success">{{ number_format($department->asset_assignments_count) }}</span>
-                    @else
-                        <span class="admin-zero">0</span>
-                    @endif
-                </td>
-                <td><x-badge :status="$department->is_active ? 'active' : 'inactive'" /></td>
-                <td class="admin-col-actions">
-                    <div class="admin-actions">
-                        <button
-                            class="ui-btn ui-btn-ghost ui-btn-sm ui-icon-btn"
-                            type="button"
-                            data-dialog-open="edit-department-{{ $department->id }}"
-                            aria-label="Edit"
-                        >
-                            <x-icon name="edit" />
-                        </button>
-                        @php($departmentInUse = ($department->employees_count + $department->locations_count + $department->asset_assignments_count) > 0)
-                        <x-delete-button
-                            :action="route('admin.departments.destroy', $department)"
-                            confirm="Delete this department from active use?"
-                            icon="ban"
-                            class="ui-icon-btn is-danger"
-                            aria-label="Delete"
-                            :disabled="$departmentInUse"
-                            :tooltip="$departmentInUse ? 'In use — cannot be deleted' : null"
-                        />
-                    </div>
-                </td>
+                <th>Department</th>
+                <th class="admin-col-count">Employees</th>
+                <th class="admin-col-count">Assignments</th>
+                <th>Status</th>
+                <th class="admin-col-actions">Actions</th>
             </tr>
-        @empty
-            <x-table.empty colspan="5" title="No departments yet." icon="departments">
-                <button class="ui-btn ui-btn-primary ui-btn-sm" type="button" data-dialog-open="add-department"><x-icon name="plus" /> Add department</button>
-            </x-table.empty>
-        @endforelse
-    </tbody>
-</x-table>
+        </thead>
+        <tbody>
+            @forelse ($departments as $department)
+                <tr>
+                    <td>
+                        <div class="ui-asset-cell">
+                            <span class="ui-asset-icon"><x-icon name="departments" /></span>
+                            <span>
+                                <span class="ui-cell-main">{{ $department->name }}</span>
+                                @if ($department->description)
+                                    <span class="ui-cell-sub">{{ $department->description }}</span>
+                                @endif
+                            </span>
+                        </div>
+                    </td>
+                    <td class="admin-col-count">
+                        @if ($department->employees_count > 0)
+                            <span class="admin-count-pill is-primary">{{ number_format($department->employees_count) }}</span>
+                        @else
+                            <span class="admin-zero">0</span>
+                        @endif
+                    </td>
+                    <td class="admin-col-count">
+                        @if ($department->asset_assignments_count > 0)
+                            <span class="admin-count-pill is-success">{{ number_format($department->asset_assignments_count) }}</span>
+                        @else
+                            <span class="admin-zero">0</span>
+                        @endif
+                    </td>
+                    <td><x-badge :status="$department->is_active ? 'active' : 'inactive'" /></td>
+                    <td class="admin-col-actions">
+                        <div class="admin-actions">
+                            <button
+                                class="ui-btn ui-btn-ghost ui-btn-sm ui-icon-btn"
+                                type="button"
+                                data-dialog-open="edit-department-{{ $department->id }}"
+                                aria-label="Edit"
+                            >
+                                <x-icon name="edit" />
+                            </button>
+                            @php($departmentInUse = ($department->employees_count + $department->locations_count + $department->asset_assignments_count) > 0)
+                            <x-delete-button
+                                :action="route('admin.departments.destroy', $department)"
+                                confirm="Delete this department from active use?"
+                                icon="ban"
+                                class="ui-icon-btn is-danger"
+                                aria-label="Delete"
+                                :disabled="$departmentInUse"
+                                :tooltip="$departmentInUse ? 'In use — cannot be deleted' : null"
+                            />
+                        </div>
+                    </td>
+                </tr>
+            @empty
+                <x-table.empty colspan="5" title="No departments yet." icon="departments">
+                    <button class="ui-btn ui-btn-primary ui-btn-sm" type="button" data-dialog-open="add-department"><x-icon name="plus" /> Add department</button>
+                </x-table.empty>
+            @endforelse
+        </tbody>
+    </x-table>
+</div>
 
 <x-dialog-form id="add-department" class="asset-action-form" title="Add department" :action="route('admin.departments.store')" submit="Add department" size="sm">
     <x-form.field scope="add-department" name="name" label="Department name" required maxlength="255" placeholder="e.g. Finance" :wide="true" />
@@ -97,9 +99,16 @@
         font-size: 0.7rem;
         letter-spacing: 0.055em;
     }
-    .admin-list-table .ui-table th,
-    .admin-list-table .ui-table td { padding: 12px 14px; }
-    .admin-col-actions { text-align: left !important; width: 104px; }
+    .admin-departments-table .ui-table { table-layout: fixed; width: 100%; }
+    .admin-departments-table .ui-table th:nth-child(1) { width: 38%; }
+    .admin-departments-table .ui-table th:nth-child(2) { width: 15%; }
+    .admin-departments-table .ui-table th:nth-child(3) { width: 16%; }
+    .admin-departments-table .ui-table th:nth-child(4) { width: 17%; }
+    .admin-departments-table .ui-table th:nth-child(5) { width: 14%; }
+    .admin-col-actions { text-align: left !important; }
+    @media (max-width: 640px) {
+        .admin-departments-table .ui-table { table-layout: auto; }
+    }
     .admin-actions {
         display: flex;
         align-items: center;

@@ -22,9 +22,9 @@
         <thead>
             <tr>
                 <th>Role</th>
-                <th style="width: 165px; white-space: nowrap;">Default scope</th>
-                <th class="ui-col-num" style="width: 112px; white-space: nowrap;">Employees</th>
-                <th style="width: 96px; white-space: nowrap;">Type</th>
+                <th>Default scope</th>
+                <th class="admin-col-count">Employees</th>
+                <th>Type</th>
                 <th class="role-col-actions">Actions</th>
             </tr>
         </thead>
@@ -47,7 +47,7 @@
                             @endif
                         </div>
                     </td>
-                    <td class="ui-col-num">
+                    <td class="admin-col-count">
                         @if ($role->users_count > 0)
                             <span class="admin-count-pill">{{ number_format($role->users_count) }}</span>
                         @else
@@ -210,8 +210,13 @@
         border-bottom-color: var(--color-primary);
     }
 
-    .rbac-list-table { border-radius: 12px; }
+    .rbac-list-table { width: 100%; max-width: 940px; border-radius: 12px; }
     .rbac-list-table .ui-table { width: 100%; table-layout: fixed; }
+    .rbac-list-table .ui-table th:nth-child(1) { width: 34%; }
+    .rbac-list-table .ui-table th:nth-child(2) { width: 24%; }
+    .rbac-list-table .ui-table th:nth-child(3) { width: 14%; }
+    .rbac-list-table .ui-table th:nth-child(4) { width: 16%; }
+    .rbac-list-table .ui-table th:nth-child(5) { width: 12%; }
     .rbac-list-table .ui-table th {
         background: var(--color-surface-muted);
         font-size: 0.68rem;
@@ -237,7 +242,7 @@
     .rbac-scope-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
     .rbac-override-note { font-size: 0.69rem; color: var(--color-primary-ink); font-weight: 600; }
 
-    .role-col-actions { text-align: left !important; width: 88px; }
+    .role-col-actions { text-align: left !important; }
     .admin-actions { display: flex; align-items: center; gap: 4px; }
     .admin-actions form { display: inline-flex; margin: 0; }
     .role-scope-pill {

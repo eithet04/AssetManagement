@@ -96,7 +96,7 @@
     /* Layout */
     --sidebar-width: 256px;
     --topbar-height: 60px;
-    --content-max-width: 1440px;
+    --content-max-width: 1180px;
 
     /* Shared monochrome icon tokens */
     --color-icon: var(--color-muted);

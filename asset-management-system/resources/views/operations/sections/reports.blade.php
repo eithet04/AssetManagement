@@ -31,6 +31,9 @@
     $chartMaximum = max(1, (int) $chartItems->max());
     $chartTotal = max(1, (int) $chartItems->sum());
 
+    $isCompactReportTable = in_array($reportType, ['department', 'location', 'category', 'status_condition'], true);
+    $isInventoryTable = ! in_array($reportType, ['department_summary', 'status_condition', 'disposals', 'assignments', 'current_assignments', 'employee_allocation', 'movements', 'department', 'location', 'category'], true);
+
     $barPalette = [
         'var(--color-primary)',
         'color-mix(in srgb, var(--color-ink) 74%, var(--color-surface))',
@@ -53,13 +56,7 @@
 @endphp
 
 <div class="reports-page">
-    <x-page-header :title="$pageTitle">
-        <x-slot:actions>
-            <a class="ui-btn ui-btn-primary" href="{{ route('operations.reports', ['type' => $reportType, 'download' => 'pdf']) }}" target="_blank" rel="noopener">
-                <x-icon name="download" /> Export PDF
-            </a>
-        </x-slot:actions>
-    </x-page-header>
+    <x-page-header :title="$pageTitle" />
 
     <x-flash-messages />
 
@@ -105,6 +102,15 @@
     @endif
 
     @if ($reportType === 'department_summary')
+        <div class="reports-table-head">
+            <div class="reports-table-head-title">
+                <h2>{{ $activeLabel }}</h2>
+                <span class="reports-count-pill">{{ number_format($recordTotal) }}</span>
+            </div>
+            <a class="ui-btn ui-btn-primary ui-btn-sm" href="{{ route('operations.reports', ['type' => $reportType, 'download' => 'pdf']) }}" target="_blank" rel="noopener">
+                <x-icon name="download" /> Export PDF
+            </a>
+        </div>
         <section class="ui-stat-grid" aria-label="Department asset summary">
             @foreach ($departmentSummary as $metric => $value)
                 @if ($metric !== 'department')
@@ -113,12 +119,17 @@
             @endforeach
         </section>
     @else
-        <div class="reports-table-head">
-            <h2>{{ $activeLabel }}</h2>
-            <span class="reports-count-pill">{{ number_format($recordTotal) }}</span>
+        <div @class(['reports-table-head', 'is-compact-table' => $isCompactReportTable])>
+            <div class="reports-table-head-title">
+                <h2>{{ $activeLabel }}</h2>
+                <span class="reports-count-pill">{{ number_format($recordTotal) }}</span>
+            </div>
+            <a class="ui-btn ui-btn-primary ui-btn-sm" href="{{ route('operations.reports', ['type' => $reportType, 'download' => 'pdf']) }}" target="_blank" rel="noopener">
+                <x-icon name="download" /> Export PDF
+            </a>
         </div>
 
-        <x-table :caption="$activeLabel">
+        <x-table :caption="$activeLabel" @class(['reports-table', 'is-compact-table' => $isCompactReportTable, 'reports-inventory-table' => $isInventoryTable])>
             @if ($reportType === 'status_condition')
                 <thead>
                     <tr>
@@ -338,16 +349,18 @@
     }
 
     .reports-breakdown {
-        padding: 18px 20px;
-        margin-bottom: 20px;
+        width: 100%;
+        max-width: 520px;
+        padding: 13px 16px;
+        margin-bottom: 0;
         border-radius: 14px;
     }
     .reports-breakdown-head {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        margin-bottom: 14px;
+        justify-content: flex-start;
+        gap: 8px;
+        margin-bottom: 10px;
     }
     .reports-breakdown-head h2 {
         margin: 0;
@@ -370,21 +383,21 @@
 
     .reports-bars {
         display: grid;
-        gap: 11px;
+        gap: 8px;
     }
     .reports-bar-row {
         display: grid;
-        grid-template-columns: minmax(120px, 180px) minmax(0, 1fr) 92px;
+        grid-template-columns: minmax(90px, 130px) minmax(120px, 1fr) 68px;
         align-items: center;
-        gap: 14px;
+        gap: 10px;
     }
     .reports-bar-label {
         display: inline-flex;
         align-items: center;
-        gap: 8px;
+        gap: 7px;
         min-width: 0;
         color: var(--color-ink);
-        font-size: 0.84rem;
+        font-size: 0.82rem;
         font-weight: 550;
         white-space: nowrap;
         overflow: hidden;
@@ -397,7 +410,7 @@
         flex: none;
     }
     .reports-bar-track {
-        height: 9px;
+        height: 7px;
         border-radius: 999px;
         background: var(--color-surface-muted);
         overflow: hidden;
@@ -412,7 +425,7 @@
         display: flex;
         align-items: baseline;
         justify-content: flex-end;
-        gap: 6px;
+        gap: 5px;
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
     }
@@ -429,8 +442,15 @@
     .reports-table-head {
         display: flex;
         align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
         gap: 10px;
-        margin: 0 0 10px;
+        margin: 2px 0 8px;
+    }
+    .reports-table-head-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
     }
     .reports-table-head h2 {
         margin: 0;
@@ -439,15 +459,39 @@
         font-weight: 650;
         letter-spacing: -0.01em;
     }
+    .reports-page .is-compact-table {
+        width: 100%;
+        max-width: 680px;
+    }
+    .reports-page .reports-table .ui-table th,
+    .reports-page .reports-table .ui-table td {
+        padding: 9px 12px;
+    }
+    .reports-inventory-table .ui-table {
+        width: 100%;
+        table-layout: fixed;
+    }
+    .reports-inventory-table .ui-table th:nth-child(1) { width: 24%; }
+    .reports-inventory-table .ui-table th:nth-child(2) { width: 18%; }
+    .reports-inventory-table .ui-table th:nth-child(3) { width: 15%; }
+    .reports-inventory-table .ui-table th:nth-child(4) { width: 17%; }
+    .reports-inventory-table .ui-table th:nth-child(5) { width: 13%; }
+    .reports-inventory-table .ui-table th:nth-child(6) { width: 13%; }
     .reports-date {
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
     }
 
+    @media (max-width: 760px) {
+        .reports-inventory-table .ui-table {
+            table-layout: auto;
+        }
+    }
+
     @media (max-width: 640px) {
         .reports-bar-row {
-            grid-template-columns: minmax(90px, 120px) minmax(0, 1fr) 76px;
-            gap: 10px;
+            grid-template-columns: minmax(84px, 115px) minmax(0, 1fr) 64px;
+            gap: 8px;
         }
     }
 </style>

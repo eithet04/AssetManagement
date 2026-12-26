@@ -73,17 +73,19 @@ html[data-look='enterprise'] .reports-tab {
 }
 
 html[data-look='enterprise'] .reports-breakdown {
-    padding: 16px 18px;
+    width: 100%;
+    max-width: 520px;
+    padding: 13px 16px;
     margin-bottom: 0;
     border-radius: var(--radius-lg);
 }
 
 html[data-look='enterprise'] .reports-breakdown-head {
-    margin-bottom: 12px;
+    margin-bottom: 10px;
 }
 
 html[data-look='enterprise'] .reports-table-head {
-    margin: 2px 0 0;
+    margin: 2px 0 8px;
 }
 
 /* ==========================================================================
@@ -147,7 +149,10 @@ html[data-look='enterprise'] .catalog-table .ui-table td {
     padding: 10px 13px;
 }
 
-html[data-look='enterprise'] .admin-list-table .admin-col-actions,
+html[data-look='enterprise'] .admin-list-table .admin-col-actions {
+    white-space: nowrap;
+}
+
 html[data-look='enterprise'] .catalog-table .catalog-col-actions {
     width: 1%;
     white-space: nowrap;
@@ -226,4 +231,35 @@ html[data-look='enterprise'] .settings-footer {
     padding: 12px 22px;
     border-top: 1px solid var(--color-border);
     background: var(--color-surface-muted);
+}
+
+/* Compact shells and balanced columns for short admin list tables. */
+.admin-narrow-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+    max-width: 860px;
+}
+
+.admin-narrow-shell--wide {
+    max-width: 940px;
+}
+
+.admin-narrow-shell > .ui-page-header {
+    margin-bottom: 0 !important;
+}
+
+html[data-look='enterprise'] .admin-list-table .ui-table th,
+html[data-look='enterprise'] .admin-list-table .ui-table td,
+html[data-look='enterprise'] .rbac-list-table .ui-table th,
+html[data-look='enterprise'] .rbac-list-table .ui-table td {
+    padding: 9px 12px;
+}
+
+.ui-table th.admin-col-count,
+.ui-table td.admin-col-count {
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
