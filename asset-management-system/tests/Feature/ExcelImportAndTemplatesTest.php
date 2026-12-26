@@ -6,6 +6,7 @@ use App\Actions\Consumables\ConsumableCsvImport;
 use App\Actions\Purchases\PurchaseCsvImport;
 use App\Models\Asset;
 use App\Models\Brand;
+use App\Models\CatalogItem;
 use App\Models\Category;
 use App\Models\ConsumableItem;
 use App\Models\Department;
@@ -375,5 +376,58 @@ class ExcelImportAndTemplatesTest extends TestCase
             ->assertRedirect(route('admin.assets.import.index', ['token' => $assetQuery['token']]))
             ->assertSessionHasErrors('csv_file');
         $this->assertSame(1, Asset::query()->count(), 'All-or-nothing must prevent creating partial assets.');
+    }
+
+    public function test_asset_import_rejects_unknown_brand_and_mismatched_item_brand_or_model(): void
+    {
+        Storage::fake('local');
+        $admin = $this->createAdmin();
+
+        $laptop = Category::query()->create(['code' => 'LAPTOP', 'name' => 'Laptop']);
+        Category::query()->create(['code' => 'MOBILE', 'name' => 'Mobile Phone']);
+        $dell = Brand::query()->create(['name' => 'Dell', 'normalized_name' => 'dell']);
+        Brand::query()->create(['name' => 'Acer', 'normalized_name' => 'acer']);
+
+        // Existing catalog record: Dell Latitude 5440 is a Laptop by Dell, model Latitude 5440.
+        CatalogItem::resolve($laptop->id, 'Dell Latitude 5440', $dell->id, 'Latitude 5440');
+
+        $binary = XlsxTemplateBuilder::buildBinary(
+            dataSheetName: 'Assets',
+            headers: ['Asset', 'Asset code', 'Item', 'Serial number', 'Location', 'Purchase Date', 'Purchase Cost', 'Condition', 'Status', 'Brand', 'Model'],
+            sampleRows: [
+                // Row 2: Wrong Item (Mobile Phone instead of Laptop)
+                ['Dell Latitude 5440', 'AST-ERR-1', 'Mobile Phone', 'SN-ERR-1', '', '2026-01-10', '1000', 'Good', 'Available', 'Dell', 'Latitude 5440'],
+                // Row 3: Unknown / misspelled Brand
+                ['Dell Latitude 5440', 'AST-ERR-2', 'Laptop', 'SN-ERR-2', '', '2026-01-10', '1000', 'Good', 'Available', 'Delll', 'Latitude 5440'],
+                // Row 4: Wrong Brand (Acer instead of Dell)
+                ['Dell Latitude 5440', 'AST-ERR-3', 'Laptop', 'SN-ERR-3', '', '2026-01-10', '1000', 'Good', 'Available', 'Acer', 'Latitude 5440'],
+                // Row 5: Wrong Model (Swift 3 instead of Latitude 5440)
+                ['Dell Latitude 5440', 'AST-ERR-4', 'Laptop', 'SN-ERR-4', '', '2026-01-10', '1000', 'Good', 'Available', 'Dell', 'Swift 3'],
+                // Row 6: Brand-new model whose Brand conflicts with Asset name
+                ['Dell XPS 15', 'AST-ERR-5', 'Laptop', 'SN-ERR-5', '', '2026-01-10', '1500', 'Good', 'Available', 'Acer', 'XPS 15'],
+                // Row 7: Valid new Acer Swift 3 row -> should have zero errors
+                ['Acer Swift 3', 'AST-OK-1', 'Laptop', 'SN-OK-1', '', '2026-01-10', '1200', 'Good', 'Available', 'Acer', 'Swift 3'],
+            ],
+            guideTitle: 'Guide',
+            columnGuide: [],
+        );
+
+        $previewRes = $this->actingAs($admin)->post(route('admin.assets.import.preview'), [
+            'csv_file' => UploadedFile::fake()->createWithContent('asset-mismatch.xlsx', $binary),
+        ]);
+        $previewRes->assertRedirect();
+
+        $this->get((string) $previewRes->headers->get('Location'))
+            ->assertOk()
+            ->assertSeeText("Item 'Mobile Phone' does not match 'Dell Latitude 5440' (expected Item: Laptop).")
+            ->assertSeeText("Brand 'Delll' was not found in active Brands master data.")
+            ->assertSeeText("Brand 'Acer' does not match 'Dell Latitude 5440' (expected Brand: Dell).")
+            ->assertSeeText("Model 'Swift 3' does not match 'Dell Latitude 5440' (expected Model: Latitude 5440).")
+            ->assertSeeText("Brand 'Acer' does not match 'Dell' in Asset name 'Dell XPS 15'.")
+            ->assertSeeText('Acer · Swift 3')
+            ->assertSeeText('Ready');
+
+        $this->assertDatabaseMissing('brands', ['normalized_name' => 'delll']);
+        $this->assertSame(0, Asset::query()->count());
     }
 }

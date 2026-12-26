@@ -105,8 +105,6 @@
     min-height: 0;
     overflow-y: auto;
     padding: var(--space-2) var(--space-3) var(--space-4);
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-sidebar-active) transparent;
 }
 
 .app-nav ul {

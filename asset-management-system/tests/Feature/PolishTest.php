@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Asset;
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Role;
 use App\Models\User;
@@ -108,6 +109,7 @@ class PolishTest extends TestCase
     {
         $admin = $this->createUserWithRole(User::ROLE_ADMIN);
         Category::query()->create(['code' => 'LAPTOP', 'name' => 'Laptop']);
+        Brand::query()->create(['name' => 'Lenovo', 'normalized_name' => 'lenovo']);
         $file = UploadedFile::fake()->createWithContent('assets.csv', implode("\r\n", [
             'Asset,Asset code,Item,Serial number,Location,Purchase Date,Purchase Cost,Condition,Status,Brand,Model',
             'Work laptop,AST-BM-1,Laptop,,,,,Good,Available,Lenovo,ThinkPad E14',

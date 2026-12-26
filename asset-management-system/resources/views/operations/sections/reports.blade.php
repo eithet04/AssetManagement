@@ -471,18 +471,22 @@
         width: 100%;
         table-layout: fixed;
     }
-    .reports-inventory-table .ui-table th:nth-child(1) { width: 24%; }
-    .reports-inventory-table .ui-table th:nth-child(2) { width: 18%; }
-    .reports-inventory-table .ui-table th:nth-child(3) { width: 15%; }
-    .reports-inventory-table .ui-table th:nth-child(4) { width: 17%; }
-    .reports-inventory-table .ui-table th:nth-child(5) { width: 13%; }
-    .reports-inventory-table .ui-table th:nth-child(6) { width: 13%; }
+    .reports-page .reports-inventory-table .ui-table th,
+    .reports-page .reports-inventory-table .ui-table td {
+        padding: 9px 10px;
+    }
+    .reports-inventory-table .ui-table th:nth-child(1) { width: 22%; }
+    .reports-inventory-table .ui-table th:nth-child(2) { width: 14%; }
+    .reports-inventory-table .ui-table th:nth-child(3) { width: 14%; }
+    .reports-inventory-table .ui-table th:nth-child(4) { width: 14%; }
+    .reports-inventory-table .ui-table th:nth-child(5) { width: 18%; }
+    .reports-inventory-table .ui-table th:nth-child(6) { width: 18%; }
     .reports-date {
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
     }
 
-    @media (max-width: 760px) {
+    @media (max-width: 1120px) {
         .reports-inventory-table .ui-table {
             table-layout: auto;
         }

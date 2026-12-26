@@ -63,7 +63,13 @@
                                 <tr>
                                     <td>{{ $row['number'] }}</td>
                                     <td><span class="ui-code">{{ $row['data']['asset_code'] ?? '—' }}</span></td>
-                                    <td>{{ $row['data']['name'] ?? '—' }}</td>
+                                    <td>
+                                        <span class="ui-cell-main">{{ $row['data']['name'] ?? '—' }}</span>
+                                        @php($brandModel = collect([$row['data']['brand'] ?? null, $row['data']['model'] ?? null])->filter()->implode(' · '))
+                                        @if ($brandModel !== '')
+                                            <span class="ui-cell-sub">{{ $brandModel }}</span>
+                                        @endif
+                                    </td>
                                     <td>{{ $row['data']['category'] ?? '—' }}</td>
                                     <td>{{ $row['data']['serial_number'] ?? '—' }}</td>
                                     <td>{{ $row['data']['location'] ?? '—' }}</td>

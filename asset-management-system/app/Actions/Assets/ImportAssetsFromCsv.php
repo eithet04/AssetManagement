@@ -4,6 +4,7 @@ namespace App\Actions\Assets;
 
 use App\Models\Asset;
 use App\Models\Brand;
+use App\Models\CatalogItem;
 use App\Models\Category;
 use App\Models\Location;
 use App\Support\SpreadsheetReader;
@@ -76,6 +77,7 @@ class ImportAssetsFromCsv
      *         errors: list<string>,
      *         duplicate: bool,
      *         category_id: ?int,
+     *         brand_id: ?int,
      *         location_id: ?int
      *     }>,
      *     fileErrors: list<string>
@@ -160,6 +162,7 @@ class ImportAssetsFromCsv
                     'errors' => ["Row must contain exactly {$headerCount} columns, the same as the header row."],
                     'duplicate' => false,
                     'category_id' => null,
+                    'brand_id' => null,
                     'location_id' => null,
                 ];
 
@@ -172,6 +175,7 @@ class ImportAssetsFromCsv
                     'errors' => ['Row contains extra columns beyond the header row.'],
                     'duplicate' => false,
                     'category_id' => null,
+                    'brand_id' => null,
                     'location_id' => null,
                 ];
 
@@ -190,6 +194,7 @@ class ImportAssetsFromCsv
                 'errors' => [],
                 'duplicate' => false,
                 'category_id' => null,
+                'brand_id' => null,
                 'location_id' => null,
             ];
         }
@@ -224,8 +229,10 @@ class ImportAssetsFromCsv
 
         $activeBrandsByNormalized = Brand::query()
             ->where('is_active', true)
-            ->get(['name', 'normalized_name'])
-            ->mapWithKeys(static fn (Brand $brand): array => [$brand->normalized_name => trim($brand->name)])
+            ->get(['id', 'name', 'normalized_name'])
+            ->mapWithKeys(static fn (Brand $brand): array => [
+                $brand->normalized_name => ['id' => $brand->id, 'name' => trim($brand->name)],
+            ])
             ->all();
         $inactiveBrands = Brand::query()
             ->where('is_active', false)
@@ -233,8 +240,11 @@ class ImportAssetsFromCsv
             ->flip()
             ->all();
 
+        $catalogLookup = $this->buildCatalogLookup($categoriesByLower->keys()->all(), array_keys($activeBrandsByNormalized));
+
         $seenAssetCodes = [];
         $seenSerialNumbers = [];
+        $seenFileCatalogItems = [];
         $assetCodes = [];
         $serialNumbers = [];
 
@@ -285,7 +295,10 @@ class ImportAssetsFromCsv
                 if (isset($inactiveBrands[$brandNormalized])) {
                     $row['errors'][] = "Brand '{$data['brand']}' is inactive.";
                 } elseif (isset($activeBrandsByNormalized[$brandNormalized])) {
-                    $data['brand'] = $activeBrandsByNormalized[$brandNormalized];
+                    $row['brand_id'] = $activeBrandsByNormalized[$brandNormalized]['id'];
+                    $data['brand'] = $activeBrandsByNormalized[$brandNormalized]['name'];
+                } else {
+                    $row['errors'][] = "Brand '{$data['brand']}' was not found in active Brands master data.";
                 }
             }
 
@@ -319,6 +332,18 @@ class ImportAssetsFromCsv
                     $row['category_id'] = $category->id;
                     $data['category'] = $category->name;
                 }
+            }
+
+            if ($row['category_id'] !== null && filled($data['name'] ?? null)) {
+                $this->validateItemBrandModelConsistency(
+                    $data,
+                    $row['category_id'],
+                    $row['brand_id'],
+                    $activeBrandsByNormalized,
+                    $catalogLookup,
+                    $seenFileCatalogItems,
+                    $row['errors'],
+                );
             }
 
             if (($data['location'] ?? null) !== null) {
@@ -407,7 +432,7 @@ class ImportAssetsFromCsv
     /**
      * Persist validated rows atomically inside a database transaction.
      *
-     * @param  list<array{number: int, data: array<string, mixed>, errors: list<string>, duplicate: bool, category_id: ?int, location_id: ?int}>  $rows
+     * @param  list<array{number: int, data: array<string, mixed>, errors: list<string>, duplicate: bool, category_id: ?int, brand_id: ?int, location_id: ?int}>  $rows
      */
     public function importRows(array $rows, int $userId): int
     {
@@ -424,17 +449,334 @@ class ImportAssetsFromCsv
                     'condition' => $row['data']['condition'],
                     'status' => $row['data']['status'],
                     'brand' => $row['data']['brand'] ?? null,
-                    'brand_id' => filled($row['data']['brand'] ?? null)
-                        ? Brand::query()->firstOrCreate(
-                            ['normalized_name' => Brand::normalize($row['data']['brand'])],
-                            ['name' => trim(preg_replace('/\s+/u', ' ', $row['data']['brand'])), 'is_active' => true]
-                        )->id : null,
+                    'brand_id' => $row['brand_id'] ?? null,
                     'model' => $row['data']['model'] ?? null,
                 ], $userId);
             }
         });
 
         return count($rows);
+    }
+
+    /**
+     * Build lookup indexes from existing catalog items so imports can catch
+     * mismatched Item, Brand, or Model values against known company equipment.
+     *
+     * @param  list<string>  $genericCategoryNames
+     * @param  list<string>  $genericBrandNames
+     * @return array{
+     *     byName: array<string, array{categories: array<int, string>, brands: array<int, string>, models: array<string, string>}>,
+     *     byBrandModel: array<string, array{categories: array<int, string>}>,
+     *     byModel: array<string, array{categories: array<int, string>, brands: array<int, string>}>
+     * }
+     */
+    private function buildCatalogLookup(array $genericCategoryNames, array $genericBrandNames): array
+    {
+        $genericNames = array_fill_keys(
+            array_map($this->normalizeText(...), [...$genericCategoryNames, ...$genericBrandNames]),
+            true,
+        );
+
+        $byName = [];
+        $byBrandModel = [];
+        $byModel = [];
+
+        $catalogItems = CatalogItem::query()
+            ->with(['category:id,name', 'brand:id,name'])
+            ->whereNotNull('category_id')
+            ->get(['id', 'category_id', 'brand_id', 'name', 'model']);
+
+        foreach ($catalogItems as $catalogItem) {
+            if ($catalogItem->category === null) {
+                continue;
+            }
+
+            $categoryId = (int) $catalogItem->category_id;
+            $categoryName = trim($catalogItem->category->name);
+            $brandId = $catalogItem->brand_id !== null ? (int) $catalogItem->brand_id : null;
+            $brandName = $catalogItem->brand !== null ? trim($catalogItem->brand->name) : null;
+
+            $nameKey = $this->normalizeText($catalogItem->name);
+            $rawModel = trim((string) ($catalogItem->model ?? ''));
+            $modelKeys = $rawModel !== '' ? $this->modelVariantKeys($rawModel, $brandName) : [];
+
+            if ($nameKey !== '' && ! isset($genericNames[$nameKey])) {
+                $byName[$nameKey] ??= ['categories' => [], 'brands' => [], 'models' => []];
+                $byName[$nameKey]['categories'][$categoryId] = $categoryName;
+                if ($brandId !== null && $brandName !== null) {
+                    $byName[$nameKey]['brands'][$brandId] = $brandName;
+                }
+                if ($rawModel !== '') {
+                    foreach ($modelKeys as $modelKey) {
+                        $byName[$nameKey]['models'][$modelKey] = $rawModel;
+                    }
+                }
+            }
+
+            foreach ($modelKeys as $modelKey) {
+                if ($brandId !== null) {
+                    $pairKey = "{$brandId}|{$modelKey}";
+                    $byBrandModel[$pairKey] ??= ['categories' => []];
+                    $byBrandModel[$pairKey]['categories'][$categoryId] = $categoryName;
+                }
+
+                if (mb_strlen($modelKey) >= 4 && ! isset($genericNames[$modelKey])) {
+                    $byModel[$modelKey] ??= ['categories' => [], 'brands' => []];
+                    $byModel[$modelKey]['categories'][$categoryId] = $categoryName;
+                    if ($brandId !== null && $brandName !== null) {
+                        $byModel[$modelKey]['brands'][$brandId] = $brandName;
+                    }
+                }
+            }
+        }
+
+        return [
+            'byName' => $byName,
+            'byBrandModel' => $byBrandModel,
+            'byModel' => $byModel,
+        ];
+    }
+
+    /**
+     * Validate that Item, Brand, Model, and Asset name agree with existing catalog records,
+     * with each other, and across rows in the same spreadsheet.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<string, array{id: int, name: string}>  $activeBrandsByNormalized
+     * @param  array{
+     *     byName: array<string, array{categories: array<int, string>, brands: array<int, string>, models: array<string, string>}>,
+     *     byBrandModel: array<string, array{categories: array<int, string>}>,
+     *     byModel: array<string, array{categories: array<int, string>, brands: array<int, string>}>
+     * }  $catalogLookup
+     * @param  array<string, array{category_id: int, category_name: string}>  $seenFileCatalogItems
+     * @param  list<string>  $errors
+     */
+    private function validateItemBrandModelConsistency(
+        array $data,
+        int $categoryId,
+        ?int $brandId,
+        array $activeBrandsByNormalized,
+        array $catalogLookup,
+        array &$seenFileCatalogItems,
+        array &$errors,
+    ): void {
+        $assetName = trim((string) ($data['name'] ?? ''));
+        $categoryName = trim((string) ($data['category'] ?? ''));
+        $brandName = filled($data['brand'] ?? null) ? trim((string) $data['brand']) : null;
+        $modelName = filled($data['model'] ?? null) ? trim((string) $data['model']) : null;
+
+        $nameKey = $this->normalizeText($assetName);
+        $modelKeys = $modelName !== null ? $this->modelVariantKeys($modelName, $brandName) : [];
+
+        $reportedItemMismatch = false;
+        $reportedBrandMismatch = false;
+        $reportedModelMismatch = false;
+
+        // 1. Check against existing CatalogItem by Asset name.
+        if (isset($catalogLookup['byName'][$nameKey])) {
+            $entry = $catalogLookup['byName'][$nameKey];
+
+            if (count($entry['categories']) === 1 && ! isset($entry['categories'][$categoryId])) {
+                $expectedItem = reset($entry['categories']);
+                $errors[] = "Item '{$categoryName}' does not match '{$assetName}' (expected Item: {$expectedItem}).";
+                $reportedItemMismatch = true;
+            }
+
+            if ($brandId !== null && count($entry['brands']) === 1 && ! isset($entry['brands'][$brandId])) {
+                $expectedBrand = reset($entry['brands']);
+                if (! $this->areCompatibleBrands($brandName ?? '', $expectedBrand)) {
+                    $errors[] = "Brand '{$brandName}' does not match '{$assetName}' (expected Brand: {$expectedBrand}).";
+                    $reportedBrandMismatch = true;
+                }
+            }
+
+            if ($modelName !== null && $entry['models'] !== []) {
+                $modelMatched = false;
+                foreach ($modelKeys as $key) {
+                    if (isset($entry['models'][$key])) {
+                        $modelMatched = true;
+                        break;
+                    }
+                }
+                if (! $modelMatched) {
+                    $expectedModels = implode(', ', array_unique(array_values($entry['models'])));
+                    $errors[] = "Model '{$modelName}' does not match '{$assetName}' (expected Model: {$expectedModels}).";
+                    $reportedModelMismatch = true;
+                }
+            }
+        }
+
+        // 2. Check against existing CatalogItem by (Brand + Model) pair.
+        if ($brandId !== null && $modelKeys !== [] && ! $reportedItemMismatch) {
+            foreach ($modelKeys as $modelKey) {
+                $pairKey = "{$brandId}|{$modelKey}";
+                if (! isset($catalogLookup['byBrandModel'][$pairKey])) {
+                    continue;
+                }
+                $categories = $catalogLookup['byBrandModel'][$pairKey]['categories'];
+                if (count($categories) === 1 && ! isset($categories[$categoryId])) {
+                    $expectedItem = reset($categories);
+                    $errors[] = "Item '{$categoryName}' does not match {$brandName} {$modelName} (expected Item: {$expectedItem}).";
+                    $reportedItemMismatch = true;
+                    break;
+                }
+            }
+        }
+
+        // 3. Check against existing CatalogItem by Model alone (for distinct models).
+        if ($modelKeys !== []) {
+            foreach ($modelKeys as $modelKey) {
+                if (! isset($catalogLookup['byModel'][$modelKey])) {
+                    continue;
+                }
+                $entry = $catalogLookup['byModel'][$modelKey];
+
+                if (! $reportedBrandMismatch && $brandId !== null && count($entry['brands']) === 1 && ! isset($entry['brands'][$brandId])) {
+                    $expectedBrand = reset($entry['brands']);
+                    if (! $this->areCompatibleBrands($brandName ?? '', $expectedBrand)) {
+                        $errors[] = "Brand '{$brandName}' does not match model '{$modelName}' (expected Brand: {$expectedBrand}).";
+                        $reportedBrandMismatch = true;
+                    }
+                }
+
+                if (! $reportedItemMismatch && count($entry['categories']) === 1 && ! isset($entry['categories'][$categoryId])) {
+                    $expectedItem = reset($entry['categories']);
+                    $errors[] = "Item '{$categoryName}' does not match model '{$modelName}' (expected Item: {$expectedItem}).";
+                    $reportedItemMismatch = true;
+                }
+            }
+        }
+
+        // 4. Catch Brand conflict inside Asset name even for brand-new models not yet in catalog.
+        if (! $reportedBrandMismatch && $brandName !== null) {
+            $assetHasRowBrand = $this->containsWholePhrase($assetName, $brandName);
+            if (! $assetHasRowBrand) {
+                foreach ($activeBrandsByNormalized as $candidateBrand) {
+                    if ($this->areCompatibleBrands($brandName, $candidateBrand['name'])) {
+                        continue;
+                    }
+                    if ($this->containsWholePhrase($assetName, $candidateBrand['name'])) {
+                        $errors[] = "Brand '{$brandName}' does not match '{$candidateBrand['name']}' in Asset name '{$assetName}'.";
+                        $reportedBrandMismatch = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // 5. Catch Model conflict when Asset name starts with Brand (e.g. "Dell Latitude 5440" + Model "Swift 3").
+        if (! $reportedModelMismatch && ! $reportedBrandMismatch && $brandName !== null && $modelName !== null) {
+            $brandPrefixPattern = '/^'.preg_quote($brandName, '/').'\s+(.+)$/iu';
+            if (preg_match($brandPrefixPattern, $assetName, $matches) === 1) {
+                $assetModelPart = trim($matches[1]);
+                $assetModelCompact = $this->compactAlnum($assetModelPart);
+                $fullAssetCompact = $this->compactAlnum($assetName);
+                $rowModelCompact = $this->compactAlnum($modelName);
+                $strippedRowModel = trim((string) preg_replace('/^'.preg_quote($brandName, '/').'\s+/iu', '', $modelName));
+                $strippedCompact = $this->compactAlnum($strippedRowModel);
+
+                $matchesAsset = $assetModelCompact !== ''
+                    && ($rowModelCompact === $assetModelCompact
+                        || $rowModelCompact === $fullAssetCompact
+                        || $strippedCompact === $assetModelCompact
+                        || str_contains($assetModelCompact, $strippedCompact)
+                        || str_contains($strippedCompact, $assetModelCompact));
+
+                if (! $matchesAsset) {
+                    $errors[] = "Model '{$modelName}' does not match Asset name '{$assetName}' (expected Model: {$assetModelPart}).";
+                    $reportedModelMismatch = true;
+                }
+            }
+        }
+
+        // 6. Catch clear Item-type keyword conflicts inside Asset name (e.g. "Office Laptop" marked as "Mobile Phone").
+        if (! $reportedItemMismatch) {
+            $distinctItemTypes = ['Laptop', 'Desktop', 'Mobile Phone', 'Tablet', 'Printer'];
+            $normalizedRowItem = mb_strtolower($categoryName);
+            if (in_array($normalizedRowItem, array_map('mb_strtolower', $distinctItemTypes), true)
+                && ! $this->containsWholePhrase($assetName, $categoryName)
+            ) {
+                foreach ($distinctItemTypes as $otherType) {
+                    if (mb_strtolower($otherType) === $normalizedRowItem) {
+                        continue;
+                    }
+                    if ($this->containsWholePhrase($assetName, $otherType)) {
+                        $errors[] = "Item '{$categoryName}' conflicts with '{$otherType}' in Asset name '{$assetName}'.";
+                        $reportedItemMismatch = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // 7. Catch conflicting Item assignments for the same Brand + Model within the uploaded file.
+        if (! $reportedItemMismatch && $brandId !== null && $modelKeys !== []) {
+            $primaryModelKey = $modelKeys[0];
+            $filePairKey = "{$brandId}|{$primaryModelKey}";
+            if (isset($seenFileCatalogItems[$filePairKey]) && $seenFileCatalogItems[$filePairKey]['category_id'] !== $categoryId) {
+                $firstItem = $seenFileCatalogItems[$filePairKey]['category_name'];
+                $errors[] = "Item '{$categoryName}' conflicts with an earlier row for {$brandName} {$modelName} (Item: {$firstItem}).";
+            } else {
+                $seenFileCatalogItems[$filePairKey] = ['category_id' => $categoryId, 'category_name' => $categoryName];
+            }
+        }
+    }
+
+    /**
+     * Return normalized lookup keys for a model (both raw and without leading brand prefix).
+     *
+     * @return list<string>
+     */
+    private function modelVariantKeys(string $model, ?string $brandName): array
+    {
+        $keys = [];
+        $full = $this->normalizeText($model);
+        if ($full !== '') {
+            $keys[] = $full;
+        }
+
+        if ($brandName !== null && $brandName !== '') {
+            $stripped = trim((string) preg_replace('/^'.preg_quote($brandName, '/').'\s+/iu', '', $model));
+            $strippedKey = $this->normalizeText($stripped);
+            if ($strippedKey !== '' && $strippedKey !== $full) {
+                $keys[] = $strippedKey;
+            }
+        }
+
+        return $keys;
+    }
+
+    private function normalizeText(string $value): string
+    {
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $value)));
+    }
+
+    private function compactAlnum(string $value): string
+    {
+        return mb_strtolower((string) preg_replace('/[^a-z0-9]+/iu', '', $value));
+    }
+
+    private function containsWholePhrase(string $haystack, string $needle): bool
+    {
+        $needle = trim($needle);
+        if ($needle === '') {
+            return false;
+        }
+
+        return preg_match('/(?<![a-z0-9])'.preg_quote($needle, '/').'(?![a-z0-9])/iu', $haystack) === 1;
+    }
+
+    private function areCompatibleBrands(string $first, string $second): bool
+    {
+        $a = Brand::normalize($first);
+        $b = Brand::normalize($second);
+        if ($a === $b) {
+            return true;
+        }
+
+        $appleFamily = ['apple', 'macbook', 'iphone', 'ipad'];
+
+        return in_array($a, $appleFamily, true) && in_array($b, $appleFamily, true);
     }
 
     /**

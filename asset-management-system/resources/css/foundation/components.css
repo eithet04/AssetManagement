@@ -2218,7 +2218,6 @@ textarea.ui-control {
     max-height: 190px;
     overflow-y: auto;
     padding: 5px;
-    scrollbar-width: thin;
 }
 
 .brand-combo-option {
@@ -3875,7 +3874,6 @@ dialog.ui-dialog:has(.asset-edit-form) .ui-dialog-head {
 dialog.ui-dialog:has(.user-modal-form) .ui-dialog-body,
 dialog.ui-dialog:has(.asset-edit-form) .ui-dialog-body {
     padding: var(--space-4) var(--space-5);
-    scrollbar-width: thin;
 }
 
 .user-modal-form .ui-form-grid,
