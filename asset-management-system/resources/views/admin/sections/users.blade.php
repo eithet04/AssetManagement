@@ -13,9 +13,9 @@
         <a class="ui-btn ui-btn-secondary" href="{{ route('admin.users.import-template') }}">
             <x-icon name="download" /> Template
         </a>
-        <button class="ui-btn ui-btn-secondary" type="button" data-dialog-open="import-employees">
+        <a class="ui-btn ui-btn-secondary" href="{{ route('admin.users.import.index') }}">
             <x-icon name="upload" /> Import
-        </button>
+        </a>
         <button class="ui-btn ui-btn-primary" type="button" data-dialog-open="add-user">
             <x-icon name="plus" /> Add employee
         </button>
@@ -27,8 +27,15 @@
 @if (session('import_failures'))
     <x-alert tone="warning" class="users-import-failures">
         <div>
-            <strong>Import failures</strong>
+            <strong>Skipped import rows</strong>
             <ul>@foreach (session('import_failures') as $failure)<li>{{ $failure }}</li>@endforeach</ul>
+            @if (session('import_error_token'))
+                <div style="margin-top: 10px;">
+                    <a class="ui-btn ui-btn-secondary ui-btn-sm" href="{{ route('admin.users.import.errors', ['token' => session('import_error_token')]) }}">
+                        <x-icon name="download" /> Download error rows (.xlsx)
+                    </a>
+                </div>
+            @endif
         </div>
     </x-alert>
 @endif

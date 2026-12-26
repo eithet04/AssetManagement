@@ -42,7 +42,7 @@
                     <p class="notif-message">{{ $notification->data['message'] }}</p>
                 @endif
                 <time class="notif-time" datetime="{{ $notification->created_at?->toDateString() }}">
-                    {{ $notification->created_at?->format('M j, Y') ?? '—' }}
+                    {{ $notification->created_at?->format('d M Y') ?? '—' }}
                 </time>
             </div>
 

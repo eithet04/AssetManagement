@@ -20,7 +20,7 @@
         @forelse ($verificationSessions as $session)
             @forelse ($session->items as $item)
                 <tr>
-                    <td><span class="ui-cell-main">{{ $session->verified_at?->format('M j, Y') }}</span><span class="ui-cell-sub">by {{ $session->verifier?->name }}</span></td>
+                    <td><span class="ui-cell-main">{{ $session->verified_at?->format('d M Y') }}</span><span class="ui-cell-sub">by {{ $session->verifier?->name }}</span></td>
                     <td><span class="ui-code">{{ $item->asset?->asset_code ?? '—' }}</span></td>
                     <td><span class="ui-code">{{ $item->observed_asset_code ?? '—' }}</span></td>
                     <td><x-badge :status="$item->finding" /></td>
@@ -35,7 +35,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="6" class="ui-muted">No findings in the {{ $session->verified_at?->format('M j, Y') }} check.</td></tr>
+                <tr><td colspan="6" class="ui-muted">No findings in the {{ $session->verified_at?->format('d M Y') }} check.</td></tr>
             @endforelse
         @empty
             <x-table.empty colspan="6" title="No asset verifications recorded." message="The Asset Controller records physical checks to confirm assets are where the register says.">@if ($canVerify)<button class="ui-btn ui-btn-primary ui-btn-sm" type="button" data-dialog-open="record-check"><x-icon name="plus" /> Record check</button>@endif</x-table.empty>

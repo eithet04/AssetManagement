@@ -21,8 +21,6 @@ use Illuminate\Support\Facades\DB;
  */
 class MaintenanceWorkflowService
 {
-    private const REVIEWERS = [User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER];
-
     /**
      * @param  array<string, mixed>  $validated
      */
@@ -70,17 +68,26 @@ class MaintenanceWorkflowService
         });
 
         $asset = $record->asset;
+        // Notify all active users whose role grants `maintenance.manage` or `maintenance.inspect` (built-in or custom roles),
+        // excluding the reporter (who receives their own confirmation notification below).
         $reviewers = User::query()
+            ->with('role.permissions')
             ->where('is_active', true)
-            ->whereHas('role', fn ($query) => $query->whereIn('slug', self::REVIEWERS))
-            ->get();
+            ->whereNotNull('role_id')
+            ->whereKeyNot($reporter->id)
+            ->get()
+            ->filter(fn (User $user): bool => $user->hasAnyPermission(['maintenance.manage', 'maintenance.inspect']));
 
         foreach ($reviewers as $reviewer) {
+            $url = $reviewer->hasAnyPermission(['maintenance.manage', 'maintenance.view'])
+                ? route('operations.maintenance').'#reported'
+                : route('it.assets.show', $asset);
+
             $reviewer->notify(new AssetOperationNotification(
                 kind: 'maintenance_report',
                 title: 'Problem reported',
                 message: "{$reporter->name} reported a problem with {$asset->asset_code} · {$asset->name}: {$record->description}",
-                url: route('operations.maintenance').'#reported',
+                url: $url,
                 details: ['maintenance_record_id' => $record->id, 'request_id' => $record->id, 'asset_id' => $asset->id],
             ));
         }

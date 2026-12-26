@@ -35,7 +35,7 @@ class ReportsDashboardController extends Controller
             $end = $start->addDays(6)->endOfDay();
             $labels = collect(range(0, 6))->map(fn (int $offset): string => $start->addDays($offset)->format('Y-m-d'));
             $dateInput = $anchor->format('Y-m-d');
-            $periodLabel = $start->format('M j').' to '.$end->format('M j, Y');
+            $periodLabel = $start->format('M j').' to '.$end->format('d M Y');
         } elseif ($period === 'month') {
             $anchor = $this->parseDate($dateValue, '!Y-m') ?? $today;
             $start = $anchor->startOfMonth();

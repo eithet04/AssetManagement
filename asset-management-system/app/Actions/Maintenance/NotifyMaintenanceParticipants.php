@@ -9,44 +9,38 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
 
 /**
- * Tells everyone involved in a repair what changed: the person who asked for
- * it, the assigned technician, Admins and Asset Controllers.
- *
- * Requesters get a link to their own maintenance request list.
+ * Notifies maintenance participants dynamically based on RBAC permissions
+ * (anyone whose role grants `maintenance.manage` or `maintenance.inspect`),
+ * plus the reporter and assigned technician.
  */
 class NotifyMaintenanceParticipants
 {
-    /**
-     * Roles that can open the Maintenance page.
-     *
-     * @var list<string>
-     */
-    private const MAINTENANCE_PAGE_ROLES = [User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER, User::ROLE_IT_TECHNICIAN];
-
     /**
      * @param  bool  $skipReporter  the caller tells the reporter separately
      */
     public function handle(MaintenanceRecord $record, string $title, string $message, ?User $except = null, bool $skipReporter = false): void
     {
-        $record->loadMissing(['asset.category', 'createdBy.role', 'assignedTo.role']);
+        $record->loadMissing(['asset.category', 'createdBy.role.permissions', 'assignedTo.role.permissions']);
 
-        $roles = [User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER];
-        $roleUsers = User::query()->with('role')
+        $permissionUsers = User::query()
+            ->with('role.permissions')
             ->where('is_active', true)
-            ->whereHas('role', fn ($query) => $query->whereIn('slug', $roles))
-            ->get();
+            ->whereNotNull('role_id')
+            ->get()
+            ->filter(fn (User $user): bool => $user->hasAnyPermission(['maintenance.manage', 'maintenance.inspect']));
+
         /** @var Collection<int, User> $recipients */
         $recipients = collect([$skipReporter ? null : $record->createdBy, $record->assignedTo])
             ->filter()
-            ->merge($roleUsers)
+            ->merge($permissionUsers)
             ->unique('id')
-            ->reject(fn (User $user) => $except && $user->is($except))
+            ->reject(fn (User $user): bool => $except !== null && $user->is($except))
             ->values();
 
         [$canOpenMaintenance, $others] = $recipients->partition(
-            fn (User $user) => in_array($user->role?->slug, self::MAINTENANCE_PAGE_ROLES, true),
+            fn (User $user): bool => $user->hasAnyPermission(['maintenance.view', 'maintenance.manage', 'maintenance.inspect']),
         );
-        [$employees, $others] = $others->partition(fn (User $user) => $user->role?->slug === User::ROLE_EMPLOYEE);
+
         $details = [
             'maintenance_record_id' => $record->id,
             'request_id' => $record->id,
@@ -62,13 +56,6 @@ class NotifyMaintenanceParticipants
             details: $details,
         ));
         Notification::send($others, new AssetOperationNotification(
-            kind: 'maintenance_update',
-            title: $title,
-            message: $message,
-            url: route('operations.my-maintenance'),
-            details: $details,
-        ));
-        Notification::send($employees, new AssetOperationNotification(
             kind: 'maintenance_update',
             title: $title,
             message: $message,

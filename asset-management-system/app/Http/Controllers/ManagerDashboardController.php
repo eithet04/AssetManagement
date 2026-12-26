@@ -25,7 +25,11 @@ class ManagerDashboardController extends Controller
         $statusCounts = Asset::displayStatusCounts($assetQuery);
         $pendingQuery = AssetRequest::query()
             ->where('status', 'pending')
-            ->when($departmentId, fn ($query) => $query->where('department_id', (int) $departmentId), fn ($query) => $query->where('requester_user_id', $request->user()->id));
+            ->when(
+                $departmentId,
+                fn ($query) => $query->where('department_id', (int) $departmentId),
+                fn ($query) => $query->whereRaw('1 = 0'),
+            );
 
         return view('manager.dashboard', [
             'statusCounts' => $statusCounts,

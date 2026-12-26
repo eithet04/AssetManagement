@@ -43,7 +43,7 @@
                         <td><span class="asset-category-pill">{{ $asset->category?->name ?? '—' }}</span></td>
                         <td>{{ collect([$asset->brand, $asset->model])->filter()->implode(' · ') ?: '—' }}</td>
                         <td><span class="ui-code">{{ $asset->serial_number ?? '—' }}</span></td>
-                        <td class="emp-date">{{ $asset->assignments->first()?->assigned_at?->format('M j, Y') ?? '—' }}</td>
+                        <td class="emp-date">{{ $asset->assignments->first()?->assigned_at?->format('d M Y') ?? '—' }}</td>
                         <td>{{ $asset->location?->name ?? '—' }}</td>
                         <td>
                             <div class="emp-status-group">

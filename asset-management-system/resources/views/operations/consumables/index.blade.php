@@ -252,7 +252,7 @@
                             </span>
                         </div>
                         <div class="consumables-activity-date">
-                            <time datetime="{{ $tx->occurred_at->toDateString() }}">{{ $tx->occurred_at->format('M j, Y') }}</time>
+                            <time datetime="{{ $tx->occurred_at->toDateString() }}">{{ $tx->occurred_at->format('d M Y') }}</time>
                             <span>by {{ $tx->recordedBy?->name ?? 'Former user' }}</span>
                         </div>
                         <div class="consumables-activity-amount">

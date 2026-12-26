@@ -18,7 +18,7 @@
             <tbody>
                 @forelse ($recentInspections as $inspection)
                     <tr>
-                        <td><span class="ui-cell-main">{{ $inspection->occurred_at?->format('M j, Y') }}</span><span class="ui-cell-sub">{{ $inspection->user?->name ?? '—' }}</span></td>
+                        <td><span class="ui-cell-main">{{ $inspection->occurred_at?->format('d M Y') }}</span><span class="ui-cell-sub">{{ $inspection->user?->name ?? '—' }}</span></td>
                         <td><a class="ui-link" href="{{ route('it.assets.show', $inspection->asset) }}">{{ $inspection->asset?->name }}</a><span class="ui-cell-sub ui-code">{{ $inspection->asset?->asset_code }}</span></td>
                         <td>{{ ucfirst($inspection->details['previous_condition'] ?? '—') }} → {{ ucfirst($inspection->details['updated_condition'] ?? '—') }}</td>
                         <td><span class="ui-clamp">{{ $inspection->details['technical_notes'] ?? '—' }}</span></td>

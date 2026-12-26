@@ -74,16 +74,13 @@ class NotificationAttachmentController extends Controller
     private function maintenanceAttachmentPath(Request $request, int $id): ?string
     {
         $record = MaintenanceRecord::query()->findOrFail($id);
-        if ($request->user()->role?->slug === User::ROLE_IT_TECHNICIAN) {
-            abort_unless($record->assigned_to_user_id === $request->user()->id, 403);
-        } elseif (in_array($request->user()->role?->slug, [User::ROLE_EMPLOYEE, User::ROLE_MANAGER, User::ROLE_HR_ADMIN_STAFF, User::ROLE_FINANCE_OFFICER], true)) {
-            abort_unless($record->created_by_user_id === $request->user()->id, 403);
-        } else {
-            abort_unless(in_array($request->user()->role?->slug, [
-                User::ROLE_ADMIN,
-                User::ROLE_ASSET_CONTROLLER,
-            ], true), 403);
-        }
+        $user = $request->user();
+
+        $authorized = $user->hasPermission('maintenance.manage')
+            || $record->created_by_user_id === $user->id
+            || ($user->hasPermission('maintenance.inspect') && $record->assigned_to_user_id === $user->id);
+
+        abort_unless($authorized, 403);
 
         return $record->attachment_path;
     }

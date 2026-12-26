@@ -64,11 +64,11 @@
                     </div>
                     <div>
                         <span>Created</span>
-                        <strong>{{ $item->created_at->format('M j, Y') }}</strong>
+                        <strong>{{ $item->created_at->format('d M Y') }}</strong>
                     </div>
                     <div>
                         <span>Updated</span>
-                        <strong>{{ $item->updated_at->format('M j, Y') }}</strong>
+                        <strong>{{ $item->updated_at->format('d M Y') }}</strong>
                     </div>
                 </div>
             </div>
@@ -104,7 +104,7 @@
                         $txLabel = ['in' => 'Stock in', 'out' => 'Given out', 'adjustment' => 'Adjustment'][$tx->type] ?? str($tx->type)->headline();
                     @endphp
                     <tr>
-                        <td class="consumable-tx-date">{{ $tx->occurred_at->format('M j, Y') }}</td>
+                        <td class="consumable-tx-date">{{ $tx->occurred_at->format('d M Y') }}</td>
                         <td><span class="consumable-tx-type is-{{ $txTone }}">{{ $txLabel }}</span></td>
                         <td>
                             <span class="consumable-tx-change is-{{ $txTone }}">

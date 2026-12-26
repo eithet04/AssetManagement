@@ -19,7 +19,7 @@
             <div class="dash-hero-main">
                 <span class="dash-eyebrow">
                     <span class="dash-live-dot" aria-hidden="true"></span>
-                    {{ now()->format('D, M j, Y') }} · {{ $user->role?->name ?? 'Employee' }}
+                    {{ now()->format('D, d M Y') }} · {{ $user->role?->name ?? 'Employee' }}
                 </span>
                 <h1 class="dash-hero-title">Good {{ $greeting }}, {{ $user->name }}</h1>
             </div>

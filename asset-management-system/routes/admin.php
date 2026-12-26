@@ -31,6 +31,7 @@ Route::middleware('auth.admin')->prefix('admin')->name('admin.')->group(function
     Route::get('/users/import-template', [EmployeeImportController::class, 'template'])->name('users.import-template');
     Route::post('/users/import/preview', [EmployeeImportController::class, 'preview'])->name('users.import.preview');
     Route::post('/users/import/confirm', [EmployeeImportController::class, 'confirm'])->name('users.import.confirm');
+    Route::get('/users/import/{token}/errors', [EmployeeImportController::class, 'errorRows'])->whereUuid('token')->name('users.import.errors');
     Route::post('/users', [EmployeeController::class, 'store'])->name('users.store');
     Route::post('/users/import', [EmployeeImportController::class, 'import'])->name('users.import');
     Route::put('/users/{user}', [EmployeeController::class, 'update'])->name('users.update');

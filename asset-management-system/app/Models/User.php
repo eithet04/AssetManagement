@@ -94,6 +94,11 @@ class User extends Authenticatable
         return $this->dataScope($module) === Role::SCOPE_DEPARTMENT;
     }
 
+    public function isOwnScoped(?string $module = null): bool
+    {
+        return $this->dataScope($module) === Role::SCOPE_OWN;
+    }
+
     public function dashboardRoute(): ?string
     {
         if (! $this->role) {

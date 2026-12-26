@@ -508,7 +508,7 @@
                 <div class="report-logo" aria-hidden="true">A</div>
                 <div class="report-heading">
                     <h1>Asset register</h1>
-                    <p class="report-meta">Generated {{ $generatedAt->format('M j, Y') }}</p>
+                    <p class="report-meta">Generated {{ $generatedAt->format('d M Y') }}</p>
                     @if ($activeFilters->isNotEmpty())
                         <div class="report-filters">
                             @foreach ($activeFilters as $key => $value)
@@ -595,7 +595,7 @@
                         </td>
                         <td class="cell-date">
                             @if ($asset->purchase_date)
-                                {{ $asset->purchase_date->format('M j, Y') }}
+                                {{ $asset->purchase_date->format('d M Y') }}
                             @else
                                 <span class="cell-empty">—</span>
                             @endif
@@ -624,7 +624,7 @@
 
         <footer class="report-footer">
             <span>Axora Asset Management System</span>
-            <span>{{ number_format($totalCount) }} records · {{ $generatedAt->format('M j, Y') }}</span>
+            <span>{{ number_format($totalCount) }} records · {{ $generatedAt->format('d M Y') }}</span>
         </footer>
     </main>
 </body>

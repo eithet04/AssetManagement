@@ -26,16 +26,22 @@
                 <div class="purchase-import-body">
                     <div class="ui-stat-grid" aria-label="Import results">
                         <x-stat-card label="Imported" :value="$result['imported']" tone="success" icon="check-circle" />
-                        <x-stat-card label="Failed" :value="$result['failed']" :tone="$result['failed'] > 0 ? 'danger' : 'neutral'" icon="alert" />
+                        <x-stat-card label="Invalid" :value="$result['failed']" :tone="$result['failed'] > 0 ? 'danger' : 'neutral'" icon="alert" />
                         <x-stat-card label="Duplicates skipped" :value="$result['duplicates']" :tone="$result['duplicates'] > 0 ? 'warning' : 'neutral'" icon="clock" />
                     </div>
 
                     <div class="purchase-import-actions">
-                        @if ($result['failed_path'])
-                            <a class="ui-btn ui-btn-secondary" href="{{ route('operations.purchases.import.failed', ['token' => $token]) }}">
-                                <x-icon name="download" /> Download failed rows
-                            </a>
-                        @endif
+                        <div class="import-action-group">
+                            @if (! empty($result['error_xlsx_path']))
+                                <a class="ui-btn ui-btn-secondary" href="{{ route('operations.purchases.import.errors', ['token' => $token]) }}">
+                                    <x-icon name="download" /> Download error rows (.xlsx)
+                                </a>
+                            @elseif (! empty($result['failed_path']))
+                                <a class="ui-btn ui-btn-secondary" href="{{ route('operations.purchases.import.failed', ['token' => $token]) }}">
+                                    <x-icon name="download" /> Download failed rows
+                                </a>
+                            @endif
+                        </div>
                         <a class="ui-btn ui-btn-primary" href="{{ route('operations.purchases') }}">
                             View purchases <x-icon name="arrow-right" />
                         </a>
@@ -44,9 +50,10 @@
             </section>
         @elseif ($preview)
             @php
+                $totalRows = count($preview['rows']);
                 $validCount = count(array_filter($preview['rows'], fn (array $row): bool => $row['errors'] === [] && ! $row['duplicate']));
-                $failedCount = count(array_filter($preview['rows'], fn (array $row): bool => $row['errors'] !== []));
-                $duplicateCount = count(array_filter($preview['rows'], fn (array $row): bool => $row['duplicate']));
+                $errorCount = $totalRows - $validCount;
+                $duplicateCount = count(array_filter($preview['rows'], fn (array $row): bool => (bool) ($row['duplicate'] ?? false)));
             @endphp
 
             @if ($preview['fileErrors'])
@@ -56,150 +63,142 @@
                 </x-alert>
             @endif
 
+            @if ($errorCount > 0 && $validCount > 0)
+                <x-alert tone="info">
+                    Valid rows can be imported now. Highlighted error/duplicate rows will be skipped — download them as an Excel file to fix and re-upload.
+                </x-alert>
+            @endif
+
             <section class="ui-card purchase-import-card" aria-labelledby="preview-title">
-                <div class="purchase-entry-heading">
-                    <div class="purchase-entry-heading-main">
-                        <span class="purchase-entry-section-icon" aria-hidden="true"><x-icon name="verification" /></span>
-                        <div><h2 id="preview-title">Review rows</h2></div>
-                    </div>
-                    <span class="purchase-entry-item-count">{{ count($preview['rows']) }} {{ \Illuminate\Support\Str::plural('row', count($preview['rows'])) }}</span>
-                </div>
+                <x-import-preview-toolbar
+                    :total="$totalRows"
+                    :valid="$validCount"
+                    :errors="$errorCount"
+                    :duplicates="$duplicateCount"
+                    titleId="preview-title"
+                />
 
                 <div class="purchase-import-body">
-                    <x-table caption="CSV preview">
+                    <x-table caption="Purchase import preview" class="import-preview-table">
+                        <colgroup>
+                            <col style="width: 5%">
+                            <col style="width: 11%">
+                            <col style="width: 20%">
+                            <col style="width: 10%">
+                            <col style="width: 14%">
+                            <col style="width: 13%">
+                            <col style="width: 27%">
+                        </colgroup>
                         <thead>
                             <tr>
                                 <th>Row</th>
                                 <th>Received</th>
-                                <th>Item name</th>
-                                <th>Item</th>
-                                <th>Brand / model</th>
+                                <th>Item / Brand</th>
+                                <th>Item type</th>
                                 <th>Supplier</th>
-                                <th class="ui-col-num">Qty</th>
-                                <th class="ui-col-num">Unit cost</th>
+                                <th class="ui-col-num">Qty / Cost</th>
                                 <th>Status</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse (array_slice($preview['rows'], 0, 100) as $row)
-                                <tr>
+                            @forelse (array_slice($preview['rows'], 0, 1000) as $row)
+                                @php
+                                    $fields = $row['error_fields'] ?? [];
+                                    $isDup = (bool) ($row['duplicate'] ?? false);
+                                    $isInv = $row['errors'] !== [];
+                                    $isErr = $isDup || $isInv;
+                                    $itemCellErr = in_array('item_name', $fields, true) || in_array('brand', $fields, true) || in_array('model', $fields, true);
+                                    $qtyCostErr = in_array('quantity', $fields, true) || in_array('purchase_cost', $fields, true);
+                                @endphp
+                                <tr data-import-row="{{ $isErr ? 'error' : 'valid' }}">
                                     <td>{{ $row['number'] }}</td>
-                                    <td>{{ $row['data']['received_at'] ?? ($row['values'][8] ?? '—') }}</td>
-                                    <td>{{ $row['data']['item_name'] ?? ($row['values'][0] ?? '—') }}</td>
-                                    <td>{{ $row['values'][1] ?? '—' }}</td>
-                                    <td>{{ collect([$row['values'][2] ?? null, $row['values'][3] ?? null])->filter()->implode(' · ') ?: '—' }}</td>
-                                    <td>{{ $row['data']['supplier'] ?? ($row['values'][6] ?? '—') }}</td>
-                                    <td class="ui-col-num">{{ $row['data']['quantity'] ?? ($row['values'][4] ?? '—') }}</td>
-                                    <td class="ui-col-num">{{ $row['data']['purchase_cost'] ?? ($row['values'][5] ?? '—') }}</td>
+                                    <td @class(['import-cell-error' => in_array('received_at', $fields, true)])>{{ $row['data']['received_at'] ?? ($row['values'][8] ?? '—') }}</td>
+                                    <td @class(['import-cell-error' => $itemCellErr])>
+                                        <span class="ui-cell-main">{{ $row['data']['item_name'] ?? ($row['values'][0] ?? '—') }}</span>
+                                        @php($bm = collect([$row['values'][2] ?? null, $row['values'][3] ?? null])->filter()->implode(' · '))
+                                        @if ($bm !== '')
+                                            <span class="ui-cell-sub">{{ $bm }}</span>
+                                        @endif
+                                    </td>
+                                    <td @class(['import-cell-error' => in_array('category', $fields, true)])>{{ $row['values'][1] ?? '—' }}</td>
+                                    <td @class(['import-cell-error' => in_array('supplier', $fields, true)])>{{ $row['data']['supplier'] ?? ($row['values'][6] ?? '—') }}</td>
+                                    <td @class(['ui-col-num', 'import-cell-error' => $qtyCostErr])>
+                                        <span class="ui-cell-main">{{ $row['data']['quantity'] ?? ($row['values'][4] ?? '—') }}</span>
+                                        <span class="ui-cell-sub">{{ $row['data']['purchase_cost'] ?? ($row['values'][5] ?? '—') }}</span>
+                                    </td>
                                     <td>
-                                        @if ($row['duplicate'])
-                                            <x-badge tone="warning">Duplicate</x-badge>
-                                        @elseif ($row['errors'])
-                                            <x-badge tone="danger">Error</x-badge>
-                                            <ul class="purchase-import-errors">@foreach ($row['errors'] as $error)<li>{{ $error }}</li>@endforeach</ul>
+                                        @if ($isErr)
+                                            <div class="import-status-badges">
+                                                @if ($isDup)
+                                                    <x-badge tone="warning">Duplicate</x-badge>
+                                                @endif
+                                                @if ($isInv)
+                                                    <x-badge tone="danger">✕ Invalid</x-badge>
+                                                @endif
+                                            </div>
+                                            <ul class="purchase-import-errors">
+                                                @if ($isDup && ! empty($row['duplicate_reason']))
+                                                    <li>{{ $row['duplicate_reason'] }}</li>
+                                                @endif
+                                                @foreach ($row['errors'] as $error)
+                                                    <li>{{ $error }}</li>
+                                                @endforeach
+                                            </ul>
                                         @else
-                                            <x-badge tone="success">Ready</x-badge>
+                                            <x-badge tone="success">✓ Valid</x-badge>
                                         @endif
                                     </td>
                                 </tr>
                             @empty
-                                <x-table.empty colspan="9" title="No purchase rows were found." />
+                                <x-table.empty colspan="7" title="No purchase rows were found." />
                             @endforelse
                         </tbody>
                     </x-table>
 
-                    @if (count($preview['rows']) > 100)
-                        <p class="ui-muted">Showing first 100 of {{ count($preview['rows']) }} rows.</p>
+                    <p class="ui-muted" data-import-filter-empty hidden>No rows match the selected filter.</p>
+
+                    @if ($totalRows > 1000)
+                        <p class="ui-muted">Showing first 1,000 of {{ number_format($totalRows) }} rows (all rows are validated and imported).</p>
                     @endif
 
                     <div class="purchase-import-actions">
-                        <a class="ui-btn ui-btn-secondary" href="{{ route('operations.purchases.import') }}">Choose another file</a>
+                        <div class="import-action-group">
+                            <a class="ui-btn ui-btn-secondary" href="{{ route('operations.purchases.import') }}">Choose another file</a>
+                            @if ($errorCount > 0 && $token)
+                                <a class="ui-btn ui-btn-secondary" href="{{ route('operations.purchases.import.errors', ['token' => $token]) }}">
+                                    <x-icon name="download" /> Download error rows (.xlsx)
+                                </a>
+                            @endif
+                        </div>
+
                         @if ($validCount > 0 && $preview['fileErrors'] === [])
                             <form method="POST" action="{{ route('operations.purchases.import.confirm') }}">
                                 @csrf
                                 <input type="hidden" name="token" value="{{ $token }}">
                                 <button class="ui-btn ui-btn-primary" type="submit">
-                                    Import {{ $validCount }} valid {{ \Illuminate\Support\Str::plural('purchase', $validCount) }}
+                                    Import {{ number_format($validCount) }} valid {{ \Illuminate\Support\Str::plural('row', $validCount) }}
                                     <x-icon name="arrow-right" />
                                 </button>
                             </form>
+                        @else
+                            <div class="import-disabled-wrap">
+                                <span class="import-disabled-reason">No valid rows to import — fix the highlighted rows and upload again.</span>
+                                <button class="ui-btn ui-btn-primary" type="button" disabled>
+                                    Import 0 valid rows
+                                </button>
+                            </div>
                         @endif
                     </div>
                 </div>
             </section>
         @else
-            <section class="ui-card purchase-import-card purchase-import-upload-card" aria-labelledby="upload-title">
-                <div class="purchase-entry-heading">
-                    <div class="purchase-entry-heading-main">
-                        <span class="purchase-entry-section-icon" aria-hidden="true"><x-icon name="upload" /></span>
-                        <div><h2 id="upload-title">Upload Excel or CSV</h2></div>
-                    </div>
-                    <span class="purchase-entry-item-count">Max 10 MB · 5,000 rows</span>
-                </div>
-
-                <form class="purchase-import-form" method="POST" action="{{ route('operations.purchases.import.preview') }}" enctype="multipart/form-data">
-                    @csrf
-                    <label class="purchase-import-dropzone @error('csv_file') has-error @enderror" for="purchase-csv-file" data-csv-dropzone>
-                        <input
-                            class="purchase-import-file-input"
-                            id="purchase-csv-file"
-                            type="file"
-                            name="csv_file"
-                            accept=".xlsx,.csv,text/csv"
-                            required
-                            data-csv-input
-                        >
-                        <span class="purchase-import-dropzone-icon" aria-hidden="true"><x-icon name="upload" /></span>
-                        <strong class="purchase-import-dropzone-title" data-csv-filename>Choose an Excel (.xlsx) or CSV file</strong>
-                        <span class="purchase-import-dropzone-meta">.XLSX · .CSV · YYYY-MM-DD</span>
-                    </label>
-                    @error('csv_file')
-                        <p class="ui-error">{{ $message }}</p>
-                    @enderror
-
-                    <div class="purchase-import-actions">
-                        <a class="ui-btn ui-btn-ghost" href="{{ route('operations.purchases') }}">Cancel</a>
-                        <button class="ui-btn ui-btn-primary" type="submit">
-                            Preview file <x-icon name="arrow-right" />
-                        </button>
-                    </div>
-                </form>
-            </section>
+            <x-import-dropzone
+                :action="route('operations.purchases.import.preview')"
+                :cancelUrl="route('operations.purchases')"
+                fieldName="csv_file"
+                inputId="purchase-csv-file"
+                hint=".XLSX or .CSV · Dates in YYYY-MM-DD (e.g. 2026-12-24)"
+            />
         @endif
     </div>
-
-    <script>
-    (() => {
-        const dropzone = document.querySelector('[data-csv-dropzone]');
-        const input = document.querySelector('[data-csv-input]');
-        const label = document.querySelector('[data-csv-filename]');
-        if (!dropzone || !input || !label) return;
-
-        const updateName = () => {
-            const file = input.files?.[0];
-            label.textContent = file ? file.name : 'Choose a CSV file or drag it here';
-            dropzone.classList.toggle('has-file', Boolean(file));
-        };
-
-        input.addEventListener('change', updateName);
-        ['dragenter', 'dragover'].forEach((type) => {
-            dropzone.addEventListener(type, (event) => {
-                event.preventDefault();
-                dropzone.classList.add('is-dragging');
-            });
-        });
-        ['dragleave', 'drop'].forEach((type) => {
-            dropzone.addEventListener(type, (event) => {
-                event.preventDefault();
-                dropzone.classList.remove('is-dragging');
-            });
-        });
-        dropzone.addEventListener('drop', (event) => {
-            const files = event.dataTransfer?.files;
-            if (!files?.length) return;
-            input.files = files;
-            updateName();
-        });
-    })();
-    </script>
 </x-layouts.app>

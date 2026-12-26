@@ -34,8 +34,12 @@ Route::middleware(['auth', 'role:management_viewer'])->prefix('viewer')->name('v
     Route::put('/password', [ProfileController::class, 'updatePassword'])->name('password.update');
 });
 
+// Legacy /it-technician URL redirect -> /maintenance-technician
+Route::middleware('auth')->get('/it-technician/{any?}', fn (?string $any = null) => redirect()->to('/maintenance-technician'.($any ? '/'.$any : '')))
+    ->where('any', '.*');
+
 // Maintenance Technician portal
-Route::middleware(['auth', 'permission:maintenance.inspect'])->prefix('it-technician')->name('it.')->group(function (): void {
+Route::middleware(['auth', 'permission:maintenance.inspect'])->prefix('maintenance-technician')->name('it.')->group(function (): void {
     Route::get('/', [MaintenanceTechnicianDashboardController::class, 'index'])->name('dashboard');
     Route::get('/assets', [MaintenanceTechnicianDashboardController::class, 'index'])->defaults('page', 'assets')->name('assets');
     Route::get('/inspections', [MaintenanceTechnicianDashboardController::class, 'index'])->defaults('page', 'inspections')->name('inspections');

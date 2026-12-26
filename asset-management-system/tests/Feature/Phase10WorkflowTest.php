@@ -78,7 +78,7 @@ class Phase10WorkflowTest extends TestCase
         $this->assertSame('reported', $record->status);
         $this->assertSame('assigned', $asset->fresh()->status);
         $this->assertSame(1, $controller->notifications()->get()->where('data.kind', 'maintenance_report')->count());
-        $this->assertSame(0, $technician->notifications()->count());
+        $this->assertSame(1, $technician->notifications()->get()->where('data.kind', 'maintenance_report')->count());
         $this->actingAs($controller)->get(route('operations.maintenance'))->assertOk()
             ->assertSeeText('Pending requests')->assertSeeText('The fan is very loud');
 

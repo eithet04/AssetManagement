@@ -214,7 +214,7 @@ class AdminManagementTest extends TestCase
             ->assertSee('data-dialog-open="edit-location-', false)
             ->assertSee('id="edit-location-', false)
             ->assertSeeText('Edit')
-            ->assertSeeText('Delete');
+            ->assertDontSee('data-confirm-title="Delete location?"', false);
     }
 
     public function test_location_delete_button_deactivates_without_removing_historical_asset_reference(): void

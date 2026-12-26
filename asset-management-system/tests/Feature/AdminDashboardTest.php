@@ -369,8 +369,8 @@ class AdminDashboardTest extends TestCase
             ->post(route('admin.assets.import'), ['csv_file' => $file]);
 
         $response->assertOk()
-            ->assertSeeText('Row 3: Assigned assets must be registered through the assignment workflow.')
-            ->assertSeeText("Row 3: Asset code 'AST-EXISTING' already exists.");
+            ->assertSeeText('Row 3: Assigned assets must be registered as Available first, then assigned through Daily Operations.')
+            ->assertSeeText("Row 3: Asset code 'AST-EXISTING' is already used by Existing laptop. Enter a unique asset code.");
         $this->assertDatabaseMissing('assets', ['asset_code' => 'AST-NEW']);
         $this->assertDatabaseCount('assets', 1);
         $this->assertDatabaseCount('asset_activities', 0);
@@ -394,8 +394,8 @@ class AdminDashboardTest extends TestCase
             ->post(route('admin.assets.import'), ['csv_file' => $file]);
 
         $response->assertOk()
-            ->assertSeeText('Row 2: The Purchase date field must be a valid date.')
-            ->assertSeeText('Row 2: The Purchase cost field must be greater than 0.');
+            ->assertSeeText("Row 2: Invalid Purchase Date 'not-a-date'. Use YYYY-MM-DD format")
+            ->assertSeeText("Row 2: Purchase Cost '-20' is invalid. Enter a number greater than 0 with up to 2 decimals (e.g. 1250.00).");
         $this->assertDatabaseMissing('assets', ['asset_code' => 'AST-BAD-DATA']);
 
         $conditionFile = UploadedFile::fake()->createWithContent('assets-bad-condition.csv', implode("\r\n", [
@@ -407,7 +407,7 @@ class AdminDashboardTest extends TestCase
             ->from(route('operations.assets'))
             ->post(route('admin.assets.import'), ['csv_file' => $conditionFile])
             ->assertOk()
-            ->assertSeeText('Row 2: Condition must be Good, Fair, Damaged, or Under maintenance.');
+            ->assertSeeText("Row 2: Condition 'Excellent' is invalid. Use Good, Fair, Damaged, or Under maintenance.");
         $this->assertDatabaseMissing('assets', ['asset_code' => 'AST-BAD-COND']);
         $this->assertDatabaseCount('asset_activities', 0);
     }
@@ -430,7 +430,7 @@ class AdminDashboardTest extends TestCase
             ->post(route('admin.assets.import'), ['csv_file' => $file]);
 
         $response->assertOk()
-            ->assertSeeText("Row 2: Location 'Unknown Site' was not found, is inactive, or is ambiguous.");
+            ->assertSeeText("Row 2: Location 'Unknown Site' was not found. Add it in Locations first.");
         $this->assertDatabaseMissing('assets', ['asset_code' => 'AST-UNKNOWN-LOCATION']);
         $this->assertDatabaseCount('asset_activities', 0);
     }

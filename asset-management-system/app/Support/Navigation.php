@@ -470,7 +470,19 @@ final class Navigation
         }
 
         if ($wanted->contains('pendingRequests')) {
-            $counts['pendingRequests'] = AssetRequest::query()->where('status', 'pending')->count();
+            if ($user->isDepartmentScoped()) {
+                $departmentId = $user->employee?->department_id;
+                $counts['pendingRequests'] = $departmentId
+                    ? AssetRequest::query()->where('status', 'pending')->where('department_id', (int) $departmentId)->count()
+                    : 0;
+            } elseif ($user->isOwnScoped()) {
+                $counts['pendingRequests'] = AssetRequest::query()
+                    ->where('requester_user_id', $user->id)
+                    ->where('status', 'pending')
+                    ->count();
+            } else {
+                $counts['pendingRequests'] = AssetRequest::query()->where('status', 'pending')->count();
+            }
         }
 
         return $counts;

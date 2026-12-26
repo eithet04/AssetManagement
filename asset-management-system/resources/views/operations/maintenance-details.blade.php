@@ -32,7 +32,7 @@
                         <span class="maint-type-pill">{{ $problemTypeLabel }}</span>
                     @endif
                 </div>
-                <span class="maint-hero-date">Submitted {{ $record->reported_at?->format('M j, Y') ?? '—' }}</span>
+                <span class="maint-hero-date">Submitted {{ $record->reported_at?->format('d M Y') ?? '—' }}</span>
             </div>
 
             <div class="maint-meta-grid">
@@ -62,9 +62,9 @@
                     <span>Reviewed / handled by</span>
                     <strong>{{ $record->approvedBy?->name ?? $record->receivedBy?->name ?? 'Pending review' }}</strong>
                     @if ($record->completed_at)
-                        <small>Completed {{ $record->completed_at->format('M j, Y') }}</small>
+                        <small>Completed {{ $record->completed_at->format('d M Y') }}</small>
                     @elseif ($record->approved_at)
-                        <small>Approved {{ $record->approved_at->format('M j, Y') }}</small>
+                        <small>Approved {{ $record->approved_at->format('d M Y') }}</small>
                     @endif
                 </div>
 
@@ -114,7 +114,7 @@
                             <span>Receipt handover</span>
                             <p>
                                 @if ($record->received_at)
-                                    Confirmed by {{ $record->receivedBy?->name }} · {{ $record->received_at->format('M j, Y') }}
+                                    Confirmed by {{ $record->receivedBy?->name }} · {{ $record->received_at->format('d M Y') }}
                                 @endif
                                 @if ($record->handover_remarks)
                                     @if ($record->received_at)<br>@endif
@@ -203,7 +203,7 @@
             <tbody>
                 @forelse ($record->history as $entry)
                     <tr>
-                        <td class="maint-date">{{ $entry->occurred_at?->format('M j, Y') }}</td>
+                        <td class="maint-date">{{ $entry->occurred_at?->format('d M Y') }}</td>
                         <td><strong>{{ str($entry->action)->replace('_', ' ')->headline() }}</strong></td>
                         <td>
                             {{ $entry->previous_status ? str($entry->previous_status)->replace('_', ' ')->headline().' → ' : '' }}{{ str($entry->new_status)->replace('_', ' ')->headline() }}

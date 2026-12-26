@@ -10,6 +10,7 @@ use App\Models\JobTitle;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\EmployeeSpreadsheetReader;
+use App\Support\ImportMessageHelper;
 use App\Support\InitialEmployeePassword;
 use App\Support\MyanmarPhoneNumber;
 use App\Support\XlsxTemplateBuilder;
@@ -26,40 +27,46 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Bulk employee import with upload preview, row-level validation, auto-normalization,
- * and duplicate detection (employee_code, email, phone).
+ * duplicate detection (employee_code, email, phone), and re-uploadable error-row export.
  *
  * Policy: PARTIAL IMPORT — valid rows are created and invalid/duplicate rows are skipped
- * with a per-row error report.
+ * and can be downloaded as a clean .xlsx workbook to fix and re-upload.
  */
 class EmployeeImportController extends Controller
 {
     private const DIRECTORY = 'employee-imports';
 
+    private const HEADERS = ['employee_code', 'full_name', 'email', 'phone', 'department', 'job_title', 'role'];
+
     public function index(Request $request, EmployeeSpreadsheetReader $reader): View
     {
         $token = $request->query('token');
         $preview = null;
+        $result = null;
 
         if (is_string($token) && Str::isUuid($token)) {
-            $staged = $this->staged($request, $token);
-            if ($staged && Storage::disk('local')->exists($staged['path'])) {
-                try {
-                    $file = new UploadedFile(
-                        Storage::disk('local')->path($staged['path']),
-                        $staged['original_name'] ?? basename($staged['path']),
-                        null,
-                        null,
-                        true,
-                    );
-                    $rows = $reader->rows($file);
-                    $preview = $this->parseRows($rows);
-                } catch (RuntimeException $exception) {
-                    $preview = ['rows' => [], 'fileErrors' => [$exception->getMessage()]];
+            $result = $this->storedResult($request, $token);
+            if (! $result) {
+                $staged = $this->staged($request, $token);
+                if ($staged && Storage::disk('local')->exists($staged['path'])) {
+                    try {
+                        $file = new UploadedFile(
+                            Storage::disk('local')->path($staged['path']),
+                            $staged['original_name'] ?? basename($staged['path']),
+                            null,
+                            null,
+                            true,
+                        );
+                        $rows = $reader->rows($file);
+                        $preview = $this->parseRows($rows);
+                    } catch (RuntimeException $exception) {
+                        $preview = ['rows' => [], 'fileErrors' => [$exception->getMessage()]];
+                    }
                 }
             }
         }
 
-        return view('admin.employees-import', compact('preview', 'token'));
+        return view('admin.employees-import', compact('preview', 'result', 'token'));
     }
 
     public function preview(Request $request): RedirectResponse
@@ -103,19 +110,72 @@ class EmployeeImportController extends Controller
                 ->withErrors(['employee_file' => $exception->getMessage()]);
         }
 
+        // Re-validate fresh against the live database right before importing.
         $parsed = $this->parseRows($rows);
         if ($parsed['fileErrors'] !== []) {
             return to_route('admin.users.import.index', ['token' => $token])
                 ->withErrors(['employee_file' => implode(' ', $parsed['fileErrors'])]);
         }
 
+        $validRowCount = count(array_filter($parsed['rows'], fn (array $r): bool => $r['errors'] === []));
+        if ($validRowCount === 0) {
+            return to_route('admin.users.import.index', ['token' => $token])
+                ->withErrors(['employee_file' => 'No valid rows remain after re-checking current records. Fix the highlighted rows and try again.']);
+        }
+
         $result = $this->persistValidRows($parsed);
+        $errorRows = array_values(array_filter($parsed['rows'], fn (array $row): bool => $row['errors'] !== []));
+
+        $errorPath = null;
+        if ($errorRows !== []) {
+            $errorPath = self::DIRECTORY.'/'.$token.'-errors.xlsx';
+            Storage::disk('local')->put($errorPath, $this->buildErrorWorkbookBinary($errorRows));
+        }
+
         Storage::disk('local')->delete($staged['path']);
         $request->session()->forget('employee_csv_imports.'.$token);
 
+        if ($errorPath !== null) {
+            $request->session()->put('employee_csv_results.'.$token, [
+                'user_id' => $request->user()->id,
+                'total' => $result['total'],
+                'created' => $result['created'],
+                'failed' => $result['failed'],
+                'duplicates' => count(array_filter($errorRows, fn (array $r): bool => $r['duplicate'])),
+                'error_path' => $errorPath,
+            ]);
+        }
+
         return to_route('admin.users')
-            ->with('status', "Import finished: {$result['total']} employees processed, {$result['created']} accounts created, {$result['failed']} failed.")
-            ->with('import_failures', $result['errors']);
+            ->with('status', "Import finished: {$result['total']} employees processed, {$result['created']} accounts created, {$result['failed']} skipped.")
+            ->with('import_failures', $result['errors'])
+            ->with('import_error_token', $errorPath !== null ? $token : null);
+    }
+
+    public function errorRows(Request $request, string $token, EmployeeSpreadsheetReader $reader): StreamedResponse
+    {
+        abort_unless(Str::isUuid($token), 404);
+
+        $savedResult = $this->storedResult($request, $token);
+        if ($savedResult && ! empty($savedResult['error_path']) && Storage::disk('local')->exists($savedResult['error_path'])) {
+            return Storage::disk('local')->download($savedResult['error_path'], 'employee-import-error-rows.xlsx');
+        }
+
+        $staged = $this->staged($request, $token);
+        abort_unless($staged && Storage::disk('local')->exists($staged['path']), 404);
+
+        $file = new UploadedFile(
+            Storage::disk('local')->path($staged['path']),
+            $staged['original_name'] ?? basename($staged['path']),
+            null,
+            null,
+            true,
+        );
+        $parsed = $this->parseRows($reader->rows($file));
+        $errorRows = array_values(array_filter($parsed['rows'], fn (array $row): bool => $row['errors'] !== []));
+        abort_if($errorRows === [], 404);
+
+        return $this->downloadErrorWorkbook($errorRows);
     }
 
     public function import(Request $request, EmployeeSpreadsheetReader $reader): RedirectResponse
@@ -158,7 +218,7 @@ class EmployeeImportController extends Controller
         return XlsxTemplateBuilder::download(
             filename: 'employee-import-template.xlsx',
             dataSheetName: 'Employees',
-            headers: ['employee_code', 'full_name', 'email', 'phone', 'department', 'job_title', 'role'],
+            headers: self::HEADERS,
             sampleRows: [
                 ['EMP-0001', 'Aye Min', 'aye.min@gmail.com', '+959785671086', $sampleDepartment, $sampleJobTitle, 'Employee'],
             ],
@@ -182,15 +242,19 @@ class EmployeeImportController extends Controller
 
     /**
      * Validate and auto-normalize parsed employee rows for preview or import.
+     * Preloads existing employees & users in bulk (zero N+1 queries) so 1,000+ rows validate instantly.
      *
      * @param  list<array<string, string|int>>  $rows
      * @return array{
      *     rows: list<array{
      *         number: int,
      *         values: array<string, mixed>,
+     *         raw_row: list<string>,
      *         prepared: ?array<string, mixed>,
      *         errors: list<string>,
-     *         duplicate: bool
+     *         error_fields: list<string>,
+     *         duplicate: bool,
+     *         has_invalid: bool
      *     }>,
      *     fileErrors: list<string>
      * }
@@ -204,20 +268,54 @@ class EmployeeImportController extends Controller
 
         $allRoles = Role::query()->get();
         $rolesByLower = [];
+        $roleNames = [];
         foreach ($allRoles as $role) {
             $rolesByLower[mb_strtolower($role->slug)] = $role;
             $rolesByLower[mb_strtolower(trim($role->name))] = $role;
+            $roleNames[] = trim($role->name);
         }
 
         $departmentsByLower = Department::query()
             ->where('is_active', true)
             ->get()
             ->keyBy(fn (Department $department) => mb_strtolower(trim($department->name)));
+        $activeDepartmentNames = $departmentsByLower->pluck('name')->values()->all();
 
         $jobTitlesByNormalized = JobTitle::query()
             ->where('is_active', true)
             ->get()
             ->keyBy(fn (JobTitle $jobTitle) => $jobTitle->normalized_name);
+        $activeJobTitleNames = $jobTitlesByNormalized->pluck('name')->values()->all();
+
+        // Bulk-preload existing employee codes, emails, and phones with holder labels (zero N+1 queries!).
+        $existingCodes = [];
+        $existingEmails = [];
+        $existingPhones = [];
+
+        foreach (Employee::query()->get(['employee_code', 'first_name', 'last_name', 'email', 'phone']) as $emp) {
+            $holderName = trim($emp->first_name.' '.$emp->last_name);
+            $holderLabel = $emp->employee_code ? "{$emp->employee_code} ({$holderName})" : $holderName;
+
+            if (filled($emp->employee_code)) {
+                $existingCodes[mb_strtolower($emp->employee_code)] = $holderName !== '' ? $holderName : $emp->employee_code;
+            }
+            if (filled($emp->email)) {
+                $existingEmails[mb_strtolower($emp->email)] = $holderLabel;
+            }
+            if (filled($emp->phone)) {
+                $existingPhones[$emp->phone] = $holderLabel;
+            }
+        }
+
+        foreach (User::query()->get(['name', 'email', 'phone']) as $user) {
+            if (filled($user->email)) {
+                $emailKey = mb_strtolower($user->email);
+                $existingEmails[$emailKey] ??= $user->name;
+            }
+            if (filled($user->phone)) {
+                $existingPhones[$user->phone] ??= $user->name;
+            }
+        }
 
         $seenCodes = [];
         $seenEmails = [];
@@ -227,7 +325,9 @@ class EmployeeImportController extends Controller
         foreach ($rows as $index => $row) {
             $line = (int) ($row['_row_number'] ?? ($index + 2));
             $rowErrors = [];
+            $errorFields = [];
             $isDuplicate = false;
+            $hasInvalid = false;
 
             $code = mb_strtoupper(trim((string) ($row['employee_code'] ?? '')));
             $usingFullName = array_key_exists('full_name', $row) || array_key_exists('name', $row);
@@ -244,13 +344,21 @@ class EmployeeImportController extends Controller
             $roleRaw = trim(preg_replace('/\s+/u', ' ', (string) ($row['role'] ?? '')) ?? '');
             $assignedRole = $roleRaw === '' ? $employeeRole : ($rolesByLower[mb_strtolower($roleRaw)] ?? null);
 
-            if ($code === '' || mb_strlen($code) > 50 || ! preg_match('/^[A-Z0-9][A-Z0-9_-]{1,49}$/', $code)) {
-                $rowErrors[] = 'employee_code must be 2–50 characters using letters, numbers, hyphens, or underscores (e.g. EMP-0001).';
+            if ($code === '') {
+                $rowErrors[] = 'Employee code is required (e.g. EMP-0001).';
+                $errorFields[] = 'employee_code';
+                $hasInvalid = true;
+            } elseif (mb_strlen($code) > 50 || ! preg_match('/^[A-Z0-9][A-Z0-9_-]{1,49}$/', $code)) {
+                $rowErrors[] = "Employee code '{$code}' is invalid. Use 2–50 letters, numbers, hyphens, or underscores (e.g. EMP-0001).";
+                $errorFields[] = 'employee_code';
+                $hasInvalid = true;
             }
 
             if ($usingFullName) {
                 if ($fullName === '' || mb_strlen($fullName) > 255 || ! preg_match('/\p{L}/u', $fullName) || preg_match('/^[=@]/', $fullName)) {
-                    $rowErrors[] = "full_name is required, must include letters, and cannot start with '=' or '@'.";
+                    $rowErrors[] = "Full name is required, must contain letters, and cannot start with '=' or '@'.";
+                    $errorFields[] = 'full_name';
+                    $hasInvalid = true;
                 } else {
                     $nameParts = preg_split('/\s+/u', $fullName, 2) ?: [];
                     $firstName = $nameParts[0] ?? $fullName;
@@ -258,54 +366,97 @@ class EmployeeImportController extends Controller
                 }
             } else {
                 if ($firstName === '' || mb_strlen($firstName) > 255 || ! preg_match('/\p{L}/u', $firstName) || preg_match('/^[=@]/', $firstName)) {
-                    $rowErrors[] = "first_name is required, must include letters, and cannot start with '=' or '@'.";
+                    $rowErrors[] = "First name is required, must contain letters, and cannot start with '=' or '@'.";
+                    $errorFields[] = 'full_name';
+                    $hasInvalid = true;
                 }
                 if ($lastName === '' || mb_strlen($lastName) > 255 || ! preg_match('/\p{L}/u', $lastName) || preg_match('/^[=@]/', $lastName)) {
-                    $rowErrors[] = "last_name is required, must include letters, and cannot start with '=' or '@'.";
+                    $rowErrors[] = "Last name is required, must contain letters, and cannot start with '=' or '@'.";
+                    $errorFields[] = 'full_name';
+                    $hasInvalid = true;
                 }
                 if (mb_strlen(trim($firstName.' '.$lastName)) > 255) {
-                    $rowErrors[] = 'first_name and last_name together must be under 256 characters.';
+                    $rowErrors[] = 'Full name must be under 256 characters.';
+                    $errorFields[] = 'full_name';
+                    $hasInvalid = true;
                 }
+            }
+
+            if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL) || ! str_ends_with($email, '@gmail.com')) {
+                $rowErrors[] = $email === ''
+                    ? 'Email is required (use a @gmail.com address, e.g. aye.min@gmail.com).'
+                    : "Email '{$email}' is invalid. Use a valid Gmail address (e.g. aye.min@gmail.com).";
+                $errorFields[] = 'email';
+                $hasInvalid = true;
+            }
+
+            if ($phone !== null && ! preg_match('/^\+959[2-9]\d{6,8}$/', $phone)) {
+                $rowErrors[] = "Phone '{$phoneInput}' is invalid. Use a Myanmar mobile number (e.g. 09785671086 or +959785671086).";
+                $errorFields[] = 'phone';
+                $hasInvalid = true;
+            }
+
+            if ($departmentRaw !== '' && ! $department) {
+                $rowErrors[] = ImportMessageHelper::missingMasterMessage('Department', $departmentRaw, 'Departments', $activeDepartmentNames);
+                $errorFields[] = 'department';
+                $hasInvalid = true;
             }
 
             if ($jobTitleRaw !== '' && ! $jobTitle) {
-                $rowErrors[] = "job_title '{$jobTitleRaw}' was not found in active Job Titles master data.";
-            }
-            if ($roleRaw !== '' && ! $assignedRole) {
-                $rowErrors[] = "role '{$roleRaw}' is not a valid user role permission.";
-            }
-            if (! filter_var($email, FILTER_VALIDATE_EMAIL) || ! str_ends_with($email, '@gmail.com')) {
-                $rowErrors[] = 'email must be a valid Gmail address.';
-            }
-            if ($phone !== null && ! preg_match('/^\+959[2-9]\d{6,8}$/', $phone)) {
-                $rowErrors[] = 'phone must be a valid Myanmar mobile number.';
-            }
-            if ($departmentRaw !== '' && ! $department) {
-                $rowErrors[] = "department '{$departmentRaw}' was not found or is inactive.";
+                $rowErrors[] = ImportMessageHelper::missingMasterMessage('Job title', $jobTitleRaw, 'Job Titles', $activeJobTitleNames);
+                $errorFields[] = 'job_title';
+                $hasInvalid = true;
             }
 
+            if ($roleRaw !== '' && ! $assignedRole) {
+                $rowErrors[] = ImportMessageHelper::missingMasterMessage('Role', $roleRaw, 'Roles & permissions', $roleNames);
+                $errorFields[] = 'role';
+                $hasInvalid = true;
+            }
+
+            // Duplicate checks (conflicting DB record name/code or earlier file row number).
             if ($code !== '') {
                 $codeKey = mb_strtolower($code);
-                if (isset($seenCodes[$codeKey]) || Employee::query()->whereRaw('LOWER(employee_code) = ?', [$codeKey])->exists()) {
-                    $rowErrors[] = "employee_code '{$code}' already exists.";
+                if (isset($existingCodes[$codeKey])) {
+                    $rowErrors[] = "Employee code '{$code}' is already used by {$existingCodes[$codeKey]}. Enter a unique employee code.";
+                    $errorFields[] = 'employee_code';
                     $isDuplicate = true;
+                } elseif (isset($seenCodes[$codeKey])) {
+                    $rowErrors[] = "Employee code '{$code}' duplicates Row {$seenCodes[$codeKey]} in this file. Remove or change one row.";
+                    $errorFields[] = 'employee_code';
+                    $isDuplicate = true;
+                } else {
+                    $seenCodes[$codeKey] = $line;
                 }
-                $seenCodes[$codeKey] = true;
             }
+
             if ($email !== '') {
                 $emailKey = mb_strtolower($email);
-                if (isset($seenEmails[$emailKey]) || User::query()->whereRaw('LOWER(email) = ?', [$emailKey])->exists() || Employee::query()->whereRaw('LOWER(email) = ?', [$emailKey])->exists()) {
-                    $rowErrors[] = "email '{$email}' already exists.";
+                if (isset($existingEmails[$emailKey])) {
+                    $rowErrors[] = "Email '{$email}' is already used by {$existingEmails[$emailKey]}. Enter a unique Gmail address.";
+                    $errorFields[] = 'email';
                     $isDuplicate = true;
+                } elseif (isset($seenEmails[$emailKey])) {
+                    $rowErrors[] = "Email '{$email}' duplicates Row {$seenEmails[$emailKey]} in this file. Enter a unique Gmail address.";
+                    $errorFields[] = 'email';
+                    $isDuplicate = true;
+                } else {
+                    $seenEmails[$emailKey] = $line;
                 }
-                $seenEmails[$emailKey] = true;
             }
+
             if ($phone !== null) {
-                if (isset($seenPhones[$phone]) || User::query()->where('phone', $phone)->exists() || Employee::query()->where('phone', $phone)->exists()) {
-                    $rowErrors[] = "phone '{$phone}' already exists.";
+                if (isset($existingPhones[$phone])) {
+                    $rowErrors[] = "Phone '{$phone}' is already used by {$existingPhones[$phone]}. Enter a different phone number.";
+                    $errorFields[] = 'phone';
                     $isDuplicate = true;
+                } elseif (isset($seenPhones[$phone])) {
+                    $rowErrors[] = "Phone '{$phone}' duplicates Row {$seenPhones[$phone]} in this file. Enter a unique phone number.";
+                    $errorFields[] = 'phone';
+                    $isDuplicate = true;
+                } else {
+                    $seenPhones[$phone] = $line;
                 }
-                $seenPhones[$phone] = true;
             }
 
             $displayName = trim($firstName.' '.$lastName);
@@ -320,15 +471,76 @@ class EmployeeImportController extends Controller
                     'job_title' => $jobTitle?->name ?? ($jobTitleRaw ?: '—'),
                     'role' => $assignedRole?->name ?? ($roleRaw ?: 'Employee'),
                 ],
+                'raw_row' => [
+                    $code,
+                    $displayName ?: $fullName,
+                    $email,
+                    $phone ?? $phoneInput,
+                    $department?->name ?? $departmentRaw,
+                    $jobTitle?->name ?? $jobTitleRaw,
+                    $assignedRole?->name ?? ($roleRaw ?: 'Employee'),
+                ],
                 'prepared' => $rowErrors === []
                     ? compact('line', 'code', 'firstName', 'lastName', 'email', 'phone', 'department', 'jobTitle', 'assignedRole')
                     : null,
                 'errors' => $rowErrors,
+                'error_fields' => array_values(array_unique($errorFields)),
                 'duplicate' => $isDuplicate,
+                'has_invalid' => $hasInvalid,
             ];
         }
 
         return ['rows' => $parsedRows, 'fileErrors' => []];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $errorRows
+     */
+    private function buildErrorWorkbookBinary(array $errorRows): string
+    {
+        $rawRows = [];
+        $details = [];
+        foreach ($errorRows as $row) {
+            $rawRows[] = $row['raw_row'];
+            $status = $row['duplicate'] && $row['has_invalid']
+                ? 'Duplicate & Invalid'
+                : ($row['duplicate'] ? 'Duplicate' : 'Invalid');
+            $details[] = [
+                'row' => $row['number'],
+                'status' => $status,
+                'errors' => implode(' | ', $row['errors']),
+            ];
+        }
+
+        return XlsxTemplateBuilder::buildErrorRowsBinary('Employees', self::HEADERS, $rawRows, $details);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $errorRows
+     */
+    private function downloadErrorWorkbook(array $errorRows): StreamedResponse
+    {
+        $rawRows = [];
+        $details = [];
+        foreach ($errorRows as $row) {
+            $rawRows[] = $row['raw_row'];
+            $status = $row['duplicate'] && $row['has_invalid']
+                ? 'Duplicate & Invalid'
+                : ($row['duplicate'] ? 'Duplicate' : 'Invalid');
+            $details[] = [
+                'row' => $row['number'],
+                'status' => $status,
+                'errors' => implode(' | ', $row['errors']),
+            ];
+        }
+
+        return XlsxTemplateBuilder::downloadErrorRows(
+            filename: 'employee-import-error-rows.xlsx',
+            dataSheetName: 'Employees',
+            headers: self::HEADERS,
+            errorRows: $rawRows,
+            errorDetails: $details,
+        );
     }
 
     /**
@@ -414,6 +626,14 @@ class EmployeeImportController extends Controller
         $staged = $request->session()->get('employee_csv_imports.'.$token);
 
         return is_array($staged) && (int) ($staged['user_id'] ?? 0) === $request->user()->id ? $staged : null;
+    }
+
+    /** @return array<string, mixed>|null */
+    private function storedResult(Request $request, string $token): ?array
+    {
+        $result = $request->session()->get('employee_csv_results.'.$token);
+
+        return is_array($result) && (int) ($result['user_id'] ?? 0) === $request->user()->id ? $result : null;
     }
 
     private function canEmailInitialCredentials(string $mailer, array $visited = []): bool

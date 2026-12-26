@@ -114,6 +114,7 @@ class ExcelImportAndTemplatesTest extends TestCase
         Storage::fake('local');
         $admin = $this->createAdmin();
         Category::query()->create(['code' => 'LAPTOP', 'name' => 'Laptop']);
+        Category::query()->create(['code' => 'OFFICE', 'name' => 'Office Equipment']);
         Brand::query()->create(['name' => 'Dell', 'normalized_name' => 'dell']);
         Location::query()->create(['name' => 'Main Store']);
         Supplier::query()->create(['name' => 'Global Supply', 'normalized_name' => 'global supply']);
@@ -208,6 +209,7 @@ class ExcelImportAndTemplatesTest extends TestCase
         $department = Department::query()->create(['code' => 'ENG', 'name' => 'Engineering']);
         $jobTitle = JobTitle::query()->create(['name' => 'Senior Engineer', 'normalized_name' => 'senior engineer']);
         $category = Category::query()->create(['code' => 'LAPTOP', 'name' => 'Laptop']);
+        $officeCategory = Category::query()->create(['code' => 'OFFICE', 'name' => 'Office Equipment']);
         $brand = Brand::query()->create(['name' => 'Dell', 'normalized_name' => 'dell']);
         $location = Location::query()->create(['name' => 'Main Store']);
         Supplier::query()->create(['name' => 'Global Supply', 'normalized_name' => 'global supply']);
@@ -286,7 +288,7 @@ class ExcelImportAndTemplatesTest extends TestCase
         file_put_contents($tmpCons, XlsxTemplateBuilder::buildBinary(
             dataSheetName: 'Consumables',
             headers: ['item name', 'item type', 'brand', 'description', 'unit', 'minimum stock', 'opening quantity', 'unit cost', 'storage location', 'supplier', 'purchase reference', 'received date'],
-            sampleRows: [['USB mouse', 'laptop', 'dell', '', 'piece', '5', '10', '8.50', 'main store', 'global supply', 'PO-1', '2026-01-10']],
+            sampleRows: [['USB mouse', 'office equipment', 'dell', '', 'piece', '5', '10', '8.50', 'main store', 'global supply', 'PO-1', '2026-01-10']],
             guideTitle: 'Guide',
             columnGuide: [],
         ));
@@ -294,7 +296,7 @@ class ExcelImportAndTemplatesTest extends TestCase
         @unlink($tmpCons);
         $this->assertSame([], $consParsed['fileErrors']);
         $this->assertSame([], $consParsed['rows'][0]['errors'] ?? []);
-        $this->assertSame($category->id, $consParsed['rows'][0]['data']['category_id']);
+        $this->assertSame($officeCategory->id, $consParsed['rows'][0]['data']['category_id']);
         $this->assertSame($brand->id, $consParsed['rows'][0]['data']['brand_id']);
         $this->assertSame($location->id, $consParsed['rows'][0]['data']['storage_location_id']);
         $this->assertSame('Global Supply', $consParsed['rows'][0]['data']['supplier']);
@@ -336,9 +338,9 @@ class ExcelImportAndTemplatesTest extends TestCase
         $this->get($empUrl)
             ->assertOk()
             ->assertSeeText('Nilar Win')
-            ->assertSeeText("employee_code 'EMP-901' already exists.")
-            ->assertSeeText("email 'nilar.win@gmail.com' already exists.")
-            ->assertSeeText('Import 1 valid employee');
+            ->assertSeeText("Employee code 'EMP-901' duplicates Row 2 in this file.")
+            ->assertSeeText("Email 'nilar.win@gmail.com' duplicates Row 2 in this file.")
+            ->assertSeeText('Import 1 valid row');
         $this->assertSame(1, User::query()->count(), 'Preview must not insert employees before confirmation.');
 
         parse_str((string) parse_url($empUrl, PHP_URL_QUERY), $empQuery);
@@ -366,9 +368,9 @@ class ExcelImportAndTemplatesTest extends TestCase
         $this->get($assetUrl)
             ->assertOk()
             ->assertSeeText('all-or-nothing')
-            ->assertSeeText("Asset code 'AST-DUP-1' already exists.")
-            ->assertSeeText("Serial number 'SN-DUP-1' already exists.")
-            ->assertSeeText('match the format Y-m-d');
+            ->assertSeeText("Asset code 'AST-DUP-1' is already used by Existing Laptop. Enter a unique asset code.")
+            ->assertSeeText("Serial number 'SN-DUP-1' is already used by AST-DUP-1 (Existing Laptop). Enter a unique serial number.")
+            ->assertSeeText("Invalid Purchase Date '10/01/2026'. Use YYYY-MM-DD format");
         $this->assertSame(1, Asset::query()->count());
 
         parse_str((string) parse_url($assetUrl, PHP_URL_QUERY), $assetQuery);
@@ -420,12 +422,12 @@ class ExcelImportAndTemplatesTest extends TestCase
         $this->get((string) $previewRes->headers->get('Location'))
             ->assertOk()
             ->assertSeeText("Item 'Mobile Phone' does not match 'Dell Latitude 5440' (expected Item: Laptop).")
-            ->assertSeeText("Brand 'Delll' was not found in active Brands master data.")
+            ->assertSeeText("Brand 'Delll' was not found. Add it in Brands first (Similar: Dell).")
             ->assertSeeText("Brand 'Acer' does not match 'Dell Latitude 5440' (expected Brand: Dell).")
             ->assertSeeText("Model 'Swift 3' does not match 'Dell Latitude 5440' (expected Model: Latitude 5440).")
             ->assertSeeText("Brand 'Acer' does not match 'Dell' in Asset name 'Dell XPS 15'.")
             ->assertSeeText('Acer · Swift 3')
-            ->assertSeeText('Ready');
+            ->assertSeeText('✓ Valid');
 
         $this->assertDatabaseMissing('brands', ['normalized_name' => 'delll']);
         $this->assertSame(0, Asset::query()->count());

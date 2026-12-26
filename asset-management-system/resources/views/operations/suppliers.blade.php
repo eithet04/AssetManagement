@@ -56,7 +56,7 @@
                                 <span class="catalog-zero">0</span>
                             @endif
                         </td>
-                        <td class="catalog-date">{{ $supplier->created_at?->format('M j, Y') }}</td>
+                        <td class="catalog-date">{{ $supplier->created_at?->format('d M Y') }}</td>
                         @if ($isAdmin)
                             <td class="catalog-col-actions">
                                 <div class="catalog-actions">

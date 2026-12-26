@@ -212,7 +212,7 @@ class InspectionService
 
         if ($row instanceof AssetActivity) {
             return [
-                $row->occurred_at?->format('M j, Y'),
+                $row->occurred_at?->format('d M Y'),
                 $row->asset?->asset_code,
                 $row->asset?->name,
                 $row->details['previous_condition'] ?? '',
@@ -230,10 +230,10 @@ class InspectionService
                 $row->description,
                 $row->createdBy?->name,
                 $row->assignedTo?->name,
-                $row->reported_at?->format('M j, Y'),
+                $row->reported_at?->format('d M Y'),
                 $row->status,
                 $row->cost,
-                $row->completed_at?->format('M j, Y'),
+                $row->completed_at?->format('d M Y'),
             ];
         }
 

@@ -18,7 +18,9 @@ class AssetPolicy
 
     public function view(User $user, Asset $asset): bool
     {
-        return $this->viewAny($user) && $this->isVisibleToInspector($user, $asset);
+        return $this->viewAny($user)
+            && $this->isVisibleToInspector($user, $asset)
+            && $this->withinDataScope($user, $asset);
     }
 
     public function viewStatistics(User $user): bool
@@ -34,13 +36,19 @@ class AssetPolicy
     public function viewCurrentHolder(User $user, Asset $asset): bool
     {
         return $user->hasAnyPermission(['assets.manage', 'assignments.view', 'maintenance.inspect', 'people.view'])
-            && $this->isVisibleToInspector($user, $asset);
+            && $this->isVisibleToInspector($user, $asset)
+            && $this->withinDataScope($user, $asset);
     }
 
     public function viewHistory(User $user, Asset $asset): bool
     {
-        if ($user->dataScope() === Role::SCOPE_OWN && ! $this->viewAny($user)) {
-            return $asset->currentEmployee?->user_id === $user->id;
+        if ($user->dataScope() === Role::SCOPE_OWN) {
+            return $this->isOwnedByUser($user, $asset);
+        }
+
+        if ($user->dataScope() === Role::SCOPE_DEPARTMENT) {
+            return ($this->viewAny($user) || $user->hasPermission('reports.view'))
+                && $this->withinDataScope($user, $asset);
         }
 
         return ($this->viewAny($user) || $user->hasPermission('reports.view'))
@@ -50,6 +58,36 @@ class AssetPolicy
     public function inspectCondition(User $user, Asset $asset): bool
     {
         return $user->hasPermission('maintenance.inspect') && $asset->isMaintainable();
+    }
+
+    private function withinDataScope(User $user, Asset $asset): bool
+    {
+        $scope = $user->dataScope();
+        if ($scope === Role::SCOPE_ALL) {
+            return true;
+        }
+
+        if ($scope === Role::SCOPE_OWN) {
+            return $this->isOwnedByUser($user, $asset);
+        }
+
+        if ($scope === Role::SCOPE_DEPARTMENT) {
+            $departmentId = $user->employee?->department_id;
+            if (! $departmentId) {
+                return false;
+            }
+
+            return Asset::query()->forDepartment((int) $departmentId)->whereKey($asset->id)->exists();
+        }
+
+        return false;
+    }
+
+    private function isOwnedByUser(User $user, Asset $asset): bool
+    {
+        $asset->loadMissing('currentEmployee');
+
+        return $asset->currentEmployee?->user_id === $user->id;
     }
 
     /**

@@ -56,7 +56,7 @@
                                 <a class="ui-link ui-cell-sub" href="{{ route('operations.attachments.download', ['type' => 'maintenance', 'id' => $record->id]) }}">View photo</a>
                             @endif
                         </td>
-                        <td class="maint-date">{{ $record->reported_at?->format('M j, Y') ?? '—' }}</td>
+                        <td class="maint-date">{{ $record->reported_at?->format('d M Y') ?? '—' }}</td>
                         <td class="maint-col-actions">
                             <div class="maint-actions">
                                 <form method="POST" action="{{ route('operations.maintenance.approve', $record) }}" data-confirm="Approve request #{{ $record->id }}?">
@@ -135,7 +135,7 @@
             <tr>
                 <td>
                     <a class="ui-link ui-cell-main ui-code" href="{{ route('operations.maintenance.show', $record) }}">#{{ $record->id }}</a>
-                    <span class="ui-cell-sub maint-date">{{ $record->reported_at?->format('M j, Y') ?? '—' }}</span>
+                    <span class="ui-cell-sub maint-date">{{ $record->reported_at?->format('d M Y') ?? '—' }}</span>
                 </td>
                 <td>
                     <div class="ui-asset-cell">
@@ -160,9 +160,9 @@
                 <td>
                     <span class="ui-cell-main">{{ $record->approvedBy?->name ?? $record->receivedBy?->name ?? '—' }}</span>
                     @if ($record->completed_at)
-                        <span class="ui-cell-sub">Completed {{ $record->completed_at->format('M j, Y') }}</span>
+                        <span class="ui-cell-sub">Completed {{ $record->completed_at->format('d M Y') }}</span>
                     @elseif ($record->approved_at)
-                        <span class="ui-cell-sub">Approved {{ $record->approved_at->format('M j, Y') }}</span>
+                        <span class="ui-cell-sub">Approved {{ $record->approved_at->format('d M Y') }}</span>
                     @endif
                 </td>
                 <td class="maint-col-actions">

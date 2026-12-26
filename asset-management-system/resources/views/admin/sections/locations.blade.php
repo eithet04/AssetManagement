@@ -40,19 +40,10 @@
                                 type="button"
                                 data-dialog-open="edit-location-{{ $location->id }}"
                                 aria-label="Edit"
+                                title="Edit"
                             >
                                 <x-icon name="edit" />
                             </button>
-                            @php($locationInUse = ($location->assets_count + $location->employees_count + $location->asset_assignments_count + $location->stored_consumables_count + $location->children_count) > 0)
-                            <x-delete-button
-                                :action="route('admin.locations.destroy', $location)"
-                                confirm="Delete this location from active use?"
-                                icon="ban"
-                                class="ui-icon-btn is-danger"
-                                aria-label="Delete"
-                                :disabled="$locationInUse"
-                                :tooltip="$locationInUse ? 'In use — cannot be deleted' : null"
-                            />
                         </div>
                     </td>
                 </tr>

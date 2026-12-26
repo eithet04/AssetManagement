@@ -57,6 +57,88 @@ final class XlsxTemplateBuilder
     }
 
     /**
+     * Build a re-uploadable .xlsx workbook containing only failed/duplicate rows on Sheet 1
+     * (using the exact import headers) and a human-readable "Error Details" reference on Sheet 2.
+     *
+     * @param  list<string>  $headers
+     * @param  list<list<string>>  $errorRows
+     * @param  list<array{row: int, status: string, errors: string}>  $errorDetails
+     */
+    public static function downloadErrorRows(
+        string $filename,
+        string $dataSheetName,
+        array $headers,
+        array $errorRows,
+        array $errorDetails,
+    ): StreamedResponse {
+        $binary = self::buildErrorRowsBinary($dataSheetName, $headers, $errorRows, $errorDetails);
+
+        return response()->streamDownload(
+            static function () use ($binary): void {
+                echo $binary;
+            },
+            $filename,
+            [
+                'Content-Type' => self::MIME_TYPE,
+                'Content-Length' => (string) strlen($binary),
+            ],
+        );
+    }
+
+    /**
+     * Generate raw .xlsx binary bytes for failed/duplicate rows (Sheet 1 = clean re-uploadable rows, Sheet 2 = Error Details).
+     *
+     * @param  list<string>  $headers
+     * @param  list<list<string>>  $errorRows
+     * @param  list<array{row: int, status: string, errors: string}>  $errorDetails
+     */
+    public static function buildErrorRowsBinary(
+        string $dataSheetName,
+        array $headers,
+        array $errorRows,
+        array $errorDetails,
+    ): string {
+        if (! class_exists(ZipArchive::class)) {
+            throw new RuntimeException('PHP ZipArchive extension is required to generate Excel error workbooks.');
+        }
+
+        $safeDataSheetName = self::sanitizeSheetName($dataSheetName);
+        $dataSheetXml = self::buildDataSheetXml($headers, $errorRows);
+        $errorSheetXml = self::buildErrorDetailsSheetXml($safeDataSheetName, $errorDetails);
+
+        $tmpPath = tempnam(sys_get_temp_dir(), 'axora_err_xlsx_');
+        if ($tmpPath === false) {
+            throw new RuntimeException('Could not create temporary file for Excel error workbook.');
+        }
+
+        $zip = new ZipArchive;
+        if ($zip->open($tmpPath, ZipArchive::OVERWRITE | ZipArchive::CREATE) !== true) {
+            @unlink($tmpPath);
+            throw new RuntimeException('Could not initialize Excel error workbook archive.');
+        }
+
+        try {
+            $zip->addFromString('[Content_Types].xml', self::contentTypesXml());
+            $zip->addFromString('_rels/.rels', self::rootRelsXml());
+            $zip->addFromString('xl/workbook.xml', self::workbookXml($safeDataSheetName, 'Error Details'));
+            $zip->addFromString('xl/_rels/workbook.xml.rels', self::workbookRelsXml());
+            $zip->addFromString('xl/styles.xml', self::stylesXml());
+            $zip->addFromString('xl/worksheets/sheet1.xml', $dataSheetXml);
+            $zip->addFromString('xl/worksheets/sheet2.xml', $errorSheetXml);
+            $zip->close();
+
+            $contents = file_get_contents($tmpPath);
+            if ($contents === false) {
+                throw new RuntimeException('Could not read generated Excel error workbook.');
+            }
+
+            return $contents;
+        } finally {
+            @unlink($tmpPath);
+        }
+    }
+
+    /**
      * Generate raw .xlsx binary bytes (handy for tests and downloads).
      *
      * @param  list<string>  $headers
@@ -221,6 +303,48 @@ final class XlsxTemplateBuilder
             .'</worksheet>';
     }
 
+    /**
+     * @param  list<array{row: int, status: string, errors: string}>  $errorDetails
+     */
+    private static function buildErrorDetailsSheetXml(string $dataSheetName, array $errorDetails): string
+    {
+        $colsXml = '<cols>'
+            .'<col min="1" max="1" width="16" customWidth="1"/>'
+            .'<col min="2" max="2" width="18" customWidth="1"/>'
+            .'<col min="3" max="3" width="18" customWidth="1"/>'
+            .'<col min="4" max="4" width="76" customWidth="1"/>'
+            .'</cols>';
+
+        $rowsXml = '';
+        $rowNum = 1;
+        $rowsXml .= self::buildRowXml($rowNum++, ['Import Error Rows — Fix & Re-upload Guide', '', '', ''], styleId: 2, height: 28);
+        $rowsXml .= self::buildRowXml($rowNum++, [
+            "How to fix: 1) Correct the highlighted issues on the \"{$dataSheetName}\" sheet.  2) Save this file as .xlsx.  3) Upload this same file directly — Sheet 1 already has the exact required headers.",
+            '',
+            '',
+            '',
+        ], styleId: 5, height: 26);
+        $rowNum++;
+        $rowsXml .= self::buildRowXml($rowNum++, ['Sheet 1 Row', 'Original Row', 'Status', 'What Needs Fixing'], styleId: 1, height: 22);
+
+        foreach ($errorDetails as $offset => $detail) {
+            $rowsXml .= self::buildRowXml(
+                $rowNum++,
+                [(string) ($offset + 2), (string) $detail['row'], $detail['status'], $detail['errors']],
+                styleId: 3,
+                height: 24,
+            );
+        }
+
+        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            .'<sheetViews><sheetView workbookViewId="0"/></sheetViews>'
+            .'<sheetFormatPr defaultRowHeight="20"/>'
+            .$colsXml
+            .'<sheetData>'.$rowsXml.'</sheetData>'
+            .'</worksheet>';
+    }
+
     /** @param list<string> $cells */
     private static function buildRowXml(int $rowNumber, array $cells, int $styleId, int $height = 20): string
     {
@@ -284,13 +408,13 @@ final class XlsxTemplateBuilder
             .'</Relationships>';
     }
 
-    private static function workbookXml(string $dataSheetName): string
+    private static function workbookXml(string $dataSheetName, string $secondSheetName = 'Instructions'): string
     {
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             .'<sheets>'
             .'<sheet name="'.self::escapeXml($dataSheetName).'" sheetId="1" r:id="rId1"/>'
-            .'<sheet name="Instructions" sheetId="2" r:id="rId2"/>'
+            .'<sheet name="'.self::escapeXml($secondSheetName).'" sheetId="2" r:id="rId2"/>'
             .'</sheets>'
             .'</workbook>';
     }

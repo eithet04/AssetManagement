@@ -8,7 +8,7 @@
                 <td><span class="ui-cell-main">{{ $transfer->asset?->name }}</span><span class="ui-cell-sub ui-code">{{ $transfer->asset?->asset_code }}</span></td>
                 <td><span class="ui-cell-main">{{ $formatName($transfer->previousAssignment?->employee) ?: '—' }}</span><span class="ui-cell-sub">{{ $transfer->previousAssignment?->location?->name ?? 'No location' }}</span></td>
                 <td><span class="ui-cell-main">{{ $formatName($transfer->employee) ?: '—' }}</span><span class="ui-cell-sub">{{ $transfer->location?->name ?? 'No location' }}</span></td>
-                <td class="ops-date"><span class="ui-cell-main">{{ $transfer->assigned_at?->format('M j, Y') }}</span><span class="ui-cell-sub">by {{ $transfer->assignedBy?->name ?? '—' }}</span></td>
+                <td class="ops-date"><span class="ui-cell-main">{{ $transfer->assigned_at?->format('d M Y') }}</span><span class="ui-cell-sub">by {{ $transfer->assignedBy?->name ?? '—' }}</span></td>
                 <td>{{ $transfer->transfer_reason }}</td>
                 @if ($canTransferAssets)
                     <td class="ops-col-actions">

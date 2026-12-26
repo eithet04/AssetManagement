@@ -83,7 +83,12 @@ class TransferNotificationTest extends TestCase
         $this->assertStringContainsString('Admin User', $toNotification->data['message']);
         $this->assertStringContainsString('Project reassignment', $toNotification->data['message']);
 
-        // Receiving employee sees the transfer notification on their Notifications page
+        // Both the previous holder and the receiving employee see the transfer notification on their Notifications page
+        $this->actingAs($fromUser)->get(route('employee.notifications'))
+            ->assertOk()
+            ->assertSeeText('Asset transferred from you')
+            ->assertSeeText('AST-9001');
+
         $this->actingAs($toUser)->get(route('employee.notifications'))
             ->assertOk()
             ->assertSeeText('Asset transferred to you')

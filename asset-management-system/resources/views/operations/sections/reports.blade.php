@@ -173,7 +173,7 @@
                                 @endif
                             </td>
                             <td><span class="asset-category-pill">{{ $row->method_label }}</span></td>
-                            <td class="reports-date">{{ $row->disposed_at?->format('M j, Y') ?? '—' }}</td>
+                            <td class="reports-date">{{ $row->disposed_at?->format('d M Y') ?? '—' }}</td>
                             <td>{{ $row->performedBy?->name ?? $row->reviewedBy?->name ?? '—' }}</td>
                         </tr>
                     @empty
@@ -204,17 +204,17 @@
                                 @endif
                             </td>
                             <td>
-                                <span class="ui-cell-main reports-date">{{ $row->assigned_at?->format('M j, Y') }}</span>
+                                <span class="ui-cell-main reports-date">{{ $row->assigned_at?->format('d M Y') }}</span>
                                 <span class="ui-cell-sub">by {{ $row->assignedBy?->name ?? '—' }}</span>
                             </td>
                             <td>
                                 @if ($row->closed_at)
-                                    <span class="ui-cell-main reports-date">{{ $row->closed_at->format('M j, Y') }}</span>
+                                    <span class="ui-cell-main reports-date">{{ $row->closed_at->format('d M Y') }}</span>
                                 @else
                                     <x-badge tone="primary">Active</x-badge>
                                 @endif
                                 @if ($reportType === 'assignments' && $row->assetReturn)
-                                    <span class="ui-cell-sub">Returned {{ $row->assetReturn->returned_at?->format('M j, Y') }} · {{ $row->assetReturn->returnLocation?->name }}</span>
+                                    <span class="ui-cell-sub">Returned {{ $row->assetReturn->returned_at?->format('d M Y') }} · {{ $row->assetReturn->returnLocation?->name }}</span>
                                 @endif
                             </td>
                         </tr>
@@ -235,7 +235,7 @@
                     @forelse ($reportRows as $row)
                         <tr>
                             <td>
-                                <span class="ui-cell-main reports-date">{{ $row->occurred_at?->format('M j, Y') }}</span>
+                                <span class="ui-cell-main reports-date">{{ $row->occurred_at?->format('d M Y') }}</span>
                             </td>
                             <td>
                                 <span class="ui-cell-main">{{ $row->asset?->name }}</span>

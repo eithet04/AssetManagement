@@ -47,7 +47,7 @@
                             @if ($draftLineCount > 0)
                                 · {{ $draftLineCount }} {{ \Illuminate\Support\Str::plural('item', $draftLineCount) }}
                             @endif
-                            · Updated {{ $draft->updated_at->format('M j, Y') }}
+                            · Updated {{ $draft->updated_at->format('d M Y') }}
                         </small>
                     </div>
                     <a class="ui-btn ui-btn-secondary ui-btn-sm" href="{{ route('operations.purchases.create', ['draft' => $draft->id]) }}">
@@ -95,7 +95,7 @@
             @php($voucherCode = $master->purchase_order_reference ?: 'PUR-'.str_pad((string) $master->id, 3, '0', STR_PAD_LEFT))
             <tr class="purchase-voucher-row">
                 <td>
-                    <span class="ui-cell-main">{{ $master->received_at?->format('M j, Y') }}</span>
+                    <span class="ui-cell-main">{{ $master->received_at?->format('d M Y') }}</span>
                     <span class="ui-cell-sub">by {{ $master->recordedBy?->name ?? '—' }}</span>
                 </td>
                 <td>

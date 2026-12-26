@@ -10,6 +10,7 @@ Route::middleware('auth.asset_managers')->prefix('operations')->name('operations
     Route::get('/purchases/import/template', [PurchaseCsvImportController::class, 'template'])->name('purchases.import.template');
     Route::post('/purchases/import/preview', [PurchaseCsvImportController::class, 'preview'])->name('purchases.import.preview');
     Route::post('/purchases/import/confirm', [PurchaseCsvImportController::class, 'confirm'])->name('purchases.import.confirm');
+    Route::get('/purchases/import/{token}/errors', [PurchaseCsvImportController::class, 'errorRows'])->whereUuid('token')->name('purchases.import.errors');
     Route::get('/purchases/import/{token}/failed', [PurchaseCsvImportController::class, 'failedRows'])->whereUuid('token')->name('purchases.import.failed');
 });
 

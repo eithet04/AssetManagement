@@ -140,6 +140,157 @@ html[data-look='enterprise'] .purchase-import-dropzone {
 
 html[data-look='enterprise'] .purchase-import-actions {
     gap: 8px;
+    justify-content: space-between;
+    flex-wrap: wrap;
+}
+
+/* Unified Import Summary Strip, Filter Pills, Fixed-Width Preview Table & Error Cell Highlighting */
+.import-preview-table .ui-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+}
+
+.import-preview-table .ui-table th,
+.import-preview-table .ui-table td {
+    padding: 9px 10px;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.import-preview-table .ui-table th {
+    white-space: nowrap;
+}
+
+.import-preview-table .purchase-import-errors {
+    margin: 6px 0 0;
+    padding-left: 16px;
+    font-size: 0.78rem;
+    line-height: 1.4;
+}
+
+.import-preview-head {
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.import-preview-title-group {
+    display: grid;
+    gap: 2px;
+}
+
+.import-summary-strip {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.8125rem;
+}
+
+.import-summary-strip strong {
+    color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.import-summary-strip .is-error strong {
+    color: var(--color-danger);
+}
+
+.import-summary-dot {
+    color: var(--color-border-strong);
+}
+
+.import-filter-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface-muted);
+}
+
+.import-filter-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--color-muted);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.import-filter-pill span {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-ink) 8%, transparent);
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.import-filter-pill:hover {
+    color: var(--color-ink);
+}
+
+.import-filter-pill.is-active {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-sm);
+}
+
+.import-cell-error {
+    background: color-mix(in srgb, var(--color-danger-soft) 72%, var(--color-surface)) !important;
+    color: var(--color-danger) !important;
+    font-weight: 600;
+    box-shadow: inset 3px 0 0 var(--color-danger);
+}
+
+.import-cell-error .ui-code,
+.import-cell-error .ui-cell-main,
+.import-cell-error .ui-cell-sub {
+    color: var(--color-danger) !important;
+}
+
+.import-status-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.import-action-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.import-disabled-wrap {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: flex-end;
+}
+
+.import-disabled-reason {
+    color: var(--color-danger);
+    font-size: 0.8125rem;
+    font-weight: 550;
+}
+
+.purchase-import-actions .ui-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
 }
 
 /* ==========================================================================

@@ -67,7 +67,7 @@ class AssetLifecycleService
                 'description' => $assignment->historyDescription(),
                 'details' => array_values(array_filter([
                     'Source action: '.$assignment->source_action,
-                    $assignment->closed_at ? 'Assignment closed: '.$assignment->closed_at->format('M j, Y') : 'Active assignment',
+                    $assignment->closed_at ? 'Assignment closed: '.$assignment->closed_at->format('d M Y') : 'Active assignment',
                     $assignment->transfer_reason ? 'Reason: '.$assignment->transfer_reason : null,
                 ])),
                 'user_id' => $assignment->assigned_by_user_id,

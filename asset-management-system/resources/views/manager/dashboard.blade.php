@@ -21,7 +21,7 @@
             <div class="dash-hero-main">
                 <span class="dash-eyebrow">
                     <span class="dash-live-dot" aria-hidden="true"></span>
-                    {{ now()->format('D, M j, Y') }} · {{ auth()->user()->role?->name ?? 'Manager' }}
+                    {{ now()->format('D, d M Y') }} · {{ auth()->user()->role?->name ?? 'Manager' }}
                 </span>
                 <h1 class="dash-hero-title">Good {{ $greeting }}, {{ auth()->user()->name }}</h1>
             </div>
@@ -84,7 +84,7 @@
                                         <span class="ui-cell-main">{{ $assetRequest->requester?->name }} · {{ $assetRequest->category?->name ?? 'Any item' }}</span>
                                         <span class="ui-cell-sub">{{ $assetRequest->business_reason }}</span>
                                     </div>
-                                    <time datetime="{{ $assetRequest->created_at?->toDateString() }}">{{ $assetRequest->created_at?->format('M j, Y') }}</time>
+                                    <time datetime="{{ $assetRequest->created_at?->toDateString() }}">{{ $assetRequest->created_at?->format('d M Y') }}</time>
                                 </li>
                             @endforeach
                         </ul>

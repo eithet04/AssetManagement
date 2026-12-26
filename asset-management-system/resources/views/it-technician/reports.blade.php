@@ -39,7 +39,7 @@
             <tbody>
                 @forelse ($rows as $row)
                     <tr>
-                        <td>{{ $row->occurred_at?->format('M j, Y') }}</td>
+                        <td>{{ $row->occurred_at?->format('d M Y') }}</td>
                         <td><span class="ui-cell-main">{{ $row->asset?->name }}</span><span class="ui-cell-sub ui-code">{{ $row->asset?->asset_code }}</span></td>
                         <td>{{ ucfirst($row->details['previous_condition'] ?? '—') }} → {{ ucfirst($row->details['updated_condition'] ?? '—') }}</td>
                         <td>{{ $row->details['technical_notes'] ?? '—' }}</td>
@@ -54,12 +54,12 @@
             <tbody>
                 @forelse ($rows as $row)
                     <tr>
-                        <td><span class="ui-cell-main">#{{ $row->id }}</span><span class="ui-cell-sub">{{ $row->reported_at?->format('M j, Y') }} · {{ $row->createdBy?->name ?? '—' }}</span></td>
+                        <td><span class="ui-cell-main">#{{ $row->id }}</span><span class="ui-cell-sub">{{ $row->reported_at?->format('d M Y') }} · {{ $row->createdBy?->name ?? '—' }}</span></td>
                         <td><span class="ui-cell-main">{{ $row->asset?->name }} <span class="ui-code">{{ $row->asset?->asset_code }}</span></span><span class="ui-cell-sub">{{ \App\Support\ActivityText::description($row->description, $row->details) }}</span></td>
                         <td>{{ $row->assignedTo?->name ?? 'Unassigned' }}</td>
                         <td><x-badge :status="$row->status" /></td>
                         <td class="ui-col-num">{{ $row->cost ?? '—' }}</td>
-                        <td>{{ $row->completed_at?->format('M j, Y') ?? '—' }}</td>
+                        <td>{{ $row->completed_at?->format('d M Y') ?? '—' }}</td>
                     </tr>
                 @empty
                     <x-table.empty colspan="6" title="No maintenance records found." />

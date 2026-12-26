@@ -49,14 +49,22 @@ class AssetRequestController extends Controller
     public function show(Request $request, AssetRequest $assetRequest): View
     {
         $user = $request->user();
-        $role = $user->role?->slug;
-        $canManage = in_array($role, [User::ROLE_ADMIN, User::ROLE_ASSET_CONTROLLER], true);
-        $isRequester = $assetRequest->requester_user_id === $user->id
-            && in_array($role, [User::ROLE_EMPLOYEE, User::ROLE_MANAGER], true);
-        $isSameDepartmentManager = $role === User::ROLE_MANAGER
+        $isRequester = $assetRequest->requester_user_id === $user->id;
+        $isSameDepartmentManager = $user->isDepartmentScoped()
+            && $user->employee?->department_id !== null
             && $assetRequest->department_id !== null
-            && $assetRequest->department_id === $user->employee?->department_id;
-        abort_unless($canManage || $isRequester || $isSameDepartmentManager, 403);
+            && $assetRequest->department_id === $user->employee->department_id;
+
+        if ($user->isOwnScoped()) {
+            $canManage = false;
+            abort_unless($isRequester, 403);
+        } elseif ($user->isDepartmentScoped()) {
+            $canManage = $user->hasPermission('requests.review') && $isSameDepartmentManager;
+            abort_unless($isRequester || $isSameDepartmentManager, 403);
+        } else {
+            $canManage = $user->hasPermission('requests.review');
+            abort_unless($canManage || $isRequester, 403);
+        }
 
         $assetRequest->load([
             'requester.role', 'requester.employee.department', 'requester.employee.jobTitle', 'category', 'department', 'reviewedBy',

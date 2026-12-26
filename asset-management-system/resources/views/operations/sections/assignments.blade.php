@@ -55,7 +55,7 @@
                     <td><x-asset-cell :asset="$assignment->asset" /></td>
                     <td><span class="ui-cell-main">{{ $assignment->holderLabel() }}</span><span class="ui-cell-sub">{{ ucfirst($assignment->assignment_type ?? 'employee') }}</span></td>
                     <td>{{ $assignment->assignment_type === 'location' ? ($assignment->location?->name ?? '—') : ($assignment->employee?->location?->name ?? '—') }}</td>
-                    <td class="ops-date">{{ $assignment->assigned_at?->format('M j, Y') }}</td>
+                    <td class="ops-date">{{ $assignment->assigned_at?->format('d M Y') }}</td>
                     <td>{{ $assignment->assignedBy?->name ?? 'System' }}</td>
                 </tr>
             @empty
@@ -99,16 +99,16 @@
                 <tr>
                     <td><x-asset-cell :asset="$assignment->asset" /></td>
                     <td><span class="ui-cell-main">{{ $assignment->assignment_type === 'location' ? $assignment->location?->name : $formatName($assignment->employee) }}</span><span class="ui-cell-sub">{{ $assignment->source_action === 'TRANSFER' ? 'Transfer' : 'Initial' }} · {{ ucfirst($assignment->assignment_type ?? 'employee') }}</span></td>
-                    <td class="ops-date"><span class="ui-cell-main">{{ $assignment->assigned_at?->format('M j, Y') }}</span><span class="ui-cell-sub">by {{ $assignment->assignedBy?->name ?? '—' }}</span></td>
+                    <td class="ops-date"><span class="ui-cell-main">{{ $assignment->assigned_at?->format('d M Y') }}</span><span class="ui-cell-sub">by {{ $assignment->assignedBy?->name ?? '—' }}</span></td>
                     <td>
                         <div class="ops-state-stack">
                             <div class="ops-state-top">
                                 @if ($next = $assignment->nextAssignments->first())
                                     <x-badge tone="info">Transferred out</x-badge>
-                                    <span class="ops-state-meta">To {{ $next->employee ? $formatName($next->employee) : $next->location?->name }} · {{ $assignment->closed_at?->format('M j, Y') }}</span>
+                                    <span class="ops-state-meta">To {{ $next->employee ? $formatName($next->employee) : $next->location?->name }} · {{ $assignment->closed_at?->format('d M Y') }}</span>
                                 @elseif ($assignment->closed_at)
                                     <x-badge tone="neutral">{{ $assignment->assetReturn ? 'Returned' : 'Closed' }}</x-badge>
-                                    <span class="ops-state-meta">{{ $assignment->closed_at->format('M j, Y') }}</span>
+                                    <span class="ops-state-meta">{{ $assignment->closed_at->format('d M Y') }}</span>
                                 @else
                                     <x-badge tone="primary">Active</x-badge>
                                 @endif

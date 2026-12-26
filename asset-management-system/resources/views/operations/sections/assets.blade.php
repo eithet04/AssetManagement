@@ -8,13 +8,23 @@
     <x-slot:actions>
         @if ($role === 'admin')
             <a class="ui-btn ui-btn-secondary" href="{{ route('admin.assets.export.pdf', array_filter($filters ?? [])) }}" target="_blank" rel="noopener"><x-icon name="download" /> Export PDF</a>
-            <button class="ui-btn ui-btn-secondary" type="button" data-dialog-open="import-assets"><x-icon name="upload" /> Import</button>
+            <a class="ui-btn ui-btn-secondary" href="{{ route('admin.assets.import.index') }}"><x-icon name="upload" /> Import</a>
         @endif
         <a class="ui-btn ui-btn-primary" href="{{ route('operations.assets.create') }}"><x-icon name="plus" /> Register asset</a>
     </x-slot:actions>
 </x-page-header>
 
 <x-flash-messages />
+
+@if ($errors->import->any())
+    <x-alert tone="danger" title="Asset import failed">
+        <ul class="ui-list">
+            @foreach ($errors->import->all() as $importError)
+                <li>{{ $importError }}</li>
+            @endforeach
+        </ul>
+    </x-alert>
+@endif
 
 {{-- Phase 10: purchased items the Asset Controller still has to register, one asset per unit. --}}
 @if ($purchasesToRegister->isNotEmpty())
@@ -61,7 +71,7 @@
                                 <span class="ui-cell-sub">No voucher reference</span>
                             @endif
                         </td>
-                        <td><span class="ui-cell-main">{{ $purchase->purchaseMaster->received_at?->format('M j, Y') }}</span></td>
+                        <td><span class="ui-cell-main">{{ $purchase->purchaseMaster->received_at?->format('d M Y') }}</span></td>
                         <td>
                             <div class="purchase-progress-cell">
                                 <x-badge :tone="$purchase->registered_assets_count > 0 ? 'warning' : 'neutral'">{{ $purchase->registered_assets_count }} of {{ $purchase->quantity }}</x-badge>
@@ -681,18 +691,6 @@
     'actionLocations' => $locations,
     'actionTechnicians' => $technicians,
 ])
-
-{{-- Import (admin) --}}
-@if ($role === 'admin')
-    <x-dialog-form id="import-assets" title="Import assets" :action="route('admin.assets.import.preview')" submit="Preview import" :files="true" size="sm">
-        <div class="ui-field ui-field-full">
-            <a class="ui-btn ui-btn-secondary ui-btn-sm" href="{{ route('admin.assets.import-template') }}">
-                <x-icon name="download" /> Download Excel template (with guide)
-            </a>
-        </div>
-        <x-form.field scope="import-assets" name="csv_file" label="Excel (.xlsx) or CSV file" type="file" accept=".xlsx,.csv,text/csv" required :wide="true" />
-    </x-dialog-form>
-@endif
 
 {{-- Edit, one dialog per row --}}
 @foreach ($assets as $asset)

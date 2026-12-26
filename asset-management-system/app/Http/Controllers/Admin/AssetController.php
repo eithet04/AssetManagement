@@ -163,6 +163,42 @@ class AssetController extends Controller
             ->with('status', "Imported {$importedCount} assets.");
     }
 
+    public function importErrorRows(Request $request, string $token, ImportAssetsFromCsv $importer): StreamedResponse
+    {
+        abort_unless(Str::isUuid($token), 404);
+        $staged = $this->stagedAssetImport($request, $token);
+        abort_unless($staged && Storage::disk('local')->exists($staged['path']), 404);
+
+        $parsed = $importer->parse(Storage::disk('local')->path($staged['path']), $staged['extension'] ?? null);
+        $errorRows = array_values(array_filter($parsed['rows'], fn (array $row): bool => $row['errors'] !== []));
+        abort_if($errorRows === [], 404);
+
+        $rawRows = [];
+        $details = [];
+        foreach ($errorRows as $row) {
+            $rawRows[] = $row['raw_row'] ?? array_map(
+                static fn (string $field): string => (string) ($row['data'][$field] ?? ''),
+                ['name', 'asset_code', 'category', 'serial_number', 'location', 'purchase_date', 'purchase_cost', 'condition', 'status', 'brand', 'model'],
+            );
+            $status = ($row['duplicate'] ?? false) && ($row['has_invalid'] ?? false)
+                ? 'Duplicate & Invalid'
+                : (($row['duplicate'] ?? false) ? 'Duplicate' : 'Invalid');
+            $details[] = [
+                'row' => $row['number'],
+                'status' => $status,
+                'errors' => implode(' | ', $row['errors']),
+            ];
+        }
+
+        return XlsxTemplateBuilder::downloadErrorRows(
+            filename: 'asset-import-error-rows.xlsx',
+            dataSheetName: 'Assets',
+            headers: ImportAssetsFromCsv::HEADERS,
+            errorRows: $rawRows,
+            errorDetails: $details,
+        );
+    }
+
     /** @return array{path: string, extension?: string, user_id: int}|null */
     private function stagedAssetImport(Request $request, string $token): ?array
     {
@@ -195,7 +231,7 @@ class AssetController extends Controller
                 ['column' => 'Item', 'required' => 'Required', 'format' => 'Matched case-insensitively against active Items listed below.', 'example' => $sampleItem],
                 ['column' => 'Serial number', 'required' => 'Optional', 'format' => 'Unique serial number if provided, max 255 chars.', 'example' => 'SN-9001'],
                 ['column' => 'Location', 'required' => 'Optional', 'format' => 'Matched case-insensitively against active Locations listed below, or leave blank.', 'example' => $sampleLocation ?: 'Main Store'],
-                ['column' => 'Purchase Date', 'required' => 'Optional', 'format' => 'Valid date in YYYY-MM-DD format, cannot be in the future.', 'example' => now()->subMonth()->toDateString()],
+                ['column' => 'Purchase Date', 'required' => 'Optional', 'format' => 'Valid date in YYYY-MM-DD format (e.g. 2026-12-24), cannot be in the future.', 'example' => now()->subMonth()->toDateString()],
                 ['column' => 'Purchase Cost', 'required' => 'Optional', 'format' => 'Number greater than 0 with up to 2 decimal places (no currency symbols).', 'example' => '1250.00'],
                 ['column' => 'Condition', 'required' => 'Required', 'format' => 'Case-insensitive: Good, Fair, Damaged, or Under maintenance.', 'example' => 'Good'],
                 ['column' => 'Status', 'required' => 'Required', 'format' => 'Case-insensitive: Available or Disposed. (Assigned assets must use Assignment workflow.)', 'example' => 'Available'],

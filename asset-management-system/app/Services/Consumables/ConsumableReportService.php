@@ -49,7 +49,7 @@ class ConsumableReportService
         }
 
         $rows = $query->get()->map(fn (ConsumableTransaction $tx) => [
-            $tx->occurred_at->format('M j, Y'), $tx->item?->name, $tx->type,
+            $tx->occurred_at->format('d M Y'), $tx->item?->name, $tx->type,
             $tx->quantity_change, $tx->previous_stock, $tx->new_stock, $tx->unit_cost,
             $tx->supplier, $tx->reference,
             $tx->recipientEmployee ? trim($tx->recipientEmployee->first_name.' '.$tx->recipientEmployee->last_name) : $tx->recipientLocation?->name,

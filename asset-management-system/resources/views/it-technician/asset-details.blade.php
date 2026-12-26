@@ -22,7 +22,7 @@
                 <div><dt>Department</dt><dd>{{ $departmentName ?? '—' }}</dd></div>
                 <div><dt>Location</dt><dd>{{ $asset->location?->name ?? '—' }}</dd></div>
                 @if ($canViewCurrentHolder)<div><dt>Current holder</dt><dd>{{ $asset->currentEmployee ? trim($asset->currentEmployee->first_name.' '.$asset->currentEmployee->last_name) : '—' }}</dd></div>@endif
-                @if ($canViewSensitiveDetails)<div><dt>Purchase date</dt><dd>{{ $asset->purchase_date?->format('M j, Y') ?? '—' }}</dd></div>@endif
+                @if ($canViewSensitiveDetails)<div><dt>Purchase date</dt><dd>{{ $asset->purchase_date?->format('d M Y') ?? '—' }}</dd></div>@endif
             </dl>
         </x-card>
 
@@ -30,7 +30,7 @@
             <dl class="ui-details">
                 <div><dt>Current condition</dt><dd><x-badge :status="$asset->condition" /></dd></div>
                 <div><dt>Current status</dt><dd><x-badge :status="$asset->display_status" /></dd></div>
-                <div><dt>Last inspection</dt><dd>{{ $lastInspection?->occurred_at?->format('M j, Y') ?? 'No inspection recorded' }}</dd></div>
+                <div><dt>Last inspection</dt><dd>{{ $lastInspection?->occurred_at?->format('d M Y') ?? 'No inspection recorded' }}</dd></div>
                 <div><dt>Last technical note</dt><dd>{{ $lastInspection?->details['technical_notes'] ?? '—' }}</dd></div>
             </dl>
         </x-card>
@@ -56,7 +56,7 @@
                 <tbody>
                     @forelse ($historyRows as $history)
                         <tr>
-                            <td>{{ $history['date']?->format('M j, Y') }}</td>
+                            <td>{{ $history['date']?->format('d M Y') }}</td>
                             <td>{{ ucwords($history['event']) }}</td>
                             <td>{{ is_array($history['details']) ? implode(' · ', $history['details']) : $history['details'] }}</td>
                             <td>{{ $history['user'] ?? '—' }}</td>

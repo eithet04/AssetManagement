@@ -43,7 +43,7 @@
                     @endif
                 </td>
                 <td>{{ $disposal->method_label }}</td>
-                <td>{{ $disposal->disposed_at?->format('M j, Y') ?? '—' }}</td>
+                <td>{{ $disposal->disposed_at?->format('d M Y') ?? '—' }}</td>
                 <td>{{ $disposal->performedBy?->name ?? $disposal->reviewedBy?->name ?? '—' }}</td>
                 @if ($canDispose)
                     <td class="ui-col-actions">

@@ -7,11 +7,10 @@ use App\Models\Brand;
 use App\Models\CatalogItem;
 use App\Models\Category;
 use App\Models\Location;
+use App\Support\ImportMessageHelper;
 use App\Support\SpreadsheetReader;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
@@ -37,6 +36,20 @@ class ImportAssetsFromCsv
         'Status',
         'Brand',
         'Model',
+    ];
+
+    private const FIELD_ORDER = [
+        'name',
+        'asset_code',
+        'category',
+        'serial_number',
+        'location',
+        'purchase_date',
+        'purchase_cost',
+        'condition',
+        'status',
+        'brand',
+        'model',
     ];
 
     public function __construct(
@@ -74,8 +87,11 @@ class ImportAssetsFromCsv
      *     rows: list<array{
      *         number: int,
      *         data: array<string, mixed>,
+     *         raw_row: list<string>,
      *         errors: list<string>,
+     *         error_fields: list<string>,
      *         duplicate: bool,
+     *         has_invalid: bool,
      *         category_id: ?int,
      *         brand_id: ?int,
      *         location_id: ?int
@@ -159,8 +175,11 @@ class ImportAssetsFromCsv
                 $rows[] = [
                     'number' => $lineNumber,
                     'data' => [],
-                    'errors' => ["Row must contain exactly {$headerCount} columns, the same as the header row."],
+                    'raw_row' => array_pad(array_slice(array_map('strval', $cells), 0, count(self::FIELD_ORDER)), count(self::FIELD_ORDER), ''),
+                    'errors' => ["Row must contain exactly {$headerCount} columns, matching the header row."],
+                    'error_fields' => [],
                     'duplicate' => false,
+                    'has_invalid' => true,
                     'category_id' => null,
                     'brand_id' => null,
                     'location_id' => null,
@@ -172,8 +191,11 @@ class ImportAssetsFromCsv
                 $rows[] = [
                     'number' => $lineNumber,
                     'data' => [],
-                    'errors' => ['Row contains extra columns beyond the header row.'],
+                    'raw_row' => array_pad(array_slice(array_map('strval', $cells), 0, count(self::FIELD_ORDER)), count(self::FIELD_ORDER), ''),
+                    'errors' => ['Row contains extra columns beyond the header row. Remove extra columns and try again.'],
+                    'error_fields' => [],
                     'duplicate' => false,
+                    'has_invalid' => true,
                     'category_id' => null,
                     'brand_id' => null,
                     'location_id' => null,
@@ -188,11 +210,19 @@ class ImportAssetsFromCsv
                 $data[$field] = $value === '' ? null : $value;
             }
 
+            $rawRow = array_map(
+                static fn (string $field): string => (string) ($data[$field] ?? ''),
+                self::FIELD_ORDER,
+            );
+
             $rows[] = [
                 'number' => $lineNumber,
                 'data' => $data,
+                'raw_row' => $rawRow,
                 'errors' => [],
+                'error_fields' => [],
                 'duplicate' => false,
+                'has_invalid' => false,
                 'category_id' => null,
                 'brand_id' => null,
                 'location_id' => null,
@@ -221,11 +251,13 @@ class ImportAssetsFromCsv
             ->where('is_active', true)
             ->get(['id', 'name'])
             ->keyBy(static fn (Category $category): string => mb_strtolower(trim($category->name)));
+        $activeCategoryNames = $categoriesByLower->pluck('name')->values()->all();
 
         $locationsByLower = Location::query()
             ->where('is_active', true)
             ->get(['id', 'name'])
             ->groupBy(static fn (Location $location): string => mb_strtolower(trim($location->name)));
+        $activeLocationNames = Location::query()->where('is_active', true)->orderBy('name')->pluck('name')->all();
 
         $activeBrandsByNormalized = Brand::query()
             ->where('is_active', true)
@@ -234,6 +266,7 @@ class ImportAssetsFromCsv
                 $brand->normalized_name => ['id' => $brand->id, 'name' => trim($brand->name)],
             ])
             ->all();
+        $activeBrandNames = array_column($activeBrandsByNormalized, 'name');
         $inactiveBrands = Brand::query()
             ->where('is_active', false)
             ->pluck('normalized_name')
@@ -254,87 +287,173 @@ class ImportAssetsFromCsv
             }
 
             $data = $row['data'];
-            $validator = Validator::make($data, [
-                'name' => ['required', 'string', 'max:255'],
-                'asset_code' => ['required', 'string', 'max:255'],
-                'category' => ['required', 'string', 'max:255'],
-                'serial_number' => ['nullable', 'string', 'max:255'],
-                'location' => ['nullable', 'string', 'max:255'],
-                'purchase_date' => ['nullable', 'date', 'date_format:Y-m-d', 'before_or_equal:today'],
-                'purchase_cost' => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99', 'regex:/^\d{1,10}(?:\.\d{1,2})?$/'],
-                'condition' => ['required', 'string', 'max:255'],
-                'status' => ['required', 'string', 'max:255'],
-                'brand' => ['nullable', 'string', 'max:255'],
-                'model' => ['nullable', 'string', 'max:255'],
-            ], [], [
-                'name' => 'Asset',
-                'asset_code' => 'Asset code',
-                'category' => 'Item',
-                'serial_number' => 'Serial number',
-                'location' => 'Location',
-                'purchase_date' => 'Purchase date',
-                'purchase_cost' => 'Purchase cost',
-                'condition' => 'Condition',
-                'status' => 'Status',
-                'brand' => 'Brand',
-                'model' => 'Model',
-            ]);
+            $errorFields = [];
+            $hasInvalid = false;
 
-            foreach ($validator->errors()->all() as $message) {
-                $row['errors'][] = $message;
+            // Required & length checks (single crisp message per field).
+            if (! filled($data['name'] ?? null)) {
+                $row['errors'][] = 'Asset name is required (e.g. Dell Latitude 5440).';
+                $errorFields[] = 'name';
+                $hasInvalid = true;
+            } elseif (mb_strlen((string) $data['name']) > 255) {
+                $row['errors'][] = 'Asset name cannot exceed 255 characters.';
+                $errorFields[] = 'name';
+                $hasInvalid = true;
+            }
+
+            if (! filled($data['asset_code'] ?? null)) {
+                $row['errors'][] = 'Asset code is required (e.g. AST-1001).';
+                $errorFields[] = 'asset_code';
+                $hasInvalid = true;
+            } elseif (mb_strlen((string) $data['asset_code']) > 255) {
+                $row['errors'][] = 'Asset code cannot exceed 255 characters.';
+                $errorFields[] = 'asset_code';
+                $hasInvalid = true;
+            }
+
+            if (! filled($data['category'] ?? null)) {
+                $row['errors'][] = 'Item is required. Choose an active Item from Items master data.';
+                $errorFields[] = 'category';
+                $hasInvalid = true;
+            }
+
+            if (($data['serial_number'] ?? null) !== null && mb_strlen((string) $data['serial_number']) > 255) {
+                $row['errors'][] = 'Serial number cannot exceed 255 characters.';
+                $errorFields[] = 'serial_number';
+                $hasInvalid = true;
+            }
+
+            if (($data['brand'] ?? null) !== null && mb_strlen((string) $data['brand']) > 255) {
+                $row['errors'][] = 'Brand cannot exceed 255 characters.';
+                $errorFields[] = 'brand';
+                $hasInvalid = true;
+            }
+
+            if (($data['model'] ?? null) !== null && mb_strlen((string) $data['model']) > 255) {
+                $row['errors'][] = 'Model cannot exceed 255 characters.';
+                $errorFields[] = 'model';
+                $hasInvalid = true;
             }
 
             foreach (['name' => 'Asset', 'asset_code' => 'Asset code', 'serial_number' => 'Serial number', 'brand' => 'Brand', 'model' => 'Model'] as $field => $label) {
                 if (($data[$field] ?? null) !== null && preg_match('/^[=@]/', (string) $data[$field])) {
                     $row['errors'][] = "{$label} cannot start with '=' or '@'.";
+                    $errorFields[] = $field;
+                    $hasInvalid = true;
                 }
             }
 
-            if (($data['brand'] ?? null) !== null) {
+            // Single-line Purchase Date validation (never stacked 3 Laravel errors).
+            if (($data['purchase_date'] ?? null) !== null) {
+                $dateCheck = ImportMessageHelper::validateDate((string) $data['purchase_date'], 'Purchase Date', false);
+                if ($dateCheck['error'] !== null) {
+                    $row['errors'][] = $dateCheck['error'];
+                    $errorFields[] = 'purchase_date';
+                    $hasInvalid = true;
+                } else {
+                    $data['purchase_date'] = $dateCheck['date'];
+                }
+            }
+
+            // Single-line Purchase Cost validation.
+            if (($data['purchase_cost'] ?? null) !== null) {
+                $costText = (string) $data['purchase_cost'];
+                if (! is_numeric($costText) || (float) $costText <= 0 || (float) $costText > 9999999999.99 || ! preg_match('/^\d{1,10}(?:\.\d{1,2})?$/', $costText)) {
+                    $row['errors'][] = "Purchase Cost '{$costText}' is invalid. Enter a number greater than 0 with up to 2 decimals (e.g. 1250.00).";
+                    $errorFields[] = 'purchase_cost';
+                    $hasInvalid = true;
+                }
+            }
+
+            // Brand master validation with closest-match suggestion.
+            if (($data['brand'] ?? null) !== null && ! in_array('brand', $errorFields, true)) {
                 $brandNormalized = Brand::normalize($data['brand']);
                 if (isset($inactiveBrands[$brandNormalized])) {
-                    $row['errors'][] = "Brand '{$data['brand']}' is inactive.";
+                    $row['errors'][] = "Brand '{$data['brand']}' is inactive. Reactivate it in Brands or choose an active brand.";
+                    $errorFields[] = 'brand';
+                    $hasInvalid = true;
                 } elseif (isset($activeBrandsByNormalized[$brandNormalized])) {
                     $row['brand_id'] = $activeBrandsByNormalized[$brandNormalized]['id'];
                     $data['brand'] = $activeBrandsByNormalized[$brandNormalized]['name'];
                 } else {
-                    $row['errors'][] = "Brand '{$data['brand']}' was not found in active Brands master data.";
+                    $row['errors'][] = ImportMessageHelper::missingMasterMessage('Brand', (string) $data['brand'], 'Brands', $activeBrandNames);
+                    $errorFields[] = 'brand';
+                    $hasInvalid = true;
                 }
             }
 
+            // Condition validation.
             $rawCondition = trim((string) ($data['condition'] ?? ''));
-            if ($rawCondition !== '') {
+            if ($rawCondition === '') {
+                $row['errors'][] = 'Condition is required (Good, Fair, Damaged, or Under maintenance).';
+                $errorFields[] = 'condition';
+                $hasInvalid = true;
+            } else {
                 $conditionKey = preg_replace('/\s+/u', ' ', mb_strtolower($rawCondition)) ?? '';
                 if (isset($conditionMap[$conditionKey])) {
                     $data['condition'] = $conditionMap[$conditionKey];
                 } else {
-                    $row['errors'][] = 'Condition must be Good, Fair, Damaged, or Under maintenance.';
+                    $row['errors'][] = "Condition '{$rawCondition}' is invalid. Use Good, Fair, Damaged, or Under maintenance.";
+                    $errorFields[] = 'condition';
+                    $hasInvalid = true;
                 }
             }
 
+            // Status validation.
             $rawStatus = trim((string) ($data['status'] ?? ''));
-            if ($rawStatus !== '') {
+            if ($rawStatus === '') {
+                $row['errors'][] = 'Status is required (Available or Disposed).';
+                $errorFields[] = 'status';
+                $hasInvalid = true;
+            } else {
                 $statusKey = mb_strtolower($rawStatus);
                 if (isset($statusMap[$statusKey])) {
                     $data['status'] = $statusMap[$statusKey];
                 } elseif ($statusKey === 'assigned') {
-                    $row['errors'][] = 'Assigned assets must be registered through the assignment workflow.';
+                    $row['errors'][] = 'Assigned assets must be registered as Available first, then assigned through Daily Operations.';
+                    $errorFields[] = 'status';
+                    $hasInvalid = true;
                 } else {
-                    $row['errors'][] = 'Status must be Available or Disposed. Under maintenance is a condition.';
+                    $row['errors'][] = "Status '{$rawStatus}' is invalid. Use Available or Disposed (Under maintenance is a Condition).";
+                    $errorFields[] = 'status';
+                    $hasInvalid = true;
                 }
             }
 
+            // Item master validation with closest-match suggestion.
             if (filled($data['category'] ?? null)) {
                 $category = $categoriesByLower->get(mb_strtolower(trim((string) $data['category'])));
                 if ($category === null) {
-                    $row['errors'][] = "Item '{$data['category']}' was not found or is inactive.";
+                    $row['errors'][] = ImportMessageHelper::missingMasterMessage('Item', (string) $data['category'], 'Items', $activeCategoryNames);
+                    $errorFields[] = 'category';
+                    $hasInvalid = true;
                 } else {
                     $row['category_id'] = $category->id;
                     $data['category'] = $category->name;
                 }
             }
 
+            // Location master validation with closest-match suggestion.
+            if (($data['location'] ?? null) !== null) {
+                $locations = $locationsByLower->get(mb_strtolower(trim((string) $data['location'])));
+                if ($locations === null || $locations->count() === 0) {
+                    $row['errors'][] = ImportMessageHelper::missingMasterMessage('Location', (string) $data['location'], 'Locations', $activeLocationNames);
+                    $errorFields[] = 'location';
+                    $hasInvalid = true;
+                } elseif ($locations->count() > 1) {
+                    $row['errors'][] = "Location '{$data['location']}' matches multiple active locations. Use a unique location name.";
+                    $errorFields[] = 'location';
+                    $hasInvalid = true;
+                } else {
+                    $matchedLocation = $locations->first();
+                    $row['location_id'] = $matchedLocation->id;
+                    $data['location'] = $matchedLocation->name;
+                }
+            }
+
+            // Item <-> Brand <-> Model consistency cross-check.
             if ($row['category_id'] !== null && filled($data['name'] ?? null)) {
+                $beforeCount = count($row['errors']);
                 $this->validateItemBrandModelConsistency(
                     $data,
                     $row['category_id'],
@@ -343,33 +462,25 @@ class ImportAssetsFromCsv
                     $catalogLookup,
                     $seenFileCatalogItems,
                     $row['errors'],
+                    $errorFields,
                 );
-            }
-
-            if (($data['location'] ?? null) !== null) {
-                $locations = $locationsByLower->get(mb_strtolower(trim((string) $data['location'])));
-                if ($locations === null || $locations->count() !== 1) {
-                    $row['errors'][] = "Location '{$data['location']}' was not found, is inactive, or is ambiguous.";
-                } else {
-                    $matchedLocation = $locations->first();
-                    $row['location_id'] = $matchedLocation->id;
-                    $data['location'] = $matchedLocation->name;
+                if (count($row['errors']) > $beforeCount) {
+                    $hasInvalid = true;
                 }
             }
 
-            if (($data['purchase_date'] ?? null) !== null && strtotime((string) $data['purchase_date']) !== false && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $data['purchase_date'])) {
-                $data['purchase_date'] = Carbon::parse($data['purchase_date'])->toDateString();
-            }
-
+            // In-file duplicate checks (referencing the exact earlier Row #).
             if (filled($data['asset_code'] ?? null)) {
                 $assetCode = (string) $data['asset_code'];
                 $assetCodeKey = mb_strtolower($assetCode);
                 $assetCodes[] = $assetCode;
                 if (isset($seenAssetCodes[$assetCodeKey])) {
-                    $row['errors'][] = "Asset code '{$assetCode}' appears more than once in the file.";
+                    $row['errors'][] = "Asset code '{$assetCode}' duplicates Row {$seenAssetCodes[$assetCodeKey]} in this file. Enter a unique asset code.";
+                    $errorFields[] = 'asset_code';
                     $row['duplicate'] = true;
+                } else {
+                    $seenAssetCodes[$assetCodeKey] = $row['number'];
                 }
-                $seenAssetCodes[$assetCodeKey] = true;
             }
 
             if (($data['serial_number'] ?? null) !== null) {
@@ -377,50 +488,53 @@ class ImportAssetsFromCsv
                 $serialKey = mb_strtolower($serialNumber);
                 $serialNumbers[] = $serialNumber;
                 if (isset($seenSerialNumbers[$serialKey])) {
-                    $row['errors'][] = "Serial number '{$serialNumber}' appears more than once in the file.";
+                    $row['errors'][] = "Serial number '{$serialNumber}' duplicates Row {$seenSerialNumbers[$serialKey]} in this file. Enter a unique serial number.";
+                    $errorFields[] = 'serial_number';
                     $row['duplicate'] = true;
+                } else {
+                    $seenSerialNumbers[$serialKey] = $row['number'];
                 }
-                $seenSerialNumbers[$serialKey] = true;
             }
 
+            $row['has_invalid'] = $hasInvalid;
+            $row['error_fields'] = array_values(array_unique($errorFields));
             $row['data'] = $data;
         }
         unset($row);
 
+        // Bulk DB duplicate checks naming the existing conflicting Asset!
         $lowerAssetCodes = array_values(array_unique(array_map('mb_strtolower', $assetCodes)));
         $lowerSerialNumbers = array_values(array_unique(array_map('mb_strtolower', $serialNumbers)));
 
-        $existingAssetCodes = $lowerAssetCodes === []
-            ? []
-            : array_fill_keys(
-                Asset::query()
-                    ->whereIn(DB::raw('LOWER(asset_code)'), $lowerAssetCodes)
-                    ->pluck('asset_code')
-                    ->map(static fn (string $code): string => mb_strtolower($code))
-                    ->all(),
-                true,
-            );
-        $existingSerialNumbers = $lowerSerialNumbers === []
-            ? []
-            : array_fill_keys(
-                Asset::query()
-                    ->whereIn(DB::raw('LOWER(serial_number)'), $lowerSerialNumbers)
-                    ->pluck('serial_number')
-                    ->map(static fn (string $serial): string => mb_strtolower($serial))
-                    ->all(),
-                true,
-            );
+        $existingAssetCodes = [];
+        if ($lowerAssetCodes !== []) {
+            foreach (Asset::query()->with('catalogItem:id,name')->whereIn(DB::raw('LOWER(asset_code)'), $lowerAssetCodes)->get(['id', 'asset_code', 'catalog_item_id']) as $existing) {
+                $existingAssetCodes[mb_strtolower($existing->asset_code)] = $existing->name ?: $existing->asset_code;
+            }
+        }
+
+        $existingSerialNumbers = [];
+        if ($lowerSerialNumbers !== []) {
+            foreach (Asset::query()->with('catalogItem:id,name')->whereIn(DB::raw('LOWER(serial_number)'), $lowerSerialNumbers)->get(['id', 'asset_code', 'serial_number', 'catalog_item_id']) as $existing) {
+                $label = $existing->name ? "{$existing->asset_code} ({$existing->name})" : $existing->asset_code;
+                $existingSerialNumbers[mb_strtolower((string) $existing->serial_number)] = $label;
+            }
+        }
 
         foreach ($rows as &$row) {
             $assetCode = $row['data']['asset_code'] ?? null;
             if (filled($assetCode) && isset($existingAssetCodes[mb_strtolower((string) $assetCode)])) {
-                $row['errors'][] = "Asset code '{$assetCode}' already exists.";
+                $holder = $existingAssetCodes[mb_strtolower((string) $assetCode)];
+                $row['errors'][] = "Asset code '{$assetCode}' is already used by {$holder}. Enter a unique asset code.";
+                $row['error_fields'] = array_values(array_unique([...$row['error_fields'], 'asset_code']));
                 $row['duplicate'] = true;
             }
 
             $serialNumber = $row['data']['serial_number'] ?? null;
             if (filled($serialNumber) && isset($existingSerialNumbers[mb_strtolower((string) $serialNumber)])) {
-                $row['errors'][] = "Serial number '{$serialNumber}' already exists.";
+                $holder = $existingSerialNumbers[mb_strtolower((string) $serialNumber)];
+                $row['errors'][] = "Serial number '{$serialNumber}' is already used by {$holder}. Enter a unique serial number.";
+                $row['error_fields'] = array_values(array_unique([...$row['error_fields'], 'serial_number']));
                 $row['duplicate'] = true;
             }
         }
@@ -432,7 +546,7 @@ class ImportAssetsFromCsv
     /**
      * Persist validated rows atomically inside a database transaction.
      *
-     * @param  list<array{number: int, data: array<string, mixed>, errors: list<string>, duplicate: bool, category_id: ?int, brand_id: ?int, location_id: ?int}>  $rows
+     * @param  list<array<string, mixed>>  $rows
      */
     public function importRows(array $rows, int $userId): int
     {
@@ -459,9 +573,6 @@ class ImportAssetsFromCsv
     }
 
     /**
-     * Build lookup indexes from existing catalog items so imports can catch
-     * mismatched Item, Brand, or Model values against known company equipment.
-     *
      * @param  list<string>  $genericCategoryNames
      * @param  list<string>  $genericBrandNames
      * @return array{
@@ -538,9 +649,6 @@ class ImportAssetsFromCsv
     }
 
     /**
-     * Validate that Item, Brand, Model, and Asset name agree with existing catalog records,
-     * with each other, and across rows in the same spreadsheet.
-     *
      * @param  array<string, mixed>  $data
      * @param  array<string, array{id: int, name: string}>  $activeBrandsByNormalized
      * @param  array{
@@ -550,6 +658,7 @@ class ImportAssetsFromCsv
      * }  $catalogLookup
      * @param  array<string, array{category_id: int, category_name: string}>  $seenFileCatalogItems
      * @param  list<string>  $errors
+     * @param  list<string>  $errorFields
      */
     private function validateItemBrandModelConsistency(
         array $data,
@@ -559,6 +668,7 @@ class ImportAssetsFromCsv
         array $catalogLookup,
         array &$seenFileCatalogItems,
         array &$errors,
+        array &$errorFields,
     ): void {
         $assetName = trim((string) ($data['name'] ?? ''));
         $categoryName = trim((string) ($data['category'] ?? ''));
@@ -572,13 +682,13 @@ class ImportAssetsFromCsv
         $reportedBrandMismatch = false;
         $reportedModelMismatch = false;
 
-        // 1. Check against existing CatalogItem by Asset name.
         if (isset($catalogLookup['byName'][$nameKey])) {
             $entry = $catalogLookup['byName'][$nameKey];
 
             if (count($entry['categories']) === 1 && ! isset($entry['categories'][$categoryId])) {
                 $expectedItem = reset($entry['categories']);
                 $errors[] = "Item '{$categoryName}' does not match '{$assetName}' (expected Item: {$expectedItem}).";
+                $errorFields[] = 'category';
                 $reportedItemMismatch = true;
             }
 
@@ -586,6 +696,7 @@ class ImportAssetsFromCsv
                 $expectedBrand = reset($entry['brands']);
                 if (! $this->areCompatibleBrands($brandName ?? '', $expectedBrand)) {
                     $errors[] = "Brand '{$brandName}' does not match '{$assetName}' (expected Brand: {$expectedBrand}).";
+                    $errorFields[] = 'brand';
                     $reportedBrandMismatch = true;
                 }
             }
@@ -601,12 +712,12 @@ class ImportAssetsFromCsv
                 if (! $modelMatched) {
                     $expectedModels = implode(', ', array_unique(array_values($entry['models'])));
                     $errors[] = "Model '{$modelName}' does not match '{$assetName}' (expected Model: {$expectedModels}).";
+                    $errorFields[] = 'model';
                     $reportedModelMismatch = true;
                 }
             }
         }
 
-        // 2. Check against existing CatalogItem by (Brand + Model) pair.
         if ($brandId !== null && $modelKeys !== [] && ! $reportedItemMismatch) {
             foreach ($modelKeys as $modelKey) {
                 $pairKey = "{$brandId}|{$modelKey}";
@@ -617,13 +728,13 @@ class ImportAssetsFromCsv
                 if (count($categories) === 1 && ! isset($categories[$categoryId])) {
                     $expectedItem = reset($categories);
                     $errors[] = "Item '{$categoryName}' does not match {$brandName} {$modelName} (expected Item: {$expectedItem}).";
+                    $errorFields[] = 'category';
                     $reportedItemMismatch = true;
                     break;
                 }
             }
         }
 
-        // 3. Check against existing CatalogItem by Model alone (for distinct models).
         if ($modelKeys !== []) {
             foreach ($modelKeys as $modelKey) {
                 if (! isset($catalogLookup['byModel'][$modelKey])) {
@@ -635,6 +746,7 @@ class ImportAssetsFromCsv
                     $expectedBrand = reset($entry['brands']);
                     if (! $this->areCompatibleBrands($brandName ?? '', $expectedBrand)) {
                         $errors[] = "Brand '{$brandName}' does not match model '{$modelName}' (expected Brand: {$expectedBrand}).";
+                        $errorFields[] = 'brand';
                         $reportedBrandMismatch = true;
                     }
                 }
@@ -642,12 +754,12 @@ class ImportAssetsFromCsv
                 if (! $reportedItemMismatch && count($entry['categories']) === 1 && ! isset($entry['categories'][$categoryId])) {
                     $expectedItem = reset($entry['categories']);
                     $errors[] = "Item '{$categoryName}' does not match model '{$modelName}' (expected Item: {$expectedItem}).";
+                    $errorFields[] = 'category';
                     $reportedItemMismatch = true;
                 }
             }
         }
 
-        // 4. Catch Brand conflict inside Asset name even for brand-new models not yet in catalog.
         if (! $reportedBrandMismatch && $brandName !== null) {
             $assetHasRowBrand = $this->containsWholePhrase($assetName, $brandName);
             if (! $assetHasRowBrand) {
@@ -657,6 +769,7 @@ class ImportAssetsFromCsv
                     }
                     if ($this->containsWholePhrase($assetName, $candidateBrand['name'])) {
                         $errors[] = "Brand '{$brandName}' does not match '{$candidateBrand['name']}' in Asset name '{$assetName}'.";
+                        $errorFields[] = 'brand';
                         $reportedBrandMismatch = true;
                         break;
                     }
@@ -664,7 +777,6 @@ class ImportAssetsFromCsv
             }
         }
 
-        // 5. Catch Model conflict when Asset name starts with Brand (e.g. "Dell Latitude 5440" + Model "Swift 3").
         if (! $reportedModelMismatch && ! $reportedBrandMismatch && $brandName !== null && $modelName !== null) {
             $brandPrefixPattern = '/^'.preg_quote($brandName, '/').'\s+(.+)$/iu';
             if (preg_match($brandPrefixPattern, $assetName, $matches) === 1) {
@@ -684,12 +796,12 @@ class ImportAssetsFromCsv
 
                 if (! $matchesAsset) {
                     $errors[] = "Model '{$modelName}' does not match Asset name '{$assetName}' (expected Model: {$assetModelPart}).";
+                    $errorFields[] = 'model';
                     $reportedModelMismatch = true;
                 }
             }
         }
 
-        // 6. Catch clear Item-type keyword conflicts inside Asset name (e.g. "Office Laptop" marked as "Mobile Phone").
         if (! $reportedItemMismatch) {
             $distinctItemTypes = ['Laptop', 'Desktop', 'Mobile Phone', 'Tablet', 'Printer'];
             $normalizedRowItem = mb_strtolower($categoryName);
@@ -702,6 +814,7 @@ class ImportAssetsFromCsv
                     }
                     if ($this->containsWholePhrase($assetName, $otherType)) {
                         $errors[] = "Item '{$categoryName}' conflicts with '{$otherType}' in Asset name '{$assetName}'.";
+                        $errorFields[] = 'category';
                         $reportedItemMismatch = true;
                         break;
                     }
@@ -709,13 +822,13 @@ class ImportAssetsFromCsv
             }
         }
 
-        // 7. Catch conflicting Item assignments for the same Brand + Model within the uploaded file.
         if (! $reportedItemMismatch && $brandId !== null && $modelKeys !== []) {
             $primaryModelKey = $modelKeys[0];
             $filePairKey = "{$brandId}|{$primaryModelKey}";
             if (isset($seenFileCatalogItems[$filePairKey]) && $seenFileCatalogItems[$filePairKey]['category_id'] !== $categoryId) {
                 $firstItem = $seenFileCatalogItems[$filePairKey]['category_name'];
                 $errors[] = "Item '{$categoryName}' conflicts with an earlier row for {$brandName} {$modelName} (Item: {$firstItem}).";
+                $errorFields[] = 'category';
             } else {
                 $seenFileCatalogItems[$filePairKey] = ['category_id' => $categoryId, 'category_name' => $categoryName];
             }
@@ -723,8 +836,6 @@ class ImportAssetsFromCsv
     }
 
     /**
-     * Return normalized lookup keys for a model (both raw and without leading brand prefix).
-     *
      * @return list<string>
      */
     private function modelVariantKeys(string $model, ?string $brandName): array
@@ -785,7 +896,7 @@ class ImportAssetsFromCsv
     private function fail(array $messages): never
     {
         if (count($messages) > 50) {
-            $messages = [...array_slice($messages, 0, 50), 'Only the first 50 CSV errors are shown.'];
+            $messages = [...array_slice($messages, 0, 50), 'Only the first 50 import errors are shown.'];
         }
 
         throw ValidationException::withMessages([

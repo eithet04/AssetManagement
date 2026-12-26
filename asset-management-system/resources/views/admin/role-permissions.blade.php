@@ -349,7 +349,7 @@
                             $entryChanges = is_array($entry->details['changes'] ?? null) ? $entry->details['changes'] : [];
                         @endphp
                         <tr>
-                            <td class="rbac-history-date">{{ $entry->created_at?->format('M j, Y') ?? '—' }}</td>
+                            <td class="rbac-history-date">{{ $entry->created_at?->format('d M Y') ?? '—' }}</td>
                             <td>{{ $entry->actor?->name ?? $entry->actor_name ?? 'System' }}</td>
                             <td>
                                 @if ($entryChanges !== [])

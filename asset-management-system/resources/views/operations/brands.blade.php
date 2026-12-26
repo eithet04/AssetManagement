@@ -68,7 +68,7 @@
                             @endif
                         </td>
                         <td class="ui-col-num catalog-num">{{ $brand->purchase_items_count ? number_format((float) ($purchaseValues[$brand->id] ?? 0), 2) : '—' }}</td>
-                        <td class="catalog-date">{{ $brand->created_at?->format('M j, Y') }}</td>
+                        <td class="catalog-date">{{ $brand->created_at?->format('d M Y') }}</td>
                         @if ($isAdmin)
                             <td class="catalog-col-actions">
                                 <div class="catalog-actions">

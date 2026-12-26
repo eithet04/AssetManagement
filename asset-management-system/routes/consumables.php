@@ -20,6 +20,7 @@ Route::middleware('auth.consumables_view')->prefix('operations/consumables')->na
         Route::get('/template', [ConsumableCsvImportController::class, 'template'])->name('template');
         Route::post('/preview', [ConsumableCsvImportController::class, 'preview'])->name('preview');
         Route::post('/confirm', [ConsumableCsvImportController::class, 'confirm'])->name('confirm');
+        Route::get('/{token}/errors', [ConsumableCsvImportController::class, 'errorRows'])->whereUuid('token')->name('errors');
     });
 
     Route::get('/{consumable}', [ConsumableItemController::class, 'show'])->name('show');

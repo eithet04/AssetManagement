@@ -352,6 +352,7 @@ class SupervisorReviewChangesTest extends TestCase
         $admin = $this->makeUser(User::ROLE_ADMIN);
         Role::query()->firstOrCreate(['slug' => User::ROLE_EMPLOYEE], ['name' => 'Employee']);
         Category::query()->create(['code' => 'LAPTOP', 'name' => 'Laptop', 'is_active' => true]);
+        Category::query()->create(['code' => 'OFFICE', 'name' => 'Office Equipment', 'is_active' => true]);
         Brand::query()->create(['name' => 'DeadBrand', 'normalized_name' => 'deadbrand', 'is_active' => false]);
         Supplier::query()->create(['name' => 'BlockedVendor', 'normalized_name' => 'blockedvendor', 'is_active' => false]);
         JobTitle::query()->create(['name' => 'Accountant', 'normalized_name' => 'accountant', 'is_active' => true]);
@@ -366,10 +367,10 @@ class SupervisorReviewChangesTest extends TestCase
         ])->assertRedirect(route('admin.users'));
         $failures = session('import_failures', []);
         $joined = implode(' ', $failures);
-        $this->assertStringContainsString('employee_code', $joined);
-        $this->assertStringContainsString('first_name', $joined);
-        $this->assertStringContainsString('Job Titles master data', $joined);
-        $this->assertStringContainsString('user role permission', $joined);
+        $this->assertStringContainsString('Employee code', $joined);
+        $this->assertStringContainsString('First name', $joined);
+        $this->assertStringContainsString('Job Titles', $joined);
+        $this->assertStringContainsString('Roles & permissions', $joined);
 
         // Purchase CSV rejects inactive supplier.
         $purchaseCsv = implode("\n", [
@@ -381,12 +382,12 @@ class SupervisorReviewChangesTest extends TestCase
         ])->assertRedirect();
         $this->get($previewResp->headers->get('Location'))
             ->assertOk()
-            ->assertSeeText('Supplier is inactive in Supplier Management.');
+            ->assertSeeText("Supplier 'BlockedVendor' is inactive in Supplier Management.");
 
         // Consumable CSV rejects inactive supplier.
         $consRows = [
             ConsumableCsvImport::HEADERS,
-            ['Paper', 'Laptop', '', '', 'ream', '2', '5', '10.00', '', 'BlockedVendor', 'PO-2', today()->toDateString()],
+            ['A4 Copy Paper', 'Office Equipment', '', '', 'ream', '2', '5', '10.00', '', 'BlockedVendor', 'PO-2', today()->toDateString()],
         ];
         $stream = fopen('php://temp', 'w+');
         foreach ($consRows as $r) {
@@ -400,7 +401,7 @@ class SupervisorReviewChangesTest extends TestCase
         ])->assertRedirect();
         $this->get($consPreview->headers->get('Location'))
             ->assertOk()
-            ->assertSeeText('Supplier is inactive in Supplier Management.');
+            ->assertSeeText("Supplier 'BlockedVendor' is inactive in Supplier Management.");
 
         // Asset CSV rejects future purchase date and inactive brand.
         $assetCsv = implode("\n", [

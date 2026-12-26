@@ -71,10 +71,10 @@ class PurchaseCsvImportController extends Controller
                 ['column' => 'Brand', 'required' => 'Optional', 'format' => 'Matched case-insensitively against active Brands listed below, or leave blank.', 'example' => $sampleBrand ?: 'Dell'],
                 ['column' => 'Model', 'required' => 'Optional', 'format' => 'Model name/number, max 255 chars.', 'example' => 'Latitude 5440'],
                 ['column' => 'Quantity', 'required' => 'Required', 'format' => 'Whole number greater than 0 (e.g. 1, 5, 10).', 'example' => '2'],
-                ['column' => 'Unit Cost', 'required' => 'Required', 'format' => 'Non-negative amount with up to 2 decimals (no currency symbol).', 'example' => '850.00'],
+                ['column' => 'Unit Cost', 'required' => 'Required', 'format' => 'Number greater than 0 with up to 2 decimals (no currency symbol).', 'example' => '850.00'],
                 ['column' => 'Supplier', 'required' => 'Required', 'format' => 'Matched case-insensitively against active Suppliers (new supplier names are created automatically; inactive suppliers are rejected).', 'example' => $sampleSupplier],
                 ['column' => 'Purchase Order Reference', 'required' => 'Optional', 'format' => 'Voucher / PO number. Rows sharing Supplier + PO Reference + Received Date are grouped into one voucher.', 'example' => 'PO-2026-001'],
-                ['column' => 'Received Date', 'required' => 'Required', 'format' => 'Valid date in YYYY-MM-DD format; cannot be in the future.', 'example' => now()->subMonth()->toDateString()],
+                ['column' => 'Received Date', 'required' => 'Required', 'format' => 'Valid date in YYYY-MM-DD format (e.g. 2026-12-24); cannot be in the future.', 'example' => now()->subMonth()->toDateString()],
                 ['column' => 'Description', 'required' => 'Optional', 'format' => 'Additional purchase notes, max '.TextLimits::NOTE_MAX.' chars.', 'example' => '14-inch business laptop'],
             ],
             referenceLists: [
@@ -181,9 +181,14 @@ class PurchaseCsvImportController extends Controller
         }
 
         $failedPath = null;
+        $errorXlsxPath = null;
         if ($failedRows !== [] || $duplicateRows !== []) {
+            $allErrorRows = [...$failedRows, ...$duplicateRows];
             $failedPath = self::STORAGE_DIRECTORY.'/'.$token.'-failed.csv';
-            $disk->put($failedPath, $this->failedCsv([...$failedRows, ...$duplicateRows]));
+            $disk->put($failedPath, $this->failedCsv($allErrorRows));
+
+            $errorXlsxPath = self::STORAGE_DIRECTORY.'/'.$token.'-errors.xlsx';
+            $disk->put($errorXlsxPath, $this->buildErrorWorkbookBinary($allErrorRows));
         }
 
         if ($imported > 0) {
@@ -206,6 +211,7 @@ class PurchaseCsvImportController extends Controller
             'failed' => count($failedRows),
             'duplicates' => count($duplicateRows),
             'failed_path' => $failedPath,
+            'error_xlsx_path' => $errorXlsxPath,
         ];
         app(AuditLogger::class)->record(
             actor: $request->user(),
@@ -222,6 +228,37 @@ class PurchaseCsvImportController extends Controller
         return to_route('operations.purchases.import', ['token' => $token]);
     }
 
+    public function errorRows(Request $request, string $token, PurchaseCsvImport $importer): StreamedResponse
+    {
+        abort_unless(Str::isUuid($token), 404);
+
+        $result = $this->storedSessionValue($request, 'purchase_csv_results', $token);
+        if ($result && ! empty($result['error_xlsx_path']) && Storage::disk('local')->exists($result['error_xlsx_path'])) {
+            return Storage::disk('local')->download($result['error_xlsx_path'], 'purchase-import-error-rows.xlsx');
+        }
+
+        $staged = $this->storedSessionValue($request, 'purchase_csv_imports', $token);
+        abort_unless($staged && Storage::disk('local')->exists($staged['path']), 404);
+
+        $parsed = $importer->parse(Storage::disk('local')->path($staged['path']));
+        $rows = $importer->markDuplicates($parsed['rows']);
+        $errorRows = array_values(array_filter($rows, fn (array $row): bool => $row['errors'] !== [] || $row['duplicate']));
+        abort_if($errorRows === [], 404);
+
+        $binary = $this->buildErrorWorkbookBinary($errorRows);
+
+        return response()->streamDownload(
+            static function () use ($binary): void {
+                echo $binary;
+            },
+            'purchase-import-error-rows.xlsx',
+            [
+                'Content-Type' => XlsxTemplateBuilder::MIME_TYPE,
+                'Content-Length' => (string) strlen($binary),
+            ],
+        );
+    }
+
     public function failedRows(Request $request, string $token): StreamedResponse
     {
         abort_unless(Str::isUuid($token), 404);
@@ -229,6 +266,35 @@ class PurchaseCsvImportController extends Controller
         abort_unless($result && $result['failed_path'] && Storage::disk('local')->exists($result['failed_path']), 404);
 
         return Storage::disk('local')->download($result['failed_path'], 'purchase-import-failed-rows.csv');
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function buildErrorWorkbookBinary(array $rows): string
+    {
+        $rawRows = [];
+        $details = [];
+        foreach ($rows as $row) {
+            if ($row['errors'] === [] && ! $row['duplicate']) {
+                continue;
+            }
+            $rawRows[] = array_pad(array_slice($row['values'], 0, count(PurchaseCsvImport::HEADERS)), count(PurchaseCsvImport::HEADERS), '');
+            $messages = $row['errors'];
+            if ($row['duplicate']) {
+                $messages[] = $row['duplicate_reason'] ?? 'Duplicate purchase record.';
+            }
+            $status = $row['duplicate'] && ($row['has_invalid'] ?? false)
+                ? 'Duplicate & Invalid'
+                : ($row['duplicate'] ? 'Duplicate' : 'Invalid');
+            $details[] = [
+                'row' => $row['number'],
+                'status' => $status,
+                'errors' => implode(' | ', $messages),
+            ];
+        }
+
+        return XlsxTemplateBuilder::buildErrorRowsBinary('Purchases', PurchaseCsvImport::HEADERS, $rawRows, $details);
     }
 
     /**

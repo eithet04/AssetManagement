@@ -56,7 +56,7 @@
             <div class="purchase-voucher-rail">
                 <div class="purchase-voucher-rail-item">
                     <span class="purchase-voucher-rail-label">Purchase date</span>
-                    <strong class="purchase-voucher-rail-value">{{ $master->received_at?->format('M j, Y') ?? '—' }}</strong>
+                    <strong class="purchase-voucher-rail-value">{{ $master->received_at?->format('d M Y') ?? '—' }}</strong>
                 </div>
                 <div class="purchase-voucher-rail-item">
                     <span class="purchase-voucher-rail-label">Payment</span>

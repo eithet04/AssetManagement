@@ -115,7 +115,7 @@
                 @forelse ($logs as $log)
                     <tr>
                         <td class="audit-date-cell">
-                            <span class="ui-cell-main">{{ $log->created_at?->setTimezone(config('app.timezone'))->format('M j, Y') }}</span>
+                            <span class="ui-cell-main">{{ $log->created_at?->setTimezone(config('app.timezone'))->format('d M Y') }}</span>
                         </td>
                         <td>
                             <div class="audit-user-head">
@@ -159,7 +159,7 @@
                                         <div class="audit-modal-banner">
                                             <div class="audit-modal-banner-text">
                                                 <strong>{{ $log->description }}</strong>
-                                                <span>{{ $log->actor_name }} · {{ $log->created_at?->setTimezone(config('app.timezone'))->format('M j, Y') }}</span>
+                                                <span>{{ $log->actor_name }} · {{ $log->created_at?->setTimezone(config('app.timezone'))->format('d M Y') }}</span>
                                             </div>
                                             <x-badge :tone="$log->result === 'success' ? 'success' : 'danger'">{{ ucfirst($log->result) }}</x-badge>
                                         </div>

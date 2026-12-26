@@ -116,7 +116,7 @@ class ViewerDashboardTest extends TestCase
         $this->actingAs($viewer)->get(route('viewer.assets.show', $asset))
             ->assertOk()
             ->assertSeeText('SERIAL-DETAIL-001')
-            ->assertSeeText('Feb 14, 2025')
+            ->assertSeeText('14 Feb 2025')
             ->assertSeeText('Asset history')
             ->assertDontSeeText('Private Holder Name');
     }

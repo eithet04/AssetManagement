@@ -30,7 +30,7 @@ class ConsumableCsvImportTest extends TestCase
         ])->assertRedirect();
         $url = $response->headers->get('Location');
         $this->assertSame(0, ConsumableItem::query()->count());
-        $this->get($url)->assertOk()->assertSeeText('USB mouse')->assertSeeText('Ready')->assertSeeText('Import 2 items');
+        $this->get($url)->assertOk()->assertSeeText('USB mouse')->assertSeeText('✓ Valid')->assertSeeText('Import 2 valid rows');
         parse_str(parse_url($url, PHP_URL_QUERY), $query);
         $this->post(route('operations.consumables.import.confirm'), ['token' => $query['token']])->assertRedirect(route('operations.consumables.index'));
         $this->assertSame(2, ConsumableItem::query()->count());
@@ -56,7 +56,7 @@ class ConsumableCsvImportTest extends TestCase
             ->post(route('operations.consumables.import.preview'), ['csv_file' => UploadedFile::fake()->createWithContent('items.csv', $csv)])
             ->assertRedirect();
         $url = $response->headers->get('Location');
-        $this->get($url)->assertOk()->assertSeeText('Item Type must match an active Item.');
+        $this->get($url)->assertOk()->assertSeeText("Item Type 'Unknown item' was not found. Add it in Items first");
         parse_str(parse_url($url, PHP_URL_QUERY), $query);
         $this->post(route('operations.consumables.import.confirm'), ['token' => $query['token']])->assertSessionHasErrors('csv_file');
         $this->assertSame(0, ConsumableItem::query()->count());
@@ -75,9 +75,9 @@ class ConsumableCsvImportTest extends TestCase
                 'csv_file' => UploadedFile::fake()->createWithContent('items.csv', $csv),
             ])->assertRedirect();
         $this->get($response->headers->get('Location'))->assertOk()
-            ->assertSeeText('Unit Cost is required when Opening Quantity is greater than zero.')
-            ->assertSeeText('Supplier is required when Opening Quantity is greater than zero.')
-            ->assertSeeText('This item appears more than once in the file.');
+            ->assertSeeText('Unit Cost is required when Opening Quantity is greater than 0.')
+            ->assertSeeText('Supplier is required when Opening Quantity is greater than 0.')
+            ->assertSeeText("Consumable 'usb MOUSE' duplicates Row 2 in this file.");
         $this->assertSame(0, ConsumableItem::query()->count());
     }
 

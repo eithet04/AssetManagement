@@ -39,7 +39,7 @@
                         <span class="ui-cell-main">{{ $assignment->assignment_type === 'location' ? $assignment->location?->name : $formatName($assignment->employee) }}</span>
                         <span class="ui-cell-sub">{{ ucfirst($assignment->assignment_type ?? 'employee') }}</span>
                     </td>
-                    <td class="ops-date">{{ $assignment->assigned_at?->format('M j, Y') }}</td>
+                    <td class="ops-date">{{ $assignment->assigned_at?->format('d M Y') }}</td>
                     <td class="ops-col-actions">
                         <div class="ops-actions">
                             <button
@@ -87,7 +87,7 @@
                     <td>{{ $return->assetAssignment?->location?->name ?? $formatName($return->assetAssignment?->employee) ?? '—' }}</td>
                     <td>{{ $return->returnLocation?->name ?? '—' }}</td>
                     <td>{{ $return->receivedBy?->name ?? '—' }}</td>
-                    <td class="ops-date">{{ $return->returned_at?->format('M j, Y') }}</td>
+                    <td class="ops-date">{{ $return->returned_at?->format('d M Y') }}</td>
                     <td><x-badge :status="$return->returned_condition" /></td>
                     <td><x-badge :status="$return->next_status" /></td>
                     @if ($canRecordReturns)

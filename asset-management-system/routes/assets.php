@@ -16,6 +16,7 @@ Route::middleware('auth.admin')->prefix('admin')->name('admin.')->group(function
     Route::get('/assets/import-template', [AssetController::class, 'importTemplate'])->name('assets.import-template');
     Route::post('/assets/import/preview', [AssetController::class, 'importPreview'])->name('assets.import.preview');
     Route::post('/assets/import/confirm', [AssetController::class, 'importConfirm'])->name('assets.import.confirm');
+    Route::get('/assets/import/{token}/errors', [AssetController::class, 'importErrorRows'])->whereUuid('token')->name('assets.import.errors');
     Route::post('/assets/import', [AssetController::class, 'import'])->name('assets.import');
     Route::post('/assets', [AssetController::class, 'store'])->name('assets.store');
     Route::put('/assets/{asset}', [AssetController::class, 'update'])->name('assets.update');

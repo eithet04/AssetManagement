@@ -55,7 +55,7 @@
                 </div>
                 <div class="lifecycle-meta-tile">
                     <dt>Purchase date</dt>
-                    <dd><strong class="lifecycle-num">{{ $purchaseDate?->format('M j, Y') ?? '—' }}</strong></dd>
+                    <dd><strong class="lifecycle-num">{{ $purchaseDate?->format('d M Y') ?? '—' }}</strong></dd>
                 </div>
             </dl>
         </section>
@@ -150,7 +150,7 @@
                             <div class="lifecycle-event-body">
                                 <div class="lifecycle-event-head">
                                     <h3>{{ $event['title'] }}</h3>
-                                    <time datetime="{{ $event['date']?->toDateString() }}">{{ $event['date']?->format('M j, Y') ?? '—' }}</time>
+                                    <time datetime="{{ $event['date']?->toDateString() }}">{{ $event['date']?->format('d M Y') ?? '—' }}</time>
                                 </div>
                                 @if (! empty($event['description']))
                                     <p class="lifecycle-event-desc">{{ $event['description'] }}</p>

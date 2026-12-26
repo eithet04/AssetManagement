@@ -44,7 +44,7 @@
                     <x-badge :status="$assetRequest->status" />
                     <span class="asset-category-pill">{{ $assetRequest->category?->name ?? '—' }}</span>
                 </div>
-                <span class="req-hero-date">{{ $assetRequest->created_at?->format('M j, Y') }}</span>
+                <span class="req-hero-date">{{ $assetRequest->created_at?->format('d M Y') }}</span>
             </div>
 
             <div class="req-meta-grid">
@@ -72,7 +72,7 @@
                     <span>Decision</span>
                     @if ($assetRequest->status === 'cancelled')
                         <strong>Cancelled by {{ $assetRequest->cancelledBy?->name ?? '—' }}</strong>
-                        <small>{{ $assetRequest->cancelled_at?->format('M j, Y') ?? '—' }}</small>
+                        <small>{{ $assetRequest->cancelled_at?->format('d M Y') ?? '—' }}</small>
                     @elseif (in_array($assetRequest->status, ['approved', 'fulfilled'], true))
                         <strong>Approved by {{ $assetRequest->reviewedBy?->name ?? '—' }}</strong>
                         <small>
@@ -146,7 +146,7 @@
                             <td><span class="asset-category-pill">{{ $asset->category?->name ?? '—' }}</span></td>
                             <td>{{ collect([$asset->brand, $asset->model])->filter()->implode(' · ') ?: '—' }}</td>
                             <td><span class="ui-code">{{ $asset->serial_number ?? '—' }}</span></td>
-                            <td class="req-date">{{ $asset->currentAssignment?->assigned_at?->format('M j, Y') ?? '—' }}</td>
+                            <td class="req-date">{{ $asset->currentAssignment?->assigned_at?->format('d M Y') ?? '—' }}</td>
                             <td><x-badge :status="$asset->condition" /></td>
                             <td><x-badge :status="$asset->display_status" /></td>
                         </tr>
@@ -206,7 +206,7 @@
                 <tbody>
                     @forelse ($assetRequest->history as $entry)
                         <tr>
-                            <td class="req-date">{{ $entry->created_at?->format('M j, Y') }}</td>
+                            <td class="req-date">{{ $entry->created_at?->format('d M Y') }}</td>
                             <td><strong>{{ \Illuminate\Support\Str::headline($entry->action) }}</strong></td>
                             <td>
                                 {{ $entry->previous_status ? \Illuminate\Support\Str::headline($entry->previous_status).' → ' : '' }}{{ \Illuminate\Support\Str::headline($entry->new_status) }}

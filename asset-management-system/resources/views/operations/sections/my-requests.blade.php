@@ -50,7 +50,7 @@
                     <td>
                         <span class="ui-cell-main">{{ $assetRequest->reviewedBy?->name ?? $assetRequest->cancelledBy?->name ?? 'Awaiting review' }}</span>
                         @if ($assetRequest->reviewed_at)
-                            <span class="ui-cell-sub my-req-date">{{ $assetRequest->reviewed_at->format('M j, Y') }}</span>
+                            <span class="ui-cell-sub my-req-date">{{ $assetRequest->reviewed_at->format('d M Y') }}</span>
                         @endif
                         @if ($assetRequest->cancellation_reason)
                             <span class="ui-cell-sub">Reason: {{ $assetRequest->cancellation_reason }}</span>
@@ -58,7 +58,7 @@
                             <span class="ui-cell-sub">{{ $assetRequest->reviewer_remarks }}</span>
                         @endif
                     </td>
-                    <td class="my-req-date">{{ $assetRequest->created_at?->format('M j, Y') }}</td>
+                    <td class="my-req-date">{{ $assetRequest->created_at?->format('d M Y') }}</td>
                     <td class="my-req-col-actions">
                         <div class="my-req-actions">
                             <a

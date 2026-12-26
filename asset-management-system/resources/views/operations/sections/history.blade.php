@@ -87,7 +87,7 @@
                     @endphp
                     <tr>
                         <td>
-                            <span class="ui-cell-main history-date">{{ $assignment->assigned_at?->format('M j, Y') }}</span>
+                            <span class="ui-cell-main history-date">{{ $assignment->assigned_at?->format('d M Y') }}</span>
                         </td>
                         <td>
                             @if ($assignment->asset)
@@ -133,7 +133,7 @@
                 @forelse ($activities as $activity)
                     <tr>
                         <td>
-                            <span class="ui-cell-main history-date">{{ $activity->occurred_at?->format('M j, Y') }}</span>
+                            <span class="ui-cell-main history-date">{{ $activity->occurred_at?->format('d M Y') }}</span>
                         </td>
                         <td>
                             @if ($activity->asset)
@@ -197,7 +197,7 @@
                 @forelse ($statusHistories as $history)
                     <tr>
                         <td>
-                            <span class="ui-cell-main history-date">{{ $history->changed_at?->format('M j, Y') }}</span>
+                            <span class="ui-cell-main history-date">{{ $history->changed_at?->format('d M Y') }}</span>
                             <span class="ui-cell-sub">{{ $history->changedBy?->name ?? 'System' }}</span>
                         </td>
                         <td>
